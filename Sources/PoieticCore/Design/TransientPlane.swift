@@ -402,15 +402,6 @@ public final class TransientPlane: Plane {
                     if origin == garbageID || target == garbageID {
                         scheduled.insert(dependant.objectID)
                     }
-                case .orderedSet(let owner, var items):
-                    if owner == garbageID {
-                        scheduled.insert(dependant.objectID)
-                    }
-                    else if items.contains(garbageID) {
-                        let update = mutate(dependant.objectID)
-                        items.remove(garbageID)
-                        update.topology = .orderedSet(owner, items)
-                    }
                 case .unstructured:
                     break
                 case .node:

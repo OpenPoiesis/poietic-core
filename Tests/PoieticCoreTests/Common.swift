@@ -48,11 +48,6 @@ enum TestDomain {
             topologyType: .edge,
             traits: []
         )
-        static let TestOrder = ObjectType(
-            name: "TestOrder",
-            topologyType: .orderedSet,
-            traits: []
-        )
         static let NoDefaultText = ObjectType(
             name: "NoDefaultText",
             topologyType: .unstructured,
@@ -119,7 +114,6 @@ enum TestDomain {
             Types.TestUnstructured,
             Types.TestNode,
             Types.TestEdge,
-            Types.TestOrder,
 
             Types.NoDefaultText,
             Types.DefaultText,

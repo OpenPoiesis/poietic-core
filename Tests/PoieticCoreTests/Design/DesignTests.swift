@@ -138,41 +138,6 @@ import Testing
         #expect(design.currentPlaneID == nil)
     }
 
-    @Test func removeObjectInOrderedSet() throws {
-        let originalFrame = design.createPlane()
-        
-        let a = originalFrame.create(TestDomain.Types.TestUnstructured)
-        let b = originalFrame.create(TestDomain.Types.TestUnstructured)
-        let c = originalFrame.create(TestDomain.Types.TestUnstructured)
-        let order1 = originalFrame.create(TestDomain.Types.TestOrder,
-                                          topology: .orderedSet(a.objectID, []))
-        let order2 = originalFrame.create(TestDomain.Types.TestOrder,
-                                          topology: .orderedSet(b.objectID, [c.objectID]))
-        try design.accept(originalFrame)
-        
-        let trans = design.createPlane(deriving: originalFrame)
-        
-        trans.removeCascading(a.objectID)
-        trans.removeCascading(c.objectID)
-
-        let result = try design.accept(trans)
-
-        #expect(!result.contains(a.objectID))
-        #expect(!result.contains(order1.objectID))
-
-        #expect(!result.contains(c.objectID))
-        #expect(result.contains(b.objectID))
-        #expect(result.contains(order2.objectID))
-
-        let obj = try #require(result[order2.objectID])
-        guard case let .orderedSet(owner, items) = obj.topology else {
-            Issue.record("Topology is not ordered set")
-            return
-        }
-        #expect(owner == b.objectID)
-        #expect(items == [])
-    }
-    
     @Test func removeObject() throws {
         let originalFrame = design.createPlane()
         

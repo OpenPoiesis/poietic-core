@@ -38,10 +38,6 @@ public struct StructuralValidator {
             guard origin.topology == .node && target.topology == .node else {
                 throw .edgeEndpointNotANode
             }
-        case let .orderedSet(owner, ids):
-            guard plane.contains(owner) && ids.allSatisfy({plane.contains($0)}) else {
-                throw .brokenStructureReference
-            }
         }
     }
 
@@ -70,15 +66,6 @@ public struct StructuralValidator {
             }
             if !plane.contains(targetID) {
                 broken.insert(targetID)
-            }
-        case let .orderedSet(owner, ids):
-            if !plane.contains(owner) {
-                broken.insert(owner)
-            }
-            for id in ids {
-                if !plane.contains(id) {
-                    broken.insert(id)
-                }
             }
         }
         

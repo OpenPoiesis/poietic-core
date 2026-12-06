@@ -5,8 +5,6 @@
 //  Created by Stefan Urbanek on 04/09/2023.
 //
 
-import Collections
-
 /// Topology type of an object.
 ///
 /// Topology type denotes how the object can relate to other objects in
@@ -23,7 +21,6 @@ public enum TopologyType: String, Equatable, Codable, Sendable {
     
     /// Graph component representing a connection between two nodes.
     case edge
-    case orderedSet
 }
 
 /// Topology defines relationship of an object with other objects.
@@ -63,18 +60,6 @@ public enum Topology: Equatable, CustomStringConvertible {
     ///
     case edge(ObjectID, ObjectID)
     
-    /// Set of object references owned by an object.
-    ///
-    /// Ordered set topology type is a special case of a hyper-edge, where one
-    /// object can point to other objects.
-    ///
-    /// Requirements and constraints:
-    /// - The owner must not be an ordered set.
-    /// - The items must not contain an ordered set.
-    /// - Ordered set must not be an origin or a target of an edge.
-    ///
-    case orderedSet(ObjectID, OrderedSet<ObjectID>)
-    
     // Should be interpreted as another object.
     // case proxy(ObjectID)
     
@@ -85,7 +70,6 @@ public enum Topology: Equatable, CustomStringConvertible {
         case .unstructured: .unstructured
         case .node: .node
         case .edge: .edge
-        case .orderedSet: .orderedSet
         }
     }
     
@@ -94,7 +78,6 @@ public enum Topology: Equatable, CustomStringConvertible {
         case .unstructured: "unstructured"
         case .node: "node"
         case .edge(let origin, let target): "edge(\(origin),\(target))"
-        case .orderedSet(let owner, let items): "orderedSet(\(owner),\(items))"
         }
     }
 }

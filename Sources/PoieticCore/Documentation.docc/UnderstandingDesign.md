@@ -17,7 +17,7 @@ object at that moment,  with its own snapshot ID. The object ID (``ObjectSnapsho
 tells us "which object is this?"; the snapshot ID  (``ObjectSnapshot/snapshotID``) tells us
 "which version of it is this?".
 
-An object can be a node, an edge, unstructured (stand-alone) or an ordered set
+An object can be a node, an edge or unstructured (stand-alone).
 – that is its ``Topology``.
 
 Object is the main component of a model. Simulation is created from objects and their attributes.

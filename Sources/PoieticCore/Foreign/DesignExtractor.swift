@@ -143,13 +143,6 @@ public class DesignExtractor {
                     continue
                 }
                 raw = extract(snapshot)
-            case let .orderedSet(owner, items):
-                guard knownIDs.contains(owner) else {
-                    continue
-                }
-                let knownItems = items.filter { knownIDs.contains($0) }
-                raw = extract(snapshot)
-                raw.topology.references = [.id(owner)] + knownItems.map { .id($0) }
             }
             
             result.append(raw)

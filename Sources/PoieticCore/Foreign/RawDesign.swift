@@ -209,9 +209,6 @@ public struct RawTopology: Equatable {
         case .edge(let origin, let target):
             self.type = "edge"
             self.references = [.id(origin), .id(target)]
-        case .orderedSet(let owner, let items):
-            self.type = "ordered_set"
-            self.references = [.id(owner)] + items.map { .id($0) }
         }
     }
     public init(_ type: String? = nil, references: [RawEntityID] = []) {
@@ -307,9 +304,6 @@ public class RawSnapshot: CustomDebugStringConvertible {
             self.topology = RawTopology("node")
         case let .edge(origin, target):
             self.topology = RawTopology("edge", references: [.id(origin), .id(target)])
-        case let .orderedSet(owner, ids):
-            let allRefs: [RawEntityID] = [.id(owner)] + ids.map { .id($0) }
-            self.topology = RawTopology("edge", references: allRefs)
         }
     }
 
