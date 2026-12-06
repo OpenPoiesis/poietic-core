@@ -16,31 +16,31 @@ public class IdentityManager {
     @usableFromInline
     var sequence: UInt64 = 1
     @usableFromInline
-    var used: [DesignEntityID:DesignEntityType] = [:]
+    var used: [PersistentID:IdentityKind] = [:]
     @usableFromInline
-    var reserved: [DesignEntityID:DesignEntityType] = [:]
+    var reserved: [PersistentID:IdentityKind] = [:]
    
     /// Check whether the identity manager contains given ID regardless of its type.
     ///
     /// The identity manager contains the ID if it is either used or reserved.
     @inlinable
-    func contains(_ id: DesignEntityID) -> Bool {
+    func contains(_ id: PersistentID) -> Bool {
         used[id] != nil || reserved[id] != nil
     }
 
     @inlinable
-    func type(_ id: DesignEntityID) -> DesignEntityType? {
+    func type(_ id: PersistentID) -> IdentityKind? {
         used[id] ?? reserved[id]
     }
 
     @inlinable
-    internal func next() -> DesignEntityID {
+    internal func next() -> PersistentID {
         var nextValue = sequence
-        while contains(DesignEntityID(intValue: nextValue)) {
+        while contains(PersistentID(intValue: nextValue)) {
             nextValue += 1
         }
         sequence = nextValue + 1
-        return DesignEntityID(intValue: nextValue)
+        return PersistentID(intValue: nextValue)
     }
     
     /// Checks whether a given ID is reserved.
@@ -49,7 +49,7 @@ public class IdentityManager {
     /// when the given ID is used, but not reserved.
     ///
     @inlinable
-    public func isReserved(_ id: DesignEntityID, type: DesignEntityType) -> Bool {
+    public func isReserved(_ id: PersistentID, type: IdentityKind) -> Bool {
         reserved[id] == type
     }
     
@@ -59,12 +59,12 @@ public class IdentityManager {
     /// when the given ID is reserved, but not used.
     ///
     @inlinable
-    public func isUsed(_ id: DesignEntityID) -> Bool {
+    public func isUsed(_ id: PersistentID) -> Bool {
         used[id] != nil
     }
     
     @inlinable
-    public func reserveNew(type: DesignEntityType) -> DesignEntityID {
+    public func reserveNew(type: IdentityKind) -> PersistentID {
         let nextID = next()
         reserved[nextID] = type
         return nextID
@@ -72,7 +72,7 @@ public class IdentityManager {
 
     @inlinable
     @discardableResult
-    public func reserve(_ id: DesignEntityID, type: DesignEntityType) -> Bool {
+    public func reserve(_ id: PersistentID, type: IdentityKind) -> Bool {
         if contains(id) {
             return false
         }
@@ -86,7 +86,7 @@ public class IdentityManager {
     ///   requested type. If the ID exists and is of different type it returns `false`.
     @inlinable
     @discardableResult
-    public func reserveIfNeeded(_ id: DesignEntityID, type: DesignEntityType) -> Bool {
+    public func reserveIfNeeded(_ id: PersistentID, type: IdentityKind) -> Bool {
         if let existingType = self.type(id) {
             return existingType == type
         }
@@ -100,13 +100,13 @@ public class IdentityManager {
     ///          `false`.
     @inlinable
     @discardableResult
-    public func freeReservation(_ id: DesignEntityID) -> Bool {
+    public func freeReservation(_ id: PersistentID) -> Bool {
         reserved.removeValue(forKey: id) != nil
     }
     
     /// Free reservations regardless of their entity type.
     @inlinable
-    public func freeReservations(_ toFree: [DesignEntityID]) {
+    public func freeReservations(_ toFree: [PersistentID]) {
         for id in toFree {
             reserved.removeValue(forKey: id)
         }
@@ -118,7 +118,7 @@ public class IdentityManager {
     /// Not reserved IDs will be ignored.
     ///
     @inlinable
-    public func use(reserved values: some Collection<DesignEntityID>) {
+    public func use(reserved values: some Collection<PersistentID>) {
         // To be able to fail on non-reserved IDs, the reserveIfNeeded would have to distinguish
         // between: new reservation, existing reservation, type mismatch.
         for value in values {
@@ -136,7 +136,7 @@ public class IdentityManager {
     /// - Precondition: The ID must be reserved when calling this method.
     ///
     @inlinable
-    public func use(reserved id: DesignEntityID) {
+    public func use(reserved id: PersistentID) {
         guard let type = reserved[id] else {
             fatalError("Unknown ID reservation: \(id)")
         }
@@ -145,13 +145,13 @@ public class IdentityManager {
     }
     
     @inlinable
-    internal func use(new id: DesignEntityID, type: DesignEntityType) {
+    internal func use(new id: PersistentID, type: IdentityKind) {
         precondition(!contains(id))
         used[id] = type
     }
 
     @inlinable
-    public func free(_ id: DesignEntityID) {
+    public func free(_ id: PersistentID) {
         precondition(used[id] != nil)
         used[id] = nil
     }

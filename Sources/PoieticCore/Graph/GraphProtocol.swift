@@ -16,19 +16,19 @@ public struct DesignObjectEdge: EdgeProtocol {
     public typealias EdgeKey = ObjectID
 
     /// Design object representing the edge
-    public let object: ObjectSnapshot
+    public let object: ObjectVersion
     
     /// ID of the edge design object.
     public var id: ObjectID { object.objectID }
     
     /// Reference to the edge origin object extracted from a plane during initialisation.
-    public let originObject: ObjectSnapshot
+    public let originObject: ObjectVersion
     
     /// ID of the edge origin.
     public var origin: ObjectID { originObject.objectID }
     
     /// Reference to the edge target object extracted from a plane during initialisation.
-    public let targetObject: ObjectSnapshot
+    public let targetObject: ObjectVersion
     
     /// ID of the edge target.
     public var target: ObjectID { targetObject.objectID }
@@ -43,7 +43,7 @@ public struct DesignObjectEdge: EdgeProtocol {
     ///
     /// If the design object is not an edge, then the initialiser results in `nil`.
     ///
-    public init?(_ snapshot: ObjectSnapshot, in plane: some Plane) {
+    public init?(_ snapshot: ObjectVersion, in plane: some CompositeContent) {
         guard case let .edge(originID, targetID) = snapshot.topology,
                 let origin = plane[originID],
                 let target = plane[targetID]
@@ -55,7 +55,7 @@ public struct DesignObjectEdge: EdgeProtocol {
         self.originObject = origin
         self.targetObject = target
     }
-    internal init(_ snapshot: ObjectSnapshot, origin: ObjectSnapshot, target: ObjectSnapshot) {
+    internal init(_ snapshot: ObjectVersion, origin: ObjectVersion, target: ObjectVersion) {
         precondition(snapshot.topology == .edge(origin.objectID, target.objectID))
         
         self.object = snapshot

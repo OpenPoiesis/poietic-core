@@ -56,7 +56,7 @@ public enum StructuralIntegrityError: Error {
 ///
 /// Once a transient plane is accepted or discarded, it can no longer be modified.
 ///
-public final class TransientPlane: Plane {
+public final class TransientPlane: CompositeContent {
     /// Design with which this plane is associated with.
     ///
     public unowned let design: Design
@@ -65,7 +65,7 @@ public final class TransientPlane: Plane {
     ///
     /// The ID is unique within the design.
     ///
-    public let id: PlaneID
+    public let id: CompositeVersionID
     
     
     /// State of the transient plane.
@@ -88,11 +88,11 @@ public final class TransientPlane: Plane {
     @usableFromInline
     var _snapshots: RCTable<_TransientSnapshotBox>
     @usableFromInline
-    var _snapshotIDs: Set<ObjectSnapshotID>
+    var _snapshotIDs: Set<ObjectVersionID>
     
     @usableFromInline
     var _removedObjects: Set<ObjectID>
-    var _reservations: Set<DesignEntityID>
+    var _reservations: Set<PersistentID>
     public var removedObjects: [ObjectID] { Array(_removedObjects) }
     
     // MARK: - Properties and Inspection
@@ -104,7 +104,7 @@ public final class TransientPlane: Plane {
     ///
     /// - Note: The order of the snapshots is arbitrary. Do not rely on it.
     ///
-    public var snapshots: [ObjectSnapshot] {
+    public var snapshots: [ObjectVersion] {
         // TODO: [DEPRECATE] Review necessity of this, seems like used in tests only.
         _snapshots.map { $0.asSnapshot() }
     }
@@ -114,7 +114,7 @@ public final class TransientPlane: Plane {
     public func contains(_ objectID: ObjectID) -> Bool {
         _snapshots[objectID] != nil
     }
-    public func contains(snapshotID: ObjectSnapshotID) -> Bool {
+    public func contains(snapshotID: ObjectVersionID) -> Bool {
         _snapshotIDs.contains(snapshotID)
     }
     /// Get an object with identity `id`.
@@ -127,7 +127,7 @@ public final class TransientPlane: Plane {
     ///
     /// - Precondition: Plane must contain object with given ID.
     ///
-    public func object(_ id: ObjectID) -> ObjectSnapshot? {
+    public func object(_ id: ObjectID) -> ObjectVersion? {
         // TODO: [DEPRECATE] Review necessity of this.
         guard let box = _snapshots[id] else {
             return nil
@@ -137,7 +137,7 @@ public final class TransientPlane: Plane {
     
     /// Get an object version of object with identity `id`.
     ///
-    public subscript(id: ObjectID) -> ObjectSnapshot? {
+    public subscript(id: ObjectID) -> ObjectVersion? {
         get { object(id) }
     }
     
@@ -157,8 +157,8 @@ public final class TransientPlane: Plane {
     /// - Precondition: Snapshots must have structural integrity and IDs must be unique.
     ///
     public init(design: Design,
-                id: PlaneID,
-                snapshots: [ObjectSnapshot]? = nil) {
+                id: CompositeVersionID,
+                snapshots: [ObjectVersion]? = nil) {
         // TODO: Either validate after init or rename argument snapshots: to unsafeSnapshots:
         self.design = design
         self.id = id
@@ -231,21 +231,21 @@ public final class TransientPlane: Plane {
     @discardableResult
     public func create(_ type: ObjectType,
                        objectID: ObjectID? = nil,
-                       snapshotID: ObjectSnapshotID? = nil,
+                       snapshotID: ObjectVersionID? = nil,
                        topology: Topology? = nil,
-                       attributes: [String:Variant]=[:]) -> TransientObject {
+                       attributes: [String:Variant]=[:]) -> ObjectDraft {
         // IMPORTANT: Sync the logic (especially preconditions) as in RawDesignLoader.create(...)
         // TODO: Consider throwing an exception instead of having runtime errors
         precondition(state == .transient)
        
-        let actualSnapshotID: ObjectSnapshotID
+        let actualSnapshotID: ObjectVersionID
         if let snapshotID {
-            let success = design.identityManager.reserve(snapshotID, type: .objectSnapshot)
+            let success = design.identityManager.reserve(snapshotID, type: .objectVersion)
             precondition(success, "Duplicate snapshot ID: \(snapshotID)")
             actualSnapshotID = snapshotID
         }
         else {
-            actualSnapshotID = design.identityManager.reserveNew(type: .objectSnapshot)
+            actualSnapshotID = design.identityManager.reserveNew(type: .objectVersion)
         }
         _reservations.insert(actualSnapshotID)
 
@@ -271,7 +271,7 @@ public final class TransientPlane: Plane {
             }
         }
         
-        let snapshot = TransientObject(type: type,
+        let snapshot = ObjectDraft(type: type,
                                        snapshotID: actualSnapshotID,
                                        objectID: actualID,
                                        topology: actualTopology,
@@ -302,7 +302,7 @@ public final class TransientPlane: Plane {
     /// - Precondition: References such as edge endpoints must be valid within the plane.
     /// - SeeAlso: ``StructuralValidator/validate(_:in:)``,
     ///
-    public func insert(_ snapshot: ObjectSnapshot) {
+    public func insert(_ snapshot: ObjectVersion) {
         // TODO: Make insert() function throwing (StructuralIntegrityError)
         do {
             try StructuralValidator.validate(snapshot, in: self)
@@ -334,7 +334,7 @@ public final class TransientPlane: Plane {
     ///
     /// - SeeAlso: ``TransientPlane/insert(_:)``
     ///
-    internal func unsafeInsert(_ snapshot: ObjectSnapshot) {
+    internal func unsafeInsert(_ snapshot: ObjectVersion) {
         precondition(state == .transient)
         precondition(!_snapshots.contains(snapshot.objectID),
                      "Inserting duplicate object ID \(snapshot.objectID) to plane \(id)")
@@ -353,7 +353,7 @@ public final class TransientPlane: Plane {
     /// This method is used by the loader. It consumes the reservations from the loader and takes
     /// responsibility for using them or releasing them.
     ///
-    internal func unsafeInsert(_ snapshots: [ObjectSnapshot], reservations: some Collection<DesignEntityID>) {
+    internal func unsafeInsert(_ snapshots: [ObjectVersion], reservations: some Collection<PersistentID>) {
         for snapshot in snapshots {
             unsafeInsert(snapshot)
         }
@@ -429,7 +429,7 @@ public final class TransientPlane: Plane {
     /// - Precondition: The plane must contain an object with given ID.
     /// - Precondition: The plane state must be ``State/transient``.
     ///
-    public func mutate(_ id: ObjectID) -> TransientObject {
+    public func mutate(_ id: ObjectID) -> ObjectDraft {
         precondition(state == .transient)
         
         guard let current = _snapshots[id] else {
@@ -439,8 +439,8 @@ public final class TransientPlane: Plane {
         case .transient(let snapshot):
             return snapshot
         case .stable(let original):
-            let derivedSnapshotID: ObjectSnapshotID = design.identityManager.reserveNew(type: .objectSnapshot)
-            let derived = TransientObject(original: original, snapshotID: derivedSnapshotID)
+            let derivedSnapshotID: ObjectVersionID = design.identityManager.reserveNew(type: .objectVersion)
+            let derived = ObjectDraft(original: original, snapshotID: derivedSnapshotID)
             let box = _TransientSnapshotBox(derived, isOriginal: current.isOriginal)
             _snapshots.replace(box)
             _reservations.insert(derivedSnapshotID)

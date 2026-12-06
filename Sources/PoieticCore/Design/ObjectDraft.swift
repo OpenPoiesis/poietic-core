@@ -10,8 +10,8 @@ class _TransientSnapshotBox:  RCTableElement {
     var isOriginal: Bool
 
     enum Content {
-        case stable(ObjectSnapshot)
-        case transient(TransientObject)
+        case stable(ObjectVersion)
+        case transient(ObjectDraft)
     }
     
     var content: Content
@@ -23,11 +23,11 @@ class _TransientSnapshotBox:  RCTableElement {
         }
     }
 
-    init(_ snapshot: ObjectSnapshot, isOriginal: Bool) {
+    init(_ snapshot: ObjectVersion, isOriginal: Bool) {
         self.isOriginal = isOriginal
         self.content = .stable(snapshot)
     }
-    init(_ mutable: TransientObject, isOriginal: Bool) {
+    init(_ mutable: ObjectDraft, isOriginal: Bool) {
         self.isOriginal = isOriginal
         self.content = .transient(mutable)
     }
@@ -53,7 +53,7 @@ class _TransientSnapshotBox:  RCTableElement {
         }
     }
 
-    var snapshotID: ObjectSnapshotID {
+    var snapshotID: ObjectVersionID {
         switch content {
         case let .stable(snapshot): snapshot.snapshotID
         case let .transient(object): object.snapshotID
@@ -67,11 +67,11 @@ class _TransientSnapshotBox:  RCTableElement {
         }
     }
     // TODO: Verify usage and usefulness of this
-    func asSnapshot() -> ObjectSnapshot {
+    func asSnapshot() -> ObjectVersion {
         switch content {
         case let .stable(object): object
         case let .transient(snapshot):
-            ObjectSnapshot(snapshotID: snapshot.snapshotID, body: snapshot._body)
+            ObjectVersion(snapshotID: snapshot.snapshotID, body: snapshot._body)
         }
     }
 }
@@ -87,10 +87,10 @@ class _TransientSnapshotBox:  RCTableElement {
 ///
 /// - SeeAlso: ``TransientPlane``, ``Design/accept(_:appendHistory:)``
 ///
-public class TransientObject: ObjectProtocol {
+public class ObjectDraft: ObjectProtocol {
     
     @usableFromInline
-    package var snapshotID: ObjectSnapshotID
+    package var snapshotID: ObjectVersionID
     @usableFromInline
     package var _body: ObjectBody
     
@@ -104,7 +104,7 @@ public class TransientObject: ObjectProtocol {
     var hasChanges: Bool { !changedAttributes.isEmpty }
     
     public init(type: ObjectType,
-                snapshotID: ObjectSnapshotID,
+                snapshotID: ObjectVersionID,
                 objectID: ObjectID,
                 topology: Topology = .unstructured,
                 attributes: [String:Variant] = [:])
@@ -117,7 +117,7 @@ public class TransientObject: ObjectProtocol {
         self.changedAttributes = Set()
     }
 
-    init(original: ObjectSnapshot, snapshotID: ObjectSnapshotID) {
+    init(original: ObjectVersion, snapshotID: ObjectVersionID) {
         self.snapshotID = snapshotID
         self._body = original._body
         self.changedAttributes = Set()

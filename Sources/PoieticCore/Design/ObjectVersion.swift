@@ -46,7 +46,7 @@ public final class LogicalObject: CustomStringConvertible, RCTableElement {
 /// ```
 /// - SeeAlso: ``DesignPlane``, ``TransientPlane``, ``Design/accept(_:appendHistory:)``, ``Design/identityManager``
 ///
-public final class ObjectSnapshot: CustomStringConvertible, ObjectProtocol, RCTableElement {
+public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTableElement {
     /// Unique identifier of the object version snapshot within the design.
     ///
     /// The ``snapshotID`` represents a concrete version of an object. An
@@ -63,9 +63,9 @@ public final class ObjectSnapshot: CustomStringConvertible, ObjectProtocol, RCTa
     /// - SeeAlso: ``objectID``,
     ///    ``TransientPlane/mutate(_:)``
     ///
-    public let snapshotID: ObjectSnapshotID
+    public let snapshotID: ObjectVersionID
 
-    public var storageKey: ObjectSnapshotID { snapshotID }
+    public var storageKey: ObjectVersionID { snapshotID }
     
     @usableFromInline
     let _body: ObjectBody
@@ -89,7 +89,7 @@ public final class ObjectSnapshot: CustomStringConvertible, ObjectProtocol, RCTa
     ///   (_name_, _id_, _type_, _snapshot_id_, _topology_, )
     ///
     public init(type: ObjectType,
-                snapshotID: ObjectSnapshotID,
+                snapshotID: ObjectVersionID,
                 objectID: ObjectID,
                 topology: Topology = .unstructured,
                 attributes: [String:Variant] = [:]) {
@@ -101,7 +101,7 @@ public final class ObjectSnapshot: CustomStringConvertible, ObjectProtocol, RCTa
                                  attributes: attributes)
     }
     
-    init(snapshotID: ObjectSnapshotID, body: ObjectBody) {
+    init(snapshotID: ObjectVersionID, body: ObjectBody) {
         self.snapshotID = snapshotID
         self._body = body
     }

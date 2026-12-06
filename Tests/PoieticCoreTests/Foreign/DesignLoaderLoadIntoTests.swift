@@ -184,7 +184,7 @@ struct DesignLoaderLoadIntoTests {
         #expect(design.identityManager.reserved.isEmpty)
 
         let snapshot = try #require(design.objectSnapshots.first)
-        #expect(snapshot.snapshotID != ObjectSnapshotID(100))
+        #expect(snapshot.snapshotID != ObjectVersionID(100))
         #expect(snapshot.objectID != ObjectID(10))
     }
 

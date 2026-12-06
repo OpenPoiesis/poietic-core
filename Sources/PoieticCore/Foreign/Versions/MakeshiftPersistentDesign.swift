@@ -13,7 +13,7 @@ import Foundation
 ///
 struct _MakeshiftPersistentSnapshot: Codable {
     let id: ObjectID
-    let snapshotID: ObjectSnapshotID
+    let snapshotID: ObjectVersionID
     let type: String
     let structuralType: String
     let origin: ObjectID?

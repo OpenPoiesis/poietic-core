@@ -24,7 +24,7 @@ public struct StructuralValidator {
     ///
     /// - SeeAlso: Use ``ConstraintChecker`` to validate design semantics through ``Metamodel``.
     ///
-    public static func validate(_ object: some ObjectProtocol, in plane: some Plane)
+    public static func validate(_ object: some ObjectProtocol, in plane: some CompositeContent)
     throws (StructuralIntegrityError) {
         switch object.topology {
         case .unstructured: break // Nothing to validate.
@@ -52,7 +52,7 @@ public struct StructuralValidator {
     /// - If the topology type is an edge (``Topology/edge(_:_:)``)
     ///   then the origin and target is considered.
     ///
-    public static func brokenReferences(_ object: some ObjectProtocol, in plane: some Plane) -> Set<ObjectID> {
+    public static func brokenReferences(_ object: some ObjectProtocol, in plane: some CompositeContent) -> Set<ObjectID> {
         // NOTE: Sync with brokenReferences() for all snapshots within the plane
         //
         var broken: Set<ObjectID> = []
@@ -90,7 +90,7 @@ public struct StructuralValidator {
     ///
     /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``Design/validate(_:metamodel:)``
     /// - SeeAlso: Use ``ConstraintChecker`` to validate design semantics through ``Metamodel``.
-    static func validate(snapshots: [ObjectSnapshot], in plane: some Plane)
+    static func validate(snapshots: [ObjectVersion], in plane: some CompositeContent)
     throws (StructuralIntegrityError) {
         for object in snapshots {
             try validate(object, in: plane)
@@ -115,7 +115,7 @@ public struct StructuralValidator {
     ///
     /// - SeeAlso: ``StructuralValidator/validate(_:in:)``
     ///
-    public func brokenReferences(_ snapshots: [ObjectSnapshot], in plane: some Plane) -> Set<ObjectID> {
+    public func brokenReferences(_ snapshots: [ObjectVersion], in plane: some CompositeContent) -> Set<ObjectID> {
         // NOTE: Sync with brokenReferences(snapshot:)
         //
         var broken: Set<ObjectID> = []

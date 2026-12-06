@@ -18,7 +18,7 @@ extension TransientPlane /* MutableGraph (no longer formally present) */ {
     public func createEdge(_ type: ObjectType,
                            origin: ObjectID,
                            target: ObjectID,
-                           attributes: [String:Variant] = [:]) -> TransientObject {
+                           attributes: [String:Variant] = [:]) -> ObjectDraft {
         precondition(type.topologyType == .edge, "Structural type mismatch")
         precondition(contains(origin), "Missing edge origin")
         precondition(contains(target), "Missing edge target")
@@ -41,7 +41,7 @@ extension TransientPlane /* MutableGraph (no longer formally present) */ {
     @discardableResult
     public func createNode(_ type: ObjectType,
                            name: String? = nil,
-                           attributes: [String:Variant] = [:]) -> TransientObject {
+                           attributes: [String:Variant] = [:]) -> ObjectDraft {
             precondition(type.topologyType == .node, "Structural type mismatch")
 
         var actualAttributes = attributes

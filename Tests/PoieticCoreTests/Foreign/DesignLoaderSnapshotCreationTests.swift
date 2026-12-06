@@ -21,7 +21,7 @@ struct DesignLoaderSnapshotCreationTests {
     @Test("Default structural types")
     func defaultStructuralTypeUnstructured() async throws {
         let resolvedUnstr = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(100),
+            snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured", // has .unstructured structural type
             structuralType: nil // not specified - should use default
@@ -30,12 +30,12 @@ struct DesignLoaderSnapshotCreationTests {
         let snapshotUnstr = try loader.createSnapshot(resolvedUnstr)
 
         #expect(snapshotUnstr.topology == .unstructured)
-        #expect(snapshotUnstr.snapshotID == ObjectSnapshotID(100))
+        #expect(snapshotUnstr.snapshotID == ObjectVersionID(100))
         #expect(snapshotUnstr.objectID == ObjectID(10))
         #expect(snapshotUnstr.type.name == "TestUnstructured")
 
         let resolvedNode = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(200),
+            snapshotID: ObjectVersionID(200),
             objectID: ObjectID(20),
             typeName: "TestNode", // has .node structural type
             structuralType: nil // not specified - should use default
@@ -50,7 +50,7 @@ struct DesignLoaderSnapshotCreationTests {
     func defaultStructuralTypeEdgeNotAllowed() async throws {
         // Edge type CANNOT use default - must be explicitly specified
         let resolved = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(300),
+            snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge", // has .edge structural type
             structuralType: nil // not specified
@@ -66,7 +66,7 @@ struct DesignLoaderSnapshotCreationTests {
     @Test("Explicit topology type match")
     func explicitUnstructuredMatches() async throws {
         let resolvedUnstr = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(100),
+            snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured",
             structuralType: .unstructured // explicitly specified
@@ -77,7 +77,7 @@ struct DesignLoaderSnapshotCreationTests {
         #expect(snapshotUnstr.topology == .unstructured)
 
         let resolvedNode = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(200),
+            snapshotID: ObjectVersionID(200),
             objectID: ObjectID(20),
             typeName: "TestNode",
             structuralType: .node // explicitly specified
@@ -88,7 +88,7 @@ struct DesignLoaderSnapshotCreationTests {
         #expect(snapshotNode.topology == .node)
 
         let resolvedEdge = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(300),
+            snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
             structuralType: .edge, // explicitly specified
@@ -105,7 +105,7 @@ struct DesignLoaderSnapshotCreationTests {
     @Test("Structural type mismatch")
     func mismatchUnstructuredAsNode() async throws {
         let resolvedNode = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(100),
+            snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured", // .unstructured type
             structuralType: .node // trying to use as node
@@ -116,7 +116,7 @@ struct DesignLoaderSnapshotCreationTests {
         }
 
         let resolvedUnstr = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(200),
+            snapshotID: ObjectVersionID(200),
             objectID: ObjectID(20),
             typeName: "TestNode", // .node type
             structuralType: .unstructured // trying to use as unstructured
@@ -127,7 +127,7 @@ struct DesignLoaderSnapshotCreationTests {
         }
 
         let resolvedEdgeType = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(300),
+            snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge", // .edge type
             structuralType: .node // trying to use as node
@@ -143,7 +143,7 @@ struct DesignLoaderSnapshotCreationTests {
     @Test("Invalid edge references")
     func invalidEdgeNoReferences() async throws {
         let resolvedEmpty = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(300),
+            snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
             structuralType: .edge,
@@ -155,7 +155,7 @@ struct DesignLoaderSnapshotCreationTests {
         }
 
         let resolvedOne = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(300),
+            snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
             structuralType: .edge,
@@ -167,7 +167,7 @@ struct DesignLoaderSnapshotCreationTests {
         }
 
         let resolvedTooMany = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(300),
+            snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
             structuralType: .edge,
@@ -184,7 +184,7 @@ struct DesignLoaderSnapshotCreationTests {
     @Test("Unknown object type")
     func unknownObjectType() async throws {
         let resolved = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(999),
+            snapshotID: ObjectVersionID(999),
             objectID: ObjectID(99),
             typeName: "NonExistentType", // doesn't exist in metamodel
             structuralType: .unstructured,
@@ -200,7 +200,7 @@ struct DesignLoaderSnapshotCreationTests {
     @Test("Snapshot with attributes")
     func snapshotWithAttributes() async throws {
         let resolved = DesignLoader.ResolvedObjectSnapshot(
-            snapshotID: ObjectSnapshotID(100),
+            snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured",
             structuralType: .unstructured,

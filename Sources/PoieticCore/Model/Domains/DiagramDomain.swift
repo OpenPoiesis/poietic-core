@@ -18,7 +18,7 @@ public struct ConnectorGlyphRule: Sendable {
         self.glyphName = glyphName
     }
     
-    public func match(_ type: ObjectType, origin: ObjectSnapshot, target: ObjectSnapshot, in plane: some Plane) -> Bool {
+    public func match(_ type: ObjectType, origin: ObjectVersion, target: ObjectVersion, in plane: some CompositeContent) -> Bool {
         guard type.matches(self.type) else {
             return false
         }
@@ -49,7 +49,7 @@ public struct PictogramRule: Sendable {
         self.pictogramName = pictogramName
     }
     
-    public func match(_ object: ObjectSnapshot, in plane: some Plane) -> Bool {
+    public func match(_ object: ObjectVersion, in plane: some CompositeContent) -> Bool {
         guard object.type.matches(self.type) else {
             return false
         }
@@ -159,7 +159,7 @@ extension ObjectProtocol {
     }
 }
 
-extension TransientObject {
+extension ObjectDraft {
     /// Get or set position of an object.
     ///
     /// The position is retrieved from the `position` attribute, if it is

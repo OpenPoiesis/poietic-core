@@ -1,24 +1,20 @@
 //
-//  DesignPlane.swift
+//  CompositeVersion.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 10/11/2024.
 //
 
-/// Design plane that has been accepted and can not be changed.
+/// Version of a composite – immutable collection of objects.
 ///
-/// The stable plane is a collection of object versions that together represent
-/// a version snapshot of a design. The plane is immutable.
-///
-/// Stable planes can not be created directly. They can be created only from
-/// mutable planes through validation using ``Design/accept(_:appendHistory:)``.
+/// Composite versions are created via transactions.
 ///
 /// To create a derivative plane from a stable plane use
 /// ``Design/createPlane(deriving:id:)``.
 ///
 /// - SeeAlso: ``TransientPlane``
 ///
-public final class DesignPlane: Plane, RCTableElement {
+public final class CompositeVersion: CompositeContent, RCTableElement {
     // TODO: [QUESTION] Is it worth to add per-trait and per-type index?
 
     /// Design to which the plane belongs.
@@ -28,16 +24,16 @@ public final class DesignPlane: Plane, RCTableElement {
     ///
     /// ID is unique within the design.
     ///
-    public let id: PlaneID
-    public var storageKey: PlaneID { id }
+    public let id: CompositeVersionID
+    public var storageKey: CompositeVersionID { id }
 
     /// Version snapshots contained in the plane.
     ///
     /// Snapshots might be shared between planes.
     ///
-    internal let _snapshots: [ObjectSnapshot]
+    internal let _snapshots: [ObjectVersion]
     @usableFromInline
-    internal let _lookup: [ObjectID:ObjectSnapshot]
+    internal let _lookup: [ObjectID:ObjectVersion]
     @usableFromInline
     internal let _graph: Graph<ObjectID, DesignObjectEdge>
    
@@ -47,7 +43,7 @@ public final class DesignPlane: Plane, RCTableElement {
     ///
     /// - Precondition: Snapshots must have referential integrity.
     ///
-    init(design: Design, id: PlaneID, snapshots: [ObjectSnapshot] = []) {
+    init(design: Design, id: CompositeVersionID, snapshots: [ObjectVersion] = []) {
         // TODO: [IMPORTANT] Rename to init(design:id:unsafeSnapshots:)
         self.design = design
         self.id = id
@@ -74,7 +70,7 @@ public final class DesignPlane: Plane, RCTableElement {
     
     /// Get a list of snapshots.
     ///
-    public var snapshots: [ObjectSnapshot] {
+    public var snapshots: [ObjectVersion] {
         return _snapshots
     }
     
@@ -98,7 +94,7 @@ public final class DesignPlane: Plane, RCTableElement {
     ///
     /// - Precondition: Plane must contain object with given ID.
     ///
-    public func object(_ id: ObjectID) -> ObjectSnapshot? {
+    public func object(_ id: ObjectID) -> ObjectVersion? {
         return _lookup[id]
     }
 }

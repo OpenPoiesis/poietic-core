@@ -80,7 +80,7 @@ public struct RuntimeEntity: CustomDebugStringConvertible {
     ///
     /// - SeeAlso: ``objectID``
     ///
-    public var designObject: ObjectSnapshot? {
+    public var designObject: ObjectVersion? {
         guard let reference = world._getComponent(ObjectReference.self, for: runtimeID)
         else { return nil }
 

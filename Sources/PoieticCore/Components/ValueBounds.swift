@@ -35,7 +35,7 @@ public struct DisplayValueBounds: Component {
     
     /// Create display value bounds from object attributes.
     ///
-    public init(from object: ObjectSnapshot) {
+    public init(from object: ObjectVersion) {
         let autoscale: Bool? = object["display_value_auto_scale"]
         
         if autoscale == true {

@@ -5,27 +5,27 @@
 //  Created by Stefan Urbanek on 25/09/2025.
 //
 
-public enum DesignEntityType: Sendable, CustomStringConvertible {
-    /// Unique within design.
-    case objectSnapshot
-    /// Unique within design.
-    case plane
-    /// Unique within plane, can be multiple within design. Used in references.
+public enum IdentityKind: Sendable, CustomStringConvertible {
     case object
-    // case track
+    case objectVersion
+    case composite
+    case compositeVersion
+    case port
     
     public var description: String {
         switch self {
-        case .objectSnapshot: "objectSnapshot"
-        case .plane: "plane"
         case .object: "object"
+        case .objectVersion: "objectVersion"
+        case .composite: "composite"
+        case .compositeVersion: "compositeVersion"
+        case .port: "port"
         }
     }
 }
 
-/// Persistent identity of Design entities.
+/// Persistent identity of design entities.
 ///
-/// The ID uniquely identifies all design entities such as objects, object snapshots, planes etc.
+/// The ID uniquely identifies all design entities such as objects, object versions, composites etc.
 /// The identity is persisted with the design and is valid between runtime sessions.
 ///
 /// When design entities are included in the ``World``, they are represented by ephemeral
@@ -33,7 +33,7 @@ public enum DesignEntityType: Sendable, CustomStringConvertible {
 ///
 /// - SeeAlso ``RuntimeID``, ``IdentityManager``, ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)``.
 ///
-public struct DesignEntityID:
+public struct PersistentID:
     Hashable,
     Codable,
     Sendable,
@@ -71,19 +71,24 @@ public struct DesignEntityID:
 
 /// Identity of a design object.
 ///
-/// Design object identity is unique within design snapshot. One design object might have multiple
-/// objet snapshots.
+/// A design object might have multiple versions. See ``ObjectVersionID``.
 ///
-public typealias ObjectID = DesignEntityID
+public typealias ObjectID = PersistentID
 
-/// Identity of a design object snapshot - a version of a design object.
+/// Identity of a design object version.
+///
+/// - SeeAlso: ``ObjectID``
+///
+public typealias ObjectVersionID = PersistentID
+
+/// Identity of a composite.
 ///
 /// Design object snapshot is unique within design and within a design snapshot.
 ///
-public typealias PlaneID = DesignEntityID
+public typealias CompositeVersionID = PersistentID
 
-/// Identity of a design snapshot - version of a design.
-///
-/// Design snapshot ID is unique within design.
-///
-public typealias ObjectSnapshotID = DesignEntityID
+// TODO: New identities (reservation)
+public typealias CompositeID = PersistentID
+public typealias PortID = PersistentID
+public typealias CommitID = PersistentID
+

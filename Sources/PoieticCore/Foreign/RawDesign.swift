@@ -26,7 +26,7 @@ public enum RawEntityID:
     CustomDebugStringConvertible
 {
     /// Native Object ID representation
-    case id(DesignEntityID)
+    case id(PersistentID)
     /// Representation as an integer.
     ///
     /// Known applications that use integer representation:
@@ -39,11 +39,11 @@ public enum RawEntityID:
     ///
     case string(String)
     
-    public func designEntityID() -> DesignEntityID? {
+    public func designEntityID() -> PersistentID? {
         switch self {
         case .id(let value): value
-        case .int(let value): DesignEntityID(intValue: UInt64(bitPattern: value))
-        case .string(let value): DesignEntityID(value)
+        case .int(let value): PersistentID(intValue: UInt64(bitPattern: value))
+        case .string(let value): PersistentID(value)
         }
     }
     
@@ -64,7 +64,7 @@ public enum RawEntityID:
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
-        if let value = try? container.decode(DesignEntityID.self) {
+        if let value = try? container.decode(PersistentID.self) {
             self = .id(value)
         }
         else if let value = try? container.decode(String.self) {
@@ -85,7 +85,7 @@ public enum RawEntityID:
     }
 }
 
-extension DesignEntityID {
+extension PersistentID {
     init?(_ raw: RawEntityID) {
         switch raw {
         case let .id(value):
@@ -292,7 +292,7 @@ public class RawSnapshot: CustomDebugStringConvertible {
     
     /// Create a raw snapshot from a design object.
     ///
-    public init(_ snapshot: ObjectSnapshot) {
+    public init(_ snapshot: ObjectVersion) {
         self.typeName = snapshot.type.name
         self.snapshotID = .id(snapshot.snapshotID)
         self.objectID = .id(snapshot.objectID)

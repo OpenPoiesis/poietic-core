@@ -93,7 +93,7 @@ public class DesignExtractor {
     ///
     /// - SeeAlso: ``extract(_:)``
     ///
-    public func extract(_ snapshot: ObjectSnapshot) -> RawSnapshot {
+    public func extract(_ snapshot: ObjectVersion) -> RawSnapshot {
         let raw = RawSnapshot(
             typeName: snapshot.type.name,
             snapshotID: .id(snapshot.snapshotID),
@@ -106,7 +106,7 @@ public class DesignExtractor {
     
     /// Create a raw plane from a design plane.
     ///
-    public func extract(_ plane: some Plane) -> RawPlane {
+    public func extract(_ plane: some CompositeContent) -> RawPlane {
         return RawPlane(
             id: .id(plane.id),
             snapshots: plane.snapshots.map { .id($0.snapshotID) }
@@ -127,7 +127,7 @@ public class DesignExtractor {
     /// - Invalid references in the ordered set topology type are removed, but the ordered set is kept.
     /// - Snapshots not present in the plane are ignored.
     ///
-    public func extractPruning(objects objectIDs: [ObjectID], plane: some Plane) -> [RawSnapshot] {
+    public func extractPruning(objects objectIDs: [ObjectID], plane: some CompositeContent) -> [RawSnapshot] {
         let knownIDs: Set<ObjectID> = Set(objectIDs)
         var result: [RawSnapshot] = []
         

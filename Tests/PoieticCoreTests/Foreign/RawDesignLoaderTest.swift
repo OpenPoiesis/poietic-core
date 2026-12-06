@@ -239,7 +239,7 @@ struct DesignLoaderReservationTests {
     
     @Test("ID conflict when requiring already reserved (require)")
     func requireProvidedStrategyConflict() async throws {
-        strayIdentityManager.reserve(ObjectSnapshotID(10), type: .objectSnapshot)
+        strayIdentityManager.reserve(ObjectVersionID(10), type: .objectVersion)
         
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
@@ -247,7 +247,7 @@ struct DesignLoaderReservationTests {
                 RawSnapshot(snapshotID: .int(10)),
             ]
         )
-        #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .reservationConflict(.objectSnapshot, .int(10)))) {
+        #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .reservationConflict(.objectVersion, .int(10)))) {
             _ = try loader.resolveIdentities(resolution: resolution,
                                              identityStrategy: .requireProvided)
         }
@@ -270,7 +270,7 @@ struct DesignLoaderReservationTests {
             ]
         )
         // .createNew strategy should never raise
-        #expect(throws: DesignLoaderError.item(.planes, 0, .reservationConflict(.plane, .int(10)))) {
+        #expect(throws: DesignLoaderError.item(.planes, 0, .reservationConflict(.compositeVersion, .int(10)))) {
             _ = try loader.resolveIdentities(resolution: resolution3,
                                              identityStrategy: .requireProvided)
         }
@@ -472,7 +472,7 @@ struct DesignLoaderSnapshotResolutionTests {
         let snapshots = try loader.resolveObjectSnapshots(resolution: validation,
                                                           identities: identities)
         #expect(snapshots.objectSnapshots[0].typeName == "Test")
-        #expect(snapshots.objectSnapshots[0].snapshotID == ObjectSnapshotID(10))
+        #expect(snapshots.objectSnapshots[0].snapshotID == ObjectVersionID(10))
         #expect(snapshots.objectSnapshots[0].attributes?["name"] == Variant("rabbit"))
     }
 
@@ -501,18 +501,18 @@ struct DesignLoaderSnapshotResolutionTests {
         let snapshots = result.objectSnapshots
         #expect(snapshots.count == 3)
         #expect(snapshots[0].typeName == "Test")
-        #expect(snapshots[0].snapshotID == ObjectSnapshotID(100))
+        #expect(snapshots[0].snapshotID == ObjectVersionID(100))
         #expect(snapshots[0].objectID == ObjectID(10))
         #expect(snapshots[0].structureType == .node)
         #expect(snapshots[0].structureReferences == [])
         #expect(snapshots[0].attributes == ["name": Variant("rabbit")])
         
-        #expect(snapshots[1].snapshotID == ObjectSnapshotID(200))
+        #expect(snapshots[1].snapshotID == ObjectVersionID(200))
         #expect(snapshots[1].objectID == ObjectID(20))
         #expect(snapshots[1].structureType == .edge)
         #expect(snapshots[1].structureReferences == [ObjectID(20), ObjectID(20)])
 
-        #expect(snapshots[2].snapshotID == ObjectSnapshotID(300))
+        #expect(snapshots[2].snapshotID == ObjectVersionID(300))
         #expect(snapshots[2].objectID == ObjectID(30))
         #expect(snapshots[2].structureType == .unstructured)
         #expect(snapshots[2].structureReferences == [])
@@ -544,33 +544,33 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
-        let o0 = try #require(design.snapshot(ObjectSnapshotID(100)))
+        let o0 = try #require(design.snapshot(ObjectVersionID(100)))
         #expect(o0.objectID == ObjectID(10))
-        #expect(o0.snapshotID == ObjectSnapshotID(100))
+        #expect(o0.snapshotID == ObjectVersionID(100))
         #expect(o0.topology == .unstructured)
 
         // Verify first node
-        let o1 = try #require(design.snapshot(ObjectSnapshotID(101)))
+        let o1 = try #require(design.snapshot(ObjectVersionID(101)))
         #expect(o1.objectID == ObjectID(11))
-        #expect(o1.snapshotID == ObjectSnapshotID(101))
+        #expect(o1.snapshotID == ObjectVersionID(101))
         #expect(o1.topology == .node)
 
         // Verify second node
-        let o2 = try #require(design.snapshot(ObjectSnapshotID(102)))
+        let o2 = try #require(design.snapshot(ObjectVersionID(102)))
         #expect(o2.objectID == ObjectID(12))
-        #expect(o2.snapshotID == ObjectSnapshotID(102))
+        #expect(o2.snapshotID == ObjectVersionID(102))
         #expect(o2.topology == .node)
 
         // Verify edge connecting the two nodes
-        let o3 = try #require(design.snapshot(ObjectSnapshotID(103)))
+        let o3 = try #require(design.snapshot(ObjectVersionID(103)))
         #expect(o3.objectID == ObjectID(13))
-        #expect(o3.snapshotID == ObjectSnapshotID(103))
+        #expect(o3.snapshotID == ObjectVersionID(103))
         #expect(o3.topology == .edge(ObjectID(11), ObjectID(12)))
 
         // Verify child of first object
-        let o4 = try #require(design.snapshot(ObjectSnapshotID(104)))
+        let o4 = try #require(design.snapshot(ObjectVersionID(104)))
         #expect(o4.objectID == ObjectID(14))
-        #expect(o4.snapshotID == ObjectSnapshotID(104))
+        #expect(o4.snapshotID == ObjectVersionID(104))
         #expect(o4.topology == .unstructured)
     }
 
@@ -591,13 +591,13 @@ struct DesignLoaderIntegrationTests {
         let plane = try #require(design.planes.first)
         #expect(design.currentPlaneID == plane.id)
         
-        let o0 = try #require(design.snapshot(ObjectSnapshotID(100)))
+        let o0 = try #require(design.snapshot(ObjectVersionID(100)))
         #expect(o0.objectID == ObjectID(10))
-        #expect(o0.snapshotID == ObjectSnapshotID(100))
+        #expect(o0.snapshotID == ObjectVersionID(100))
 
-        let o1 = try #require(design.snapshot(ObjectSnapshotID(101)))
+        let o1 = try #require(design.snapshot(ObjectVersionID(101)))
         #expect(o1.objectID == ObjectID(11))
-        #expect(o1.snapshotID == ObjectSnapshotID(101))
+        #expect(o1.snapshotID == ObjectVersionID(101))
 
     }
 
@@ -613,7 +613,7 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
         let frame = try #require(design.planes.first)
-        let obj = try #require(design.snapshot(ObjectSnapshotID(100)))
+        let obj = try #require(design.snapshot(ObjectVersionID(100)))
 
         #expect(design.identityManager.isUsed(frame.id))
         #expect(design.identityManager.isUsed(obj.snapshotID))
@@ -645,9 +645,9 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
-        #expect(design.currentPlaneID == PlaneID(100))
-        #expect(design.undoList == [PlaneID(101), PlaneID(102)])
-        #expect(design.redoList == [PlaneID(103)])
+        #expect(design.currentPlaneID == CompositeVersionID(100))
+        #expect(design.undoList == [CompositeVersionID(101), CompositeVersionID(102)])
+        #expect(design.redoList == [CompositeVersionID(103)])
     }
 
     @Test("Load design without system references")
@@ -681,7 +681,7 @@ struct DesignLoaderIntegrationTests {
         let design = try loader.load(raw)
 
         let namedFrame = design.plane(name: "my_special_plane")
-        #expect(namedFrame?.id == PlaneID(101))
+        #expect(namedFrame?.id == CompositeVersionID(101))
     }
 
     @Test("Load empty design")
@@ -708,8 +708,8 @@ struct DesignLoaderIntegrationTests {
         // Snapshots without planes are not actually loaded into the design
         // (they go through resolution pipeline but aren't inserted)
         #expect(design.planes.isEmpty)
-        #expect(design.snapshot(ObjectSnapshotID(100)) == nil)
-        #expect(design.snapshot(ObjectSnapshotID(101)) == nil)
+        #expect(design.snapshot(ObjectVersionID(100)) == nil)
+        #expect(design.snapshot(ObjectVersionID(101)) == nil)
     }
 
     @Test("Error: duplicate object in plane")

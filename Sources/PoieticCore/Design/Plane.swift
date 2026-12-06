@@ -10,18 +10,18 @@
 /// Fame Base is a protocol for all version plane types: ``TransientPlane`` and
 /// ``DesignPlane``
 ///
-public protocol Plane:
+public protocol CompositeContent:
     GraphProtocol where NodeKey == ObjectID,
                         EdgeKey == ObjectID,
                         Edge == DesignObjectEdge {
     /// Design to which the plane belongs.
     var design: Design { get }
     
-    var id: PlaneID { get }
+    var id: CompositeVersionID { get }
     
     /// Get a list of all snapshots in the plane.
     ///
-    var snapshots: [ObjectSnapshot] { get }
+    var snapshots: [ObjectVersion] { get }
     
     /// Get a list of object IDs in the plane.
     var objectIDs: [ObjectID] { get }
@@ -35,15 +35,15 @@ public protocol Plane:
     /// Return an object with given ID from the plane or `nil` if the plane
     /// does not contain such object.
     ///
-    func object(_ objectID: ObjectID) -> ObjectSnapshot?
+    func object(_ objectID: ObjectID) -> ObjectVersion?
     
     /// Get an object by an ID.
     ///
-    subscript(objectID: ObjectID) -> ObjectSnapshot? { get }
+    subscript(objectID: ObjectID) -> ObjectVersion? { get }
     
     /// Get objects of given type.
     ///
-    func filter(type: ObjectType) -> [ObjectSnapshot]
+    func filter(type: ObjectType) -> [ObjectVersion]
     
     /// Get distinct values of an attribute.
     func distinctAttribute(_ attributeName: String, ids: some Collection<ObjectID>) -> Set<Variant>
@@ -66,8 +66,8 @@ public protocol Plane:
 
 // MARK: - Default Implementations
 
-extension Plane {
-    public subscript(id: ObjectID) -> ObjectSnapshot? {
+extension CompositeContent {
+    public subscript(id: ObjectID) -> ObjectVersion? {
         get {
             self.object(id)
         }
@@ -77,7 +77,7 @@ extension Plane {
     /// This method is used to find singleton objects, for example
     /// design info object.
     ///
-    public func first(type: ObjectType) -> ObjectSnapshot? {
+    public func first(type: ObjectType) -> ObjectVersion? {
         return snapshots.first { $0.type.matches(type) }
     }
     
@@ -85,7 +85,7 @@ extension Plane {
     ///
     /// - Note: The type is compared my name matching. See ``ObjectType/matches(_:)-(ObjectType)``
     ///
-    public func filter(type: ObjectType) -> [ObjectSnapshot] {
+    public func filter(type: ObjectType) -> [ObjectVersion] {
         return snapshots.filter { $0.type.matches(type) }
     }
     
@@ -95,7 +95,7 @@ extension Plane {
     ///
     /// - Note: The trait is compared my name matching. See ``Trait/matches(_:)-(Trait)``
     ///
-    public func filter(trait: Trait) -> [ObjectSnapshot] {
+    public func filter(trait: Trait) -> [ObjectVersion] {
         return snapshots.filter {
             $0.type.traits.contains { $0.matches(trait) }
         }
@@ -103,7 +103,7 @@ extension Plane {
     
     /// Filter objects by a closure.
     ///
-    public func filter(_ test: (ObjectSnapshot) -> Bool) -> [ObjectSnapshot] {
+    public func filter(_ test: (ObjectVersion) -> Bool) -> [ObjectVersion] {
         return snapshots.filter(test)
     }
     
@@ -112,7 +112,7 @@ extension Plane {
     /// If multiple objects satisfy the condition, then which one is
     /// returned is undefined.
     ///
-    public func first(where predicate: (ObjectSnapshot) -> Bool) -> ObjectSnapshot? {
+    public func first(where predicate: (ObjectVersion) -> Bool) -> ObjectVersion? {
         return snapshots.first(where: predicate)
     }
     
@@ -123,11 +123,11 @@ extension Plane {
     ///
     /// Use this only for traits of singletons.
     ///
-    public func first(trait: Trait) -> ObjectSnapshot? {
+    public func first(trait: Trait) -> ObjectVersion? {
         return snapshots.first { $0.type.hasTrait(trait) }
     }
     
-    public func filter(_ predicate: Predicate) -> [ObjectSnapshot] {
+    public func filter(_ predicate: Predicate) -> [ObjectVersion] {
         return snapshots.filter {
             predicate.match($0, in: self)
         }
@@ -170,7 +170,7 @@ extension Plane {
 
 // MARK: - Graph Implementations
 
-extension Plane {
+extension CompositeContent {
     /// First object with exact name match or with normalised name match.
     ///
     /// If the plane contains multiple objects with the same name,
@@ -182,7 +182,7 @@ extension Plane {
     ///
     /// - Complexity: O(n)
     ///
-    public func object(named name: String) -> ObjectSnapshot? {
+    public func object(named name: String) -> ObjectVersion? {
         // TODO: Add a convenience map [normalised key: [ObjectID]]
         let exactFirst = snapshots.first {
             guard let objectName = $0.name else { return false }
@@ -213,7 +213,7 @@ extension Plane {
     ///
     /// - Complexity: O(n)
     ///
-    public func object(stringReference: String) -> ObjectSnapshot? {
+    public func object(stringReference: String) -> ObjectVersion? {
         if let id = ObjectID(stringReference), contains(id) {
             return self[id]
         }
@@ -225,7 +225,7 @@ extension Plane {
 
 // MARK: Distinct queries
 
-extension Plane {
+extension CompositeContent {
     public func distinctAttribute(_ attributeName: String, ids: some Collection<ObjectID>) -> Set<Variant> {
         // TODO: Use ordered set here
         var values: Set<Variant> = Set()

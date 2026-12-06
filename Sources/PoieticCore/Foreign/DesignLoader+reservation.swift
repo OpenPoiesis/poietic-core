@@ -37,7 +37,7 @@ extension DesignLoader { // Reservation of identities
     /// - Precondition: The context must be in the initialization phase.
     internal func resolveIdentities(resolution: ValidationResolution,
                                     identityStrategy: IdentityStrategy,
-                                    unavailableIDs: Set<DesignEntityID> = Set())
+                                    unavailableIDs: Set<PersistentID> = Set())
         throws (DesignLoaderError) -> IdentityResolution
     {
         var reservation = ReservationContext(unavailableIDs: unavailableIDs)
@@ -63,15 +63,15 @@ extension DesignLoader { // Reservation of identities
         let rawSnapshotIDs = resolution.rawSnapshots.map { $0.snapshotID }
         let rawObjectIDs = resolution.rawSnapshots.map { $0.objectID }
 
-        let planeIDs: [PlaneID] = finaliseReservation(
+        let planeIDs: [CompositeVersionID] = finaliseReservation(
             ids: rawPlaneIDs,
-            type: .plane,
+            type: .compositeVersion,
             reservation: &reservation,
             identityManager: resolution.identityManager
         )
-        let snapshotIDs: [ObjectSnapshotID] = finaliseReservation(
+        let snapshotIDs: [ObjectVersionID] = finaliseReservation(
             ids: rawSnapshotIDs,
-            type: .objectSnapshot,
+            type: .objectVersion,
             reservation: &reservation,
             identityManager: resolution.identityManager
         )
@@ -87,7 +87,7 @@ extension DesignLoader { // Reservation of identities
         assert(objectIDs.count == rawObjectIDs.count)
 
         // Create snapshot index – used for resolving planes
-        var snapshotIndex: [ObjectSnapshotID:Int] = [:]
+        var snapshotIndex: [ObjectVersionID:Int] = [:]
         for (index, id) in snapshotIDs.enumerated() {
             assert(snapshotIndex[id] == nil, "Duplicate snapshot ID \(id)")
             snapshotIndex[id] = index
@@ -112,11 +112,11 @@ extension DesignLoader { // Reservation of identities
         let objectIDs = context.rawSnapshots.compactMap { $0.objectID }
 
         reserveAvailable(ids: planeIDs,
-                         type: .plane,
+                         type: .compositeVersion,
                          reservation: &reservation,
                          identityManager: context.identityManager)
         reserveAvailable(ids: snapshotIDs,
-                         type: .objectSnapshot,
+                         type: .objectVersion,
                          reservation: &reservation,
                          identityManager: context.identityManager)
         reserveAvailableObjectIDs(ids: objectIDs,
@@ -136,7 +136,7 @@ extension DesignLoader { // Reservation of identities
         do {
             try reserveRequired(
                 ids: rawSnapshotIDs,
-                type: .objectSnapshot,
+                type: .objectVersion,
                 reservation: &reservation,
                 identityManager: context.identityManager
             )
@@ -148,7 +148,7 @@ extension DesignLoader { // Reservation of identities
         do {
             try reserveRequired(
                 ids: rawPlaneIDs,
-                type: .plane,
+                type: .compositeVersion,
                 reservation: &reservation,
                 identityManager: context.identityManager
             )
@@ -178,7 +178,7 @@ extension DesignLoader { // Reservation of identities
     ///
     internal func reserveAvailable(
         ids foreignIDs: some Collection<RawEntityID>,
-        type: DesignEntityType,
+        type: IdentityKind,
         reservation: inout ReservationContext,
         identityManager: IdentityManager)
     {
@@ -218,7 +218,7 @@ extension DesignLoader { // Reservation of identities
     ///
     internal func reserveRequired(
         ids foreignIDs: some Collection<RawEntityID?>,
-        type: DesignEntityType,
+        type: IdentityKind,
         reservation: inout ReservationContext,
         identityManager: IdentityManager)
     throws (DesignLoaderError.IndexedItemError)
@@ -291,14 +291,14 @@ extension DesignLoader { // Reservation of identities
     @discardableResult
     internal func finaliseReservation(
         ids foreignIDs: some Collection<RawEntityID?>,
-        type: DesignEntityType,
+        type: IdentityKind,
         reservation: inout ReservationContext,
-        identityManager: IdentityManager) -> [DesignEntityID]
+        identityManager: IdentityManager) -> [PersistentID]
     {
-        var result: [DesignEntityID] = []
+        var result: [PersistentID] = []
         
         for foreignID in foreignIDs {
-            let id: DesignEntityID
+            let id: PersistentID
             if let foreignID {
                 if let reservedID = reservation.rawIDMap[foreignID] {
                     assert(identityManager.type(reservedID) == type)

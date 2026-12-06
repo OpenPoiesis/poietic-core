@@ -152,7 +152,7 @@ public struct ConstraintChecker {
     /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
     ///   ``validate(edge:in:)``
     ///
-    public func diagnose(_ plane: some Plane) -> PlaneValidationResult {
+    public func diagnose(_ plane: some CompositeContent) -> PlaneValidationResult {
         // IMPORTANT: Keep in sync with validate(...) version of this method
         var objectErrors: [ObjectID: [ObjectTypeError]] = [:]
         var edgeViolations: [ObjectID: [EdgeRuleViolation]] = [:]
@@ -212,7 +212,7 @@ public struct ConstraintChecker {
     /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
     ///   ``validate(edge:in:)``
     ///
-    public func validate(_ plane: some Plane) throws (PlaneValidationError) {
+    public func validate(_ plane: some CompositeContent) throws (PlaneValidationError) {
         // IMPORTANT: Keep in sync with diagnose(...) version of this method
 
         for object in plane.snapshots {
@@ -261,7 +261,7 @@ public struct ConstraintChecker {
     /// - SeeAlso: ``Metamodel/edgeRules``, ``EdgeRule``
     /// - Throws: ``EdgeRuleViolation``
     
-    public func validate(edgeType: ObjectType, origin: ObjectID, target: ObjectID, in plane: some Plane) throws (EdgeRuleViolation) {
+    public func validate(edgeType: ObjectType, origin: ObjectID, target: ObjectID, in plane: some CompositeContent) throws (EdgeRuleViolation) {
         // NOTE: Changes in this function should be synced with func canConnect(...)
         let originObject = plane[origin]!
         let targetObject = plane[target]!
@@ -295,7 +295,7 @@ public struct ConstraintChecker {
             }
         }
     }
-    public func validate(edge: DesignObjectEdge, in plane: some Plane) throws (EdgeRuleViolation) {
+    public func validate(edge: DesignObjectEdge, in plane: some CompositeContent) throws (EdgeRuleViolation) {
         // NOTE: Changes in this function should be synced with func canConnect(...)
 
         let typeRules = metamodel.edgeRules.filter { edge.object.type.matches($0.type) }
@@ -339,7 +339,7 @@ public struct ConstraintChecker {
     ///
     /// - SeeAlso: ``EdgeRule/match(_:origin:target:in:)``, ``validate(edge:in:)``
     ///
-    public func canConnect(type: ObjectType, from originID: ObjectID, to targetID: ObjectID, in plane: some Plane) -> Bool {
+    public func canConnect(type: ObjectType, from originID: ObjectID, to targetID: ObjectID, in plane: some CompositeContent) -> Bool {
         // NOTE: Changes in this function should be synced with func validate(...)
         
         let typeRules = metamodel.edgeRules.filter { type.matches($0.type) }

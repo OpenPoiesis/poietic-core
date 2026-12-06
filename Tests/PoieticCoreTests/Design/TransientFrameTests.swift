@@ -237,15 +237,15 @@ import Testing
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
         #expect(!design.identityManager.isUsed(ObjectID(20)))
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectSnapshotID(10))
-        #expect(design.identityManager.isReserved(ObjectSnapshotID(10), type: .objectSnapshot))
+        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectVersionID(10))
+        #expect(design.identityManager.isReserved(ObjectVersionID(10), type: .objectVersion))
         #expect(design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
         #expect(!design.identityManager.isUsed(ObjectID(20)))
     }
 
     @Test func reserveAndAccept() throws {
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectSnapshotID(10))
+        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectVersionID(10))
         try design.accept(plane)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
@@ -254,7 +254,7 @@ import Testing
     }
 
     @Test func reserveAndDiscard() throws {
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectSnapshotID(10))
+        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectVersionID(10))
         design.discard(plane)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))

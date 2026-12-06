@@ -176,7 +176,7 @@ public class DesignLoader {
         
         let snapshots = try createSnapshots(resolution: snapshotResolution)
 
-        var snapshotMap: [ObjectSnapshotID:ObjectSnapshot] = [:]
+        var snapshotMap: [ObjectVersionID:ObjectVersion] = [:]
         for snapshot in snapshots {
             snapshotMap[snapshot.snapshotID] = snapshot
         }
@@ -332,7 +332,7 @@ public class DesignLoader {
         
         var planeIndex = 0
         for (planeID, rawFrame) in zip(identities.planeIDs, resolution.rawPlanes) {
-            let ids: [ObjectSnapshotID]
+            let ids: [ObjectVersionID]
             
             do {
                 ids = try resolvePlane(rawFrame, identities: identities)
@@ -365,13 +365,13 @@ public class DesignLoader {
     /// - Returns: List of indices of object snapshots in the list of all snapshots.
     ///
     internal func resolvePlane(_ plane: RawPlane, identities: IdentityResolution)
-    throws (DesignLoaderError.ItemError) -> [ObjectSnapshotID]
+    throws (DesignLoaderError.ItemError) -> [ObjectVersionID]
     {
-        var ids: [ObjectSnapshotID] = []
+        var ids: [ObjectVersionID] = []
         var seenObjects: Set<ObjectID> = []
 
         for (objectIndex, foreignSnapshotID) in plane.snapshots.enumerated() {
-            guard let snapshotID: ObjectSnapshotID = identities[foreignSnapshotID] else {
+            guard let snapshotID: ObjectVersionID = identities[foreignSnapshotID] else {
                 throw .unknownSnapshotID(foreignSnapshotID)
             }
 
@@ -393,17 +393,17 @@ public class DesignLoader {
     }
     
     internal func insertPlanes(resolvedPlanes: [ResolvedPlane],
-                               snapshotMap: [ObjectSnapshotID:ObjectSnapshot],
+                               snapshotMap: [ObjectVersionID:ObjectVersion],
                                into design: Design)
     throws (DesignLoaderError)
     {
-        var planes: [DesignPlane] = []
+        var planes: [CompositeVersion] = []
         
         for (i, resolvedPlane) in resolvedPlanes.enumerated() {
             precondition(!design.containsPlane(resolvedPlane.planeID))
             let planeSnapshots = resolvedPlane.snapshots.compactMap { snapshotMap[$0] }
             
-            let plane = DesignPlane(design: design,
+            let plane = CompositeVersion(design: design,
                                     id: resolvedPlane.planeID,
                                     snapshots: planeSnapshots)
             
@@ -424,12 +424,12 @@ public class DesignLoader {
     // MARK: - Finalise
     
     struct NamedReference {
-        let type: DesignEntityType
-        let id: DesignEntityID
+        let type: IdentityKind
+        let id: PersistentID
     }
     struct NamedReferenceList {
-        let type: DesignEntityType
-        let ids: [DesignEntityID]
+        let type: IdentityKind
+        let ids: [PersistentID]
     }
     func resolveNamedReferences(
         rawDesign: RawDesign,
@@ -509,7 +509,7 @@ public class DesignLoader {
                 throw DesignLoaderError.IndexedItemError(listIndex, .unknownEntityType(list.itemType))
             }
             
-            var values: [DesignEntityID] = []
+            var values: [PersistentID] = []
             
             for rawID in list.ids {
                 guard let idValue = identities[rawID] else {
@@ -522,12 +522,12 @@ public class DesignLoader {
         return result
     }
     
-    func entityType(_ string: String) -> DesignEntityType? {
+    func entityType(_ string: String) -> IdentityKind? {
         // Note: This is version-dependent. Currently 0.0.1
         switch string {
         case "object": .object
-        case "plane": .plane
-        case "snapshot": .objectSnapshot
+        case "plane": .compositeVersion
+        case "snapshot": .objectVersion
         default: nil
         }
     }
@@ -538,13 +538,13 @@ public class DesignLoader {
     {
         // Precondition: IDs must be validated
         if let list = namedReferences.systemLists["undo"] {
-            guard list.type == .plane else {
+            guard list.type == .compositeVersion else {
                 throw .design(.namedReferenceTypeMismatch("undo"))
             }
             design.undoList = list.ids
         }
         if let list = namedReferences.systemLists["redo"] {
-            guard list.type == .plane else {
+            guard list.type == .compositeVersion else {
                 throw .design(.namedReferenceTypeMismatch("redo"))
             }
             design.redoList = list.ids
@@ -555,7 +555,7 @@ public class DesignLoader {
             design.currentPlaneID = onlyFrameID
         }
         else if let ref = namedReferences.systemReferences["current_plane"] {
-            guard ref.type == .plane else {
+            guard ref.type == .compositeVersion else {
                 throw .design(.namedReferenceTypeMismatch("current_plane"))
             }
             design.currentPlaneID = ref.id
@@ -569,7 +569,7 @@ public class DesignLoader {
         }
 
         for (name, ref) in namedReferences.userReferences {
-            if ref.type == .plane {
+            if ref.type == .compositeVersion {
                 design.unsafeAssignName(name: name, planeID: ref.id)
             }
         }

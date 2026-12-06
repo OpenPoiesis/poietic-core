@@ -36,7 +36,7 @@ extension DesignLoader { // Object snapshots
     }
 
     internal func resolveObjectSnapshot(
-        snapshotID: ObjectSnapshotID,
+        snapshotID: ObjectVersionID,
         objectID: ObjectID,
         rawSnapshot: RawSnapshot,
         identities: IdentityResolution)
@@ -96,12 +96,12 @@ extension DesignLoader { // Object snapshots
     /// Reservation is created using ``reserveIdentities(snapshots:with:)``.
     ///
     internal func createSnapshots(resolution: SnapshotResolution)
-    throws (DesignLoaderError) -> [ObjectSnapshot]
+    throws (DesignLoaderError) -> [ObjectVersion]
     {
-        var result: [ObjectSnapshot] = []
+        var result: [ObjectVersion] = []
         
         for (i, resolvedSnapshot) in resolution.objectSnapshots.enumerated() {
-            let snapshot: ObjectSnapshot
+            let snapshot: ObjectVersion
 
             do {
                 snapshot = try createSnapshot(resolvedSnapshot)
@@ -125,7 +125,7 @@ extension DesignLoader { // Object snapshots
     /// Reservation is created using ``reserveIdentities(snapshots:with:)``.
     ///
     internal func createSnapshot(_ resolvedSnapshot: ResolvedObjectSnapshot)
-    throws (DesignLoaderError.ItemError) -> ObjectSnapshot
+    throws (DesignLoaderError.ItemError) -> ObjectVersion
     {
         // IMPORTANT: Sync the logic (especially preconditions) as in TransientPlane.create(...)
         // TODO: Consider moving this to Design (as well as its TransientPlane counterpart)
@@ -175,7 +175,7 @@ extension DesignLoader { // Object snapshots
             attributes[attribute.name] = attribute.defaultValue
         }
         
-        let snapshot = ObjectSnapshot(type: type,
+        let snapshot = ObjectVersion(type: type,
                                       snapshotID: resolvedSnapshot.snapshotID,
                                       objectID: resolvedSnapshot.objectID,
                                       topology: topology,

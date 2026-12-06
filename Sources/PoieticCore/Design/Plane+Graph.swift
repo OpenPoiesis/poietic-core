@@ -5,7 +5,7 @@
 //  Created by Stefan Urbanek on 20/05/2025.
 //
 
-extension Plane {
+extension CompositeContent {
     public var nodeKeys: [ObjectID] {
         return self.snapshots.filter { $0.topology.type == .node }.map { $0.objectID }
     }

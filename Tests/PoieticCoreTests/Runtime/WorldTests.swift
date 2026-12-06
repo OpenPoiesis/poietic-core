@@ -27,8 +27,8 @@ struct ManyRelationship: Relationship, Sendable {
 
 @Suite struct WorldTests {
     let design: Design
-    let emptyFrame: DesignPlane
-    let testFrame: DesignPlane
+    let emptyFrame: CompositeVersion
+    let testFrame: CompositeVersion
     let objectIDs: [ObjectID]  // IDs of created objects for easy reference
     
     init() throws {

@@ -30,7 +30,7 @@ public indirect enum Predicate: Equatable, Sendable, CustomStringConvertible {
 
     /// Check whether an object matches the predicate condition.
     ///
-    public func match(_ object: ObjectSnapshot, in plane: some Plane) -> Bool {
+    public func match(_ object: ObjectVersion, in plane: some CompositeContent) -> Bool {
         switch self {
         case .any:
             return true

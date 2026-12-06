@@ -171,7 +171,7 @@ struct IntegerComponent: Component, Equatable {
 }
 
 
-extension DesignEntityID: ExpressibleByIntegerLiteral {
+extension PersistentID: ExpressibleByIntegerLiteral {
     public typealias IntegerLiteralType = UInt64
     public init(integerLiteral value: Self.IntegerLiteralType) {
         self.init(intValue: value)

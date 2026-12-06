@@ -10,22 +10,22 @@ import Testing
 
 @Suite struct PredicateTest {
     let design: Design
-    let frame: DesignPlane
-    let empty: ObjectSnapshot
-    let textObject: ObjectSnapshot
+    let frame: CompositeVersion
+    let empty: ObjectVersion
+    let textObject: ObjectVersion
 
     init() throws {
         design = Design()
         
-        empty = ObjectSnapshot(type: TestDomain.Types.TestUnstructured,
-                               snapshotID: design.identityManager.reserveNew(type: .objectSnapshot),
+        empty = ObjectVersion(type: TestDomain.Types.TestUnstructured,
+                               snapshotID: design.identityManager.reserveNew(type: .objectVersion),
                                objectID: design.identityManager.reserveNew(type: .object))
-        textObject = ObjectSnapshot(type: TestDomain.Types.DefaultText,
-                                    snapshotID: design.identityManager.reserveNew(type: .objectSnapshot),
+        textObject = ObjectVersion(type: TestDomain.Types.DefaultText,
+                                    snapshotID: design.identityManager.reserveNew(type: .objectVersion),
                                     objectID: design.identityManager.reserveNew(type: .object))
         
-        frame = DesignPlane(design: design,
-                            id: design.identityManager.reserveNew(type: .plane),
+        frame = CompositeVersion(design: design,
+                            id: design.identityManager.reserveNew(type: .compositeVersion),
                             snapshots: [empty, textObject]
         )
     }

@@ -35,7 +35,7 @@ public struct ExpressionParserSystem: System {
         }
     }
 
-    static func parseExpression(_ formula: String, object: ObjectSnapshot, entity: RuntimeEntity) {
+    static func parseExpression(_ formula: String, object: ObjectVersion, entity: RuntimeEntity) {
         let expr: UnboundExpression
         let component: ParsedExpressionComponent
         let parser = ExpressionParser(string: formula)

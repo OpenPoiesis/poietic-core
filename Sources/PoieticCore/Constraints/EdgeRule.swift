@@ -238,7 +238,7 @@ public struct EdgeRule: Sendable, CustomStringConvertible {
     /// - SeeAlso: ``ConstraintChecker/canConnect(type:from:to:in:)``, ``ConstraintChecker/validate(edge:in:)``
     ///
     @inlinable
-    public func match(_ type: ObjectType, origin: ObjectSnapshot, target: ObjectSnapshot, in plane: some Plane) -> Bool {
+    public func match(_ type: ObjectType, origin: ObjectVersion, target: ObjectVersion, in plane: some CompositeContent) -> Bool {
         guard type.matches(self.type) else {
             return false
         }

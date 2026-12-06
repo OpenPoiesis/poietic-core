@@ -16,16 +16,16 @@ public struct ObjectTouched: TagComponent {
 ///
 public struct ObjectReference: Component {
     public let objectID: ObjectID
-    public let snapshotID: ObjectSnapshotID
+    public let snapshotID: ObjectVersionID
 
     /// Create anew object reference with given object identities.
     ///
-    public init(objectID: ObjectID, snapshotID: ObjectSnapshotID) {
+    public init(objectID: ObjectID, snapshotID: ObjectVersionID) {
         self.objectID = objectID
         self.snapshotID = snapshotID
     }
 
-    public init(_ snapshot: ObjectSnapshot) {
+    public init(_ snapshot: ObjectVersion) {
         self.objectID = snapshot.objectID
         self.snapshotID = snapshot.snapshotID
     }
@@ -62,7 +62,7 @@ public struct ObjectReference: Component {
 
 public class World {
     public let design: Design
-    public private(set) var plane: DesignPlane?
+    public private(set) var plane: CompositeVersion?
     
     // Identity
     /// Sequence for generating world entities IDs.
@@ -124,7 +124,7 @@ public class World {
     ///
     /// - SeeAlso: ``setPlane(_:)``
     ///
-    public convenience init(plane: DesignPlane) {
+    public convenience init(plane: CompositeVersion) {
         self.init(design: plane.design)
         setPlane(plane)
     }
@@ -237,7 +237,7 @@ public class World {
     /// - Note: Incoming relationships such as `RepresentationOf` survive plane changes
     ///   for unchanged and mutated objects.
     ///
-    public func setPlane(_ newPlane: DesignPlane) {
+    public func setPlane(_ newPlane: CompositeVersion) {
         precondition(newPlane.design === self.design)
         precondition(self.design.containsPlane(newPlane.id))
         
@@ -270,7 +270,7 @@ public class World {
         self.issues.removeAll()
     }
     
-    private func _spawnDesignObjectEntity(_ snapshot: ObjectSnapshot) {
+    private func _spawnDesignObjectEntity(_ snapshot: ObjectVersion) {
         let entity: RuntimeEntity = spawn(
             ObjectReference(snapshot),
             ObjectTouched(),

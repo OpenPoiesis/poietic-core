@@ -12,16 +12,16 @@ import Testing
     // MARK: - Fixture Frames
 
     let design: Design
-    let emptyFrame: DesignPlane
+    let emptyFrame: CompositeVersion
     /// Plane with two node objects: first → Stock("A"), second → FlowRate("B").
-    let frameWithTwo: DesignPlane
+    let frameWithTwo: CompositeVersion
     let firstObjectID: ObjectID
     let secondObjectID: ObjectID
     /// Plane derived from `frameWithTwo` where the first object was mutated
     /// (text changed from "A" → "Changed"). Same ObjectIDs, different snapshots.
-    let frameWithMutation: DesignPlane
+    let frameWithMutation: CompositeVersion
     /// Plane derived from `frameWithTwo` where the second object was removed.
-    let frameWithRemoval: DesignPlane
+    let frameWithRemoval: CompositeVersion
 
     init() throws {
         self.design = Design(metamodel: TestDomain.TestMetamodel)

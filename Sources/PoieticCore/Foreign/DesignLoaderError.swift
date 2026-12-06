@@ -79,7 +79,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         
         // Identity
         /// Unable to reserve requested foreign ID as given type.
-        case reservationConflict(DesignEntityType, RawEntityID)
+        case reservationConflict(IdentityKind, RawEntityID)
         case duplicateForeignID(RawEntityID)
         
         // Snapshot-specific

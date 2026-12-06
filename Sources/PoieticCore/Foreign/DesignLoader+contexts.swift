@@ -35,15 +35,15 @@ extension DesignLoader {
     /// Result will be finalised as ``IdentityResolution``.
     ///
     struct ReservationContext {
-        let unavailableIDs: Set<DesignEntityID>
+        let unavailableIDs: Set<PersistentID>
         /// All reserved IDs regardless of their type. This collection is used to accept or release
         /// the reservations.
         ///
-        var reserved: [DesignEntityID] = []
+        var reserved: [PersistentID] = []
         
         /// Mapping between raw model references and their actual identities.
         ///
-        var rawIDMap: [RawEntityID:DesignEntityID] = [:]
+        var rawIDMap: [RawEntityID:PersistentID] = [:]
     }
     
     /// Gathered and reserved identities that will be used through the loading process.
@@ -52,21 +52,21 @@ extension DesignLoader {
         /// All reserved IDs regardless of their type. This collection is used to accept or release
         /// the reservations.
         ///
-        let reserved: [DesignEntityID]
+        let reserved: [PersistentID]
         /// Mapping between raw model references and their actual identities.
         ///
-        let rawIDMap: [RawEntityID:DesignEntityID]
+        let rawIDMap: [RawEntityID:PersistentID]
         /// Reserved identities for raw planes.
         ///
         /// The items correspond to ``ValidatedLoadingContext/rawPlanes``.
         ///
-        let planeIDs: [PlaneID]
+        let planeIDs: [CompositeVersionID]
 
         /// Reserved identities for all snapshots to be loaded.
         ///
         /// The items correspond to ``ValidatedLoadingContext/rawSnapshots``.
         ///
-        let snapshotIDs: [ObjectSnapshotID]
+        let snapshotIDs: [ObjectVersionID]
         
         /// Reserved object identities of object snapshots.
         ///
@@ -78,14 +78,14 @@ extension DesignLoader {
         ///
         /// This is used for plane content resolution and for error reporting.
         ///
-        let snapshotIndex: [ObjectSnapshotID:Int]
+        let snapshotIndex: [ObjectVersionID:Int]
 
-        internal init(reserved: [DesignEntityID],
-                      rawIDMap: [RawEntityID : DesignEntityID],
-                      planeIDs: [PlaneID],
-                      snapshotIDs: [ObjectSnapshotID],
+        internal init(reserved: [PersistentID],
+                      rawIDMap: [RawEntityID : PersistentID],
+                      planeIDs: [CompositeVersionID],
+                      snapshotIDs: [ObjectVersionID],
                       objectIDs: [ObjectID],
-                      snapshotIndex: [ObjectSnapshotID : Int])
+                      snapshotIndex: [ObjectVersionID : Int])
         {
             self.reserved = reserved
             self.rawIDMap = rawIDMap
@@ -95,7 +95,7 @@ extension DesignLoader {
             self.snapshotIndex = snapshotIndex
         }
 
-        subscript(foreignID: RawEntityID) -> DesignEntityID? {
+        subscript(foreignID: RawEntityID) -> PersistentID? {
             return rawIDMap[foreignID]
         }
     }
@@ -114,7 +114,7 @@ extension DesignLoader {
         /// If the phase is `Phase/empty` then the property contains an ID that is being requested.
         /// Actual reserved ID will depend on the identity strategy.
         ///
-        let snapshotID: ObjectSnapshotID
+        let snapshotID: ObjectVersionID
         /// Requested or reserved object ID.
         ///
         /// If the phase is `Phase/empty` then the property contains an ID that is being requested.
@@ -129,7 +129,7 @@ extension DesignLoader {
         
         let attributes: [String:Variant]?
         
-        internal init(snapshotID: ObjectSnapshotID,
+        internal init(snapshotID: ObjectVersionID,
                       objectID: ObjectID,
                       typeName: String,
                       structuralType: TopologyType?,
@@ -147,8 +147,8 @@ extension DesignLoader {
     /// Plane with assigned object snapshot IDs, so that the plane can be constructed.
     ///
     struct ResolvedPlane {
-        let planeID: PlaneID
-        let snapshots: [ObjectSnapshotID]
+        let planeID: CompositeVersionID
+        let snapshots: [ObjectVersionID]
     }
     
     struct PlaneResolution {
@@ -162,7 +162,7 @@ extension DesignLoader {
         let objectSnapshots: [ResolvedObjectSnapshot]
         let identities: IdentityResolution
         
-        subscript(id: ObjectSnapshotID) -> ResolvedObjectSnapshot? {
+        subscript(id: ObjectVersionID) -> ResolvedObjectSnapshot? {
             guard let index = identities.snapshotIndex[id] else { return nil }
             return objectSnapshots[index]
         }

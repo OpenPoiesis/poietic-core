@@ -5,17 +5,17 @@
 //  Created by Stefan Urbanek on 20/05/2025.
 //
 
-extension DesignPlane /* : GraphProtocol */ {
+extension CompositeVersion /* : GraphProtocol */ {
     @inlinable
     public var nodeKeys: [ObjectID] { _graph.nodeKeys }
     @inlinable
     public var edgeKeys: [ObjectID] { _graph.edgeKeys }
 
-    public var nodes: [ObjectSnapshot] {
+    public var nodes: [ObjectVersion] {
         _graph.nodeKeys.map { _lookup[$0]! }
     }
 
-    public func nodes(type: ObjectType) -> [ObjectSnapshot] {
+    public func nodes(type: ObjectType) -> [ObjectVersion] {
         _graph.nodeKeys.compactMap {
             guard let node = _lookup[$0], node.type.matches(type) else {
                 return nil
@@ -23,7 +23,7 @@ extension DesignPlane /* : GraphProtocol */ {
             return node
         }
     }
-    public func nodes(withTrait trait: Trait) -> [ObjectSnapshot] {
+    public func nodes(withTrait trait: Trait) -> [ObjectVersion] {
         _graph.nodeKeys.compactMap {
             guard let node = _lookup[$0], node.type.hasTrait(trait) else {
                 return nil
@@ -53,7 +53,7 @@ extension DesignPlane /* : GraphProtocol */ {
         return _graph.contains(node: node)
     }
 
-    public func node(_ oid: NodeKey) -> ObjectSnapshot {
+    public func node(_ oid: NodeKey) -> ObjectVersion {
         guard let snapshot = _lookup[oid] else {
             fatalError("Missing node: \(oid)")
         }
