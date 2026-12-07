@@ -10,68 +10,68 @@ class _TransientSnapshotBox:  RCTableElement {
     var isOriginal: Bool
 
     enum Content {
-        case stable(ObjectVersion)
-        case transient(ObjectDraft)
+        case version(ObjectVersion)
+        case draft(ObjectDraft)
     }
     
     var content: Content
     
     public var storageKey: ObjectID {
         switch content {
-        case .stable(let obj): obj.objectID
-        case .transient(let obj): obj.objectID
+        case .version(let obj): obj.objectID
+        case .draft(let obj): obj.objectID
         }
     }
 
     init(_ snapshot: ObjectVersion, isOriginal: Bool) {
         self.isOriginal = isOriginal
-        self.content = .stable(snapshot)
+        self.content = .version(snapshot)
     }
     init(_ mutable: ObjectDraft, isOriginal: Bool) {
         self.isOriginal = isOriginal
-        self.content = .transient(mutable)
+        self.content = .draft(mutable)
     }
     
-    var isMutable: Bool {
+    var isDraft: Bool {
         switch content {
-        case .stable(_): false
-        case .transient(_): true
+        case .version(_): false
+        case .draft(_): true
         }
     }
     var hasChanges: Bool {
         guard isOriginal else { return true }
         switch content {
-        case .transient(let object): return object.hasChanges
-        case .stable(_): return false
+        case .draft(let object): return object.hasChanges
+        case .version(_): return false
         }
     }
     
     var objectID: ObjectID {
         switch content {
-        case let .stable(snapshot): snapshot.objectID
-        case let .transient(object): object.objectID
+        case let .version(snapshot): snapshot.objectID
+        case let .draft(object): object.objectID
         }
     }
 
-    var snapshotID: ObjectVersionID {
+    var versionID: ObjectVersionID {
         switch content {
-        case let .stable(snapshot): snapshot.snapshotID
-        case let .transient(object): object.snapshotID
+        case let .version(snapshot): snapshot.versionID
+        case let .draft(object): object.versionID
         }
     }
     
     var topology: Topology {
         switch content {
-        case let .stable(snapshot): snapshot.topology
-        case let .transient(object): object.topology
+        case let .version(snapshot): snapshot.topology
+        case let .draft(object): object.topology
         }
     }
     // TODO: Verify usage and usefulness of this
-    func asSnapshot() -> ObjectVersion {
+    func asVersion() -> ObjectVersion {
         switch content {
-        case let .stable(object): object
-        case let .transient(snapshot):
-            ObjectVersion(snapshotID: snapshot.snapshotID, body: snapshot._body)
+        case let .version(object): object
+        case let .draft(snapshot):
+            ObjectVersion(versionID: snapshot.versionID, body: snapshot._body)
         }
     }
 }
@@ -90,7 +90,7 @@ class _TransientSnapshotBox:  RCTableElement {
 public class ObjectDraft: ObjectProtocol {
     
     @usableFromInline
-    package var snapshotID: ObjectVersionID
+    package var versionID: ObjectVersionID
     @usableFromInline
     package var _body: ObjectBody
     
@@ -104,12 +104,12 @@ public class ObjectDraft: ObjectProtocol {
     var hasChanges: Bool { !changedAttributes.isEmpty }
     
     public init(type: ObjectType,
-                snapshotID: ObjectVersionID,
+                versionID: ObjectVersionID,
                 objectID: ObjectID,
                 topology: Topology = .unstructured,
                 attributes: [String:Variant] = [:])
     {
-        self.snapshotID = snapshotID
+        self.versionID = versionID
         self._body = ObjectBody(id: objectID,
                                 type: type,
                                 topology: topology,
@@ -117,8 +117,8 @@ public class ObjectDraft: ObjectProtocol {
         self.changedAttributes = Set()
     }
 
-    init(original: ObjectVersion, snapshotID: ObjectVersionID) {
-        self.snapshotID = snapshotID
+    init(original: ObjectVersion, versionID: ObjectVersionID) {
+        self.versionID = versionID
         self._body = original._body
         self.changedAttributes = Set()
     }

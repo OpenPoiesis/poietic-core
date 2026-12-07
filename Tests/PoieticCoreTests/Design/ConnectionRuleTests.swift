@@ -20,7 +20,7 @@ import Testing
     }
     
     @Test func testAnyConnection() async throws {
-        let frame = design.createPlane()
+        let frame = design.createVersion()
         let stock = frame.createNode(TestDomain.Types.Stock)
         let flow = frame.createNode(TestDomain.Types.FlowRate)
         let edge = frame.createEdge(TestDomain.Types.Arrow, origin: stock.objectID, target: flow.objectID)
@@ -30,7 +30,7 @@ import Testing
     }
     
     @Test func noRuleForEdge() throws {
-        let frame = design.createPlane()
+        let frame = design.createVersion()
         let a = frame.createNode(TestDomain.Types.Stock)
         let b = frame.createNode(TestDomain.Types.Stock)
         let e = frame.createEdge(TestDomain.Types.IllegalEdge, origin: a.objectID, target: b.objectID)
@@ -40,7 +40,7 @@ import Testing
             // try checker.validate(edge: frozen.edge(e.objectID)!, in: frozen)
         }
         throws: {
-            guard let error = $0 as? PlaneValidationError,
+            guard let error = $0 as? CompositeValidationError,
                   case let .edgeRuleViolation(objectID, violation) = error
             else {
                 return false
@@ -53,7 +53,7 @@ import Testing
     }
     
     @Test func noRuleSatisfied() throws {
-        let frame = design.createPlane()
+        let frame = design.createVersion()
         let a = frame.createNode(TestDomain.Types.Stock)
         let b = frame.createNode(TestDomain.Types.Stock)
         let e = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
@@ -74,7 +74,7 @@ import Testing
     }
     
     @Test func incomingCardinalityNotSatisfied() throws {
-        let frame = design.createPlane()
+        let frame = design.createVersion()
         let a = frame.createNode(TestDomain.Types.Stock)
         let b = frame.createNode(TestDomain.Types.FlowRate)
         let e1 = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
@@ -108,7 +108,7 @@ import Testing
         }
     }
     @Test func outgoingCardinalityNotSatisfied() throws {
-        let frame = design.createPlane()
+        let frame = design.createVersion()
         let a = frame.createNode(TestDomain.Types.FlowRate)
         let b = frame.createNode(TestDomain.Types.Stock)
         let e1 = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
@@ -142,7 +142,7 @@ import Testing
         }
     }
     @Test func canConnect() async throws {
-        let frame = design.createPlane()
+        let frame = design.createVersion()
         let stock = frame.createNode(TestDomain.Types.Stock)
         let rate = frame.createNode(TestDomain.Types.FlowRate)
         let _ = frame.createEdge(TestDomain.Types.Flow, origin: stock.objectID, target: rate.objectID)

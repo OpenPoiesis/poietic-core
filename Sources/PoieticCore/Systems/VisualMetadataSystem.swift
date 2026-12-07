@@ -18,7 +18,7 @@
 ///
 public struct VisualMetadataSystem: System {
     public static func update(_ world: World) throws(InternalSystemError) {
-        guard let plane = world.plane else { return }
+        guard let plane = world.version else { return }
         
         for object in plane.filter(trait: SimulationDomain.Traits.NumericValue) {
             guard let entity = world.entity(object.objectID) else { continue }

@@ -22,7 +22,7 @@ import Testing
     
     init() throws {
         design = Design(metamodel: TestDomain.TestMetamodel)
-        frame = design.createPlane()
+        frame = design.createVersion()
 //        reader = JSONDesignReader()
         reader = JSONDesignReader()
     }

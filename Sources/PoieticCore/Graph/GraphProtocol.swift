@@ -43,22 +43,22 @@ public struct DesignObjectEdge: EdgeProtocol {
     ///
     /// If the design object is not an edge, then the initialiser results in `nil`.
     ///
-    public init?(_ snapshot: ObjectVersion, in plane: some CompositeContent) {
-        guard case let .edge(originID, targetID) = snapshot.topology,
-                let origin = plane[originID],
-                let target = plane[targetID]
+    public init?(_ object: ObjectVersion, in composite: some CompositeContent) {
+        guard case let .edge(originID, targetID) = object.topology,
+                let origin = composite[originID],
+                let target = composite[targetID]
         else {
             return nil
         }
         
-        self.object = snapshot
+        self.object = object
         self.originObject = origin
         self.targetObject = target
     }
-    internal init(_ snapshot: ObjectVersion, origin: ObjectVersion, target: ObjectVersion) {
-        precondition(snapshot.topology == .edge(origin.objectID, target.objectID))
+    internal init(_ object: ObjectVersion, origin: ObjectVersion, target: ObjectVersion) {
+        precondition(object.topology == .edge(origin.objectID, target.objectID))
         
-        self.object = snapshot
+        self.object = object
         self.originObject = origin
         self.targetObject = target
     }

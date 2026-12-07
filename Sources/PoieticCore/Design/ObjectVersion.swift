@@ -63,9 +63,9 @@ public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTab
     /// - SeeAlso: ``objectID``,
     ///    ``TransientPlane/mutate(_:)``
     ///
-    public let snapshotID: ObjectVersionID
+    public let versionID: ObjectVersionID
 
-    public var storageKey: ObjectVersionID { snapshotID }
+    public var storageKey: ObjectVersionID { versionID }
     
     @usableFromInline
     let _body: ObjectBody
@@ -89,20 +89,20 @@ public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTab
     ///   (_name_, _id_, _type_, _snapshot_id_, _topology_, )
     ///
     public init(type: ObjectType,
-                snapshotID: ObjectVersionID,
+                versionID: ObjectVersionID,
                 objectID: ObjectID,
                 topology: Topology = .unstructured,
                 attributes: [String:Variant] = [:]) {
 
-        self.snapshotID = snapshotID
+        self.versionID = versionID
         self._body = ObjectBody(id: objectID,
-                                 type: type,
-                                 topology: topology,
-                                 attributes: attributes)
+                                type: type,
+                                topology: topology,
+                                attributes: attributes)
     }
     
-    init(snapshotID: ObjectVersionID, body: ObjectBody) {
-        self.snapshotID = snapshotID
+    init(versionID: ObjectVersionID, body: ObjectBody) {
+        self.versionID = versionID
         self._body = body
     }
     
@@ -113,7 +113,7 @@ public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTab
         let attrs = self.attributes.map { (name, value) in
             "\(name)=\(value)"
         }.joined(separator: ",")
-        return "\(topologyName)(oid:\(_body.id), sid:\(self.snapshotID), type:\(type.name), attrs:\(attrs))"
+        return "\(topologyName)(oid:\(_body.id), sid:\(self.versionID), type:\(type.name), attrs:\(attrs))"
     }
     
     /// Prettier description of the object.

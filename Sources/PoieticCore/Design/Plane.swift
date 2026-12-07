@@ -21,7 +21,7 @@ public protocol CompositeContent:
     
     /// Get a list of all snapshots in the plane.
     ///
-    var snapshots: [ObjectVersion] { get }
+    var objects: [ObjectVersion] { get }
     
     /// Get a list of object IDs in the plane.
     var objectIDs: [ObjectID] { get }
@@ -78,7 +78,7 @@ extension CompositeContent {
     /// design info object.
     ///
     public func first(type: ObjectType) -> ObjectVersion? {
-        return snapshots.first { $0.type.matches(type) }
+        return objects.first { $0.type.matches(type) }
     }
     
     /// Filter snapshots by object type.
@@ -86,7 +86,7 @@ extension CompositeContent {
     /// - Note: The type is compared my name matching. See ``ObjectType/matches(_:)-(ObjectType)``
     ///
     public func filter(type: ObjectType) -> [ObjectVersion] {
-        return snapshots.filter { $0.type.matches(type) }
+        return objects.filter { $0.type.matches(type) }
     }
     
     /// Filter objects with given trait.
@@ -96,7 +96,7 @@ extension CompositeContent {
     /// - Note: The trait is compared my name matching. See ``Trait/matches(_:)-(Trait)``
     ///
     public func filter(trait: Trait) -> [ObjectVersion] {
-        return snapshots.filter {
+        return objects.filter {
             $0.type.traits.contains { $0.matches(trait) }
         }
     }
@@ -104,7 +104,7 @@ extension CompositeContent {
     /// Filter objects by a closure.
     ///
     public func filter(_ test: (ObjectVersion) -> Bool) -> [ObjectVersion] {
-        return snapshots.filter(test)
+        return objects.filter(test)
     }
     
     /// Get the first object satisfying the condition.
@@ -113,7 +113,7 @@ extension CompositeContent {
     /// returned is undefined.
     ///
     public func first(where predicate: (ObjectVersion) -> Bool) -> ObjectVersion? {
-        return snapshots.first(where: predicate)
+        return objects.first(where: predicate)
     }
     
     /// Get the first object with given trait.
@@ -124,11 +124,11 @@ extension CompositeContent {
     /// Use this only for traits of singletons.
     ///
     public func first(trait: Trait) -> ObjectVersion? {
-        return snapshots.first { $0.type.hasTrait(trait) }
+        return objects.first { $0.type.hasTrait(trait) }
     }
     
     public func filter(_ predicate: Predicate) -> [ObjectVersion] {
-        return snapshots.filter {
+        return objects.filter {
             predicate.match($0, in: self)
         }
     }
@@ -184,7 +184,7 @@ extension CompositeContent {
     ///
     public func object(named name: String) -> ObjectVersion? {
         // TODO: Add a convenience map [normalised key: [ObjectID]]
-        let exactFirst = snapshots.first {
+        let exactFirst = objects.first {
             guard let objectName = $0.name else { return false }
             return objectName == name
         }
@@ -193,7 +193,7 @@ extension CompositeContent {
         }
         
         let key = NormalizedName.normalize(name)
-        return snapshots.first {
+        return objects.first {
             guard let objectName = $0.name else { return false }
             return NormalizedName.normalize(objectName) == key
         }

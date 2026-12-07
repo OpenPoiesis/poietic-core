@@ -18,18 +18,18 @@ public struct ConnectorGlyphRule: Sendable {
         self.glyphName = glyphName
     }
     
-    public func match(_ type: ObjectType, origin: ObjectVersion, target: ObjectVersion, in plane: some CompositeContent) -> Bool {
+    public func match(_ type: ObjectType, origin: ObjectVersion, target: ObjectVersion, in composite: some CompositeContent) -> Bool {
         guard type.matches(self.type) else {
             return false
         }
         if let predicate = originPredicate {
-            if !predicate.match(origin, in: plane) {
+            if !predicate.match(origin, in: composite) {
                 return false
             }
         }
         
         if let predicate = targetPredicate {
-            if !predicate.match(target, in: plane) {
+            if !predicate.match(target, in: composite) {
                 return false
             }
         }
@@ -49,12 +49,12 @@ public struct PictogramRule: Sendable {
         self.pictogramName = pictogramName
     }
     
-    public func match(_ object: ObjectVersion, in plane: some CompositeContent) -> Bool {
+    public func match(_ object: ObjectVersion, in composite: some CompositeContent) -> Bool {
         guard object.type.matches(self.type) else {
             return false
         }
         if let predicate  {
-            if !predicate.match(object, in: plane) {
+            if !predicate.match(object, in: composite) {
                 return false
             }
         }

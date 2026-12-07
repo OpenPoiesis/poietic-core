@@ -178,7 +178,7 @@ public class DesignLoader {
 
         var snapshotMap: [ObjectVersionID:ObjectVersion] = [:]
         for snapshot in snapshots {
-            snapshotMap[snapshot.snapshotID] = snapshot
+            snapshotMap[snapshot.versionID] = snapshot
         }
 
         try insertPlanes(
@@ -312,7 +312,7 @@ public class DesignLoader {
         
         do {
             // TODO: [WIP] Is this needed? The caller is validating the plane anyway before accept().
-            try StructuralValidator.validate(snapshots: snapshots, in: plane)
+            try StructuralValidator.validate(objects: snapshots, in: plane)
         }
         catch {
             throw .item(.planes, 0, .brokenStructuralIntegrity(error))
@@ -400,15 +400,15 @@ public class DesignLoader {
         var planes: [CompositeVersion] = []
         
         for (i, resolvedPlane) in resolvedPlanes.enumerated() {
-            precondition(!design.containsPlane(resolvedPlane.planeID))
+            precondition(!design.contains(version: resolvedPlane.planeID))
             let planeSnapshots = resolvedPlane.snapshots.compactMap { snapshotMap[$0] }
             
             let plane = CompositeVersion(design: design,
                                     id: resolvedPlane.planeID,
-                                    snapshots: planeSnapshots)
+                                    objects: planeSnapshots)
             
             do {
-                try StructuralValidator.validate(snapshots: planeSnapshots, in: plane)
+                try StructuralValidator.validate(objects: planeSnapshots, in: plane)
             }
             catch {
                 throw .item(.planes, i, .brokenStructuralIntegrity(error))
@@ -549,20 +549,20 @@ public class DesignLoader {
             }
             design.redoList = list.ids
         }
-        if options == .collectOrphans && design.planes.count == 1,
-           let onlyFrameID = design.planes.first?.id
+        if options == .collectOrphans && design.versions.count == 1,
+           let onlyFrameID = design.versions.first?.id
         {
-            design.currentPlaneID = onlyFrameID
+            design.currentVersionID = onlyFrameID
         }
         else if let ref = namedReferences.systemReferences["current_plane"] {
             guard ref.type == .compositeVersion else {
                 throw .design(.namedReferenceTypeMismatch("current_plane"))
             }
-            design.currentPlaneID = ref.id
+            design.currentVersionID = ref.id
         }
 
         // CurrentFrameID must be set when there is history.
-        if design.currentPlane == nil
+        if design.currentVersion == nil
             && (!design.undoList.isEmpty || !design.redoList.isEmpty)
         {
             throw .design(.missingCurrentPlane)
@@ -570,7 +570,7 @@ public class DesignLoader {
 
         for (name, ref) in namedReferences.userReferences {
             if ref.type == .compositeVersion {
-                design.unsafeAssignName(name: name, planeID: ref.id)
+                design.unsafeAssignName(name: name, versionID: ref.id)
             }
         }
 

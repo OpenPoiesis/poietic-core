@@ -27,11 +27,11 @@ import Testing
         self.design = Design(metamodel: TestDomain.TestMetamodel)
 
         // --- emptyFrame ---
-        let t0 = design.createPlane()
+        let t0 = design.createVersion()
         self.emptyFrame = try design.accept(t0)
 
         // --- frameWithTwo ---
-        let t1 = design.createPlane()
+        let t1 = design.createVersion()
         let obj1 = t1.create(TestDomain.Types.Stock, topology: .node, attributes: ["text": "A"])
         let obj2 = t1.create(TestDomain.Types.FlowRate, topology: .node, attributes: ["text": "B"])
         self.firstObjectID = obj1.objectID
@@ -39,13 +39,13 @@ import Testing
         self.frameWithTwo = try design.accept(t1)
 
         // --- frameWithMutation: first object text changed ---
-        let t2 = design.createPlane(deriving: frameWithTwo)
+        let t2 = design.createVersion(deriving: frameWithTwo)
         let mutated = t2.mutate(firstObjectID)
         mutated["text"] = "Changed"
         self.frameWithMutation = try design.accept(t2)
 
         // --- frameWithRemoval: second object removed ---
-        let t3 = design.createPlane(deriving: frameWithTwo)
+        let t3 = design.createVersion(deriving: frameWithTwo)
         t3.removeCascading(secondObjectID)
         self.frameWithRemoval = try design.accept(t3)
     }
@@ -53,21 +53,21 @@ import Testing
     // MARK: - Survival of non-plane entities
 
     @Test func setEmptyToEmptyPreservesNonFrameEntities() throws {
-        let world = World(plane: emptyFrame)
+        let world = World(version: emptyFrame)
         let survivor = world.spawn(TestComponent(text: "alive"))
 
-        world.setPlane(emptyFrame)
+        world.setVersion(emptyFrame)
 
         #expect(world.contains(survivor))
     }
 
     @Test func setContentToEmptyPreservesNonFrameEntities() throws {
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
         #expect(world.entities.count == 2)
 
         let survivor = world.spawn(TestComponent(text: "i-survive"))
 
-        world.setPlane(emptyFrame)
+        world.setVersion(emptyFrame)
 
         #expect(world.objectToEntity(firstObjectID) == nil)
         #expect(world.objectToEntity(secondObjectID) == nil)
@@ -75,41 +75,41 @@ import Testing
     }
 
     @Test func nonFrameEntitySurvivesAll() throws {
-        let world = World(plane: emptyFrame)
+        let world = World(version: emptyFrame)
         let survivor = world.spawn(TestComponent(text: "persistent"))
 
         // empty → content
-        world.setPlane(frameWithTwo)
+        world.setVersion(frameWithTwo)
         #expect(world.contains(survivor))
 
         // content → mutated
-        world.setPlane(frameWithMutation)
+        world.setVersion(frameWithMutation)
         #expect(world.contains(survivor))
 
         // mutated → removed
-        world.setPlane(frameWithRemoval)
+        world.setVersion(frameWithRemoval)
         #expect(world.contains(survivor))
 
         // removed → empty
-        world.setPlane(emptyFrame)
+        world.setVersion(emptyFrame)
         #expect(world.contains(survivor))
     }
 
     @Test func nonFrameEntitiesNeverGetObjectTouched() throws {
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
         let survivor: RuntimeEntity = world.spawn()
 
-        world.setPlane(frameWithMutation)
+        world.setVersion(frameWithMutation)
         #expect(!survivor.contains(ObjectTouched.self))
     }
 
     // MARK: - ObjectID to RuntimeID mapping
 
     @Test func newEntities() throws {
-        let world = World(plane: emptyFrame)
+        let world = World(version: emptyFrame)
         #expect(world.entities.count == 0)
 
-        world.setPlane(frameWithTwo)
+        world.setVersion(frameWithTwo)
         #expect(world.entities.count == 2)
 
         let e1 = try #require(world.entity(firstObjectID))
@@ -124,17 +124,17 @@ import Testing
         let snap1: ObjectReference = try #require(e1.component())
         let snap2: ObjectReference = try #require(e2.component())
         
-        #expect(snap1.snapshotID == frameWithTwo[firstObjectID]?.snapshotID)
-        #expect(snap2.snapshotID == frameWithTwo[secondObjectID]?.snapshotID)
+        #expect(snap1.versionID == frameWithTwo[firstObjectID]?.versionID)
+        #expect(snap2.versionID == frameWithTwo[secondObjectID]?.versionID)
     }
 
     @Test func sameFramePreservesEntities() throws {
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
 
         let e1Before = try #require(world.entity(firstObjectID))
         let e2Before = try #require(world.entity(secondObjectID))
 
-        world.setPlane(frameWithTwo)  // same plane again
+        world.setVersion(frameWithTwo)  // same plane again
         let e1After = try #require(world.entity(firstObjectID))
         let e2After = try #require(world.entity(secondObjectID))
 
@@ -149,14 +149,14 @@ import Testing
     // MARK: - Removal
 
     @Test func removedObjectEntityIsDespawned() throws {
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
         let e1 = try #require(world.entity(firstObjectID))
         let e2 = try #require(world.entity(secondObjectID))
 
         #expect(world.entity(firstObjectID) != nil)
         #expect(world.entity(secondObjectID) != nil)
 
-        world.setPlane(frameWithRemoval)
+        world.setVersion(frameWithRemoval)
         #expect(world.entity(firstObjectID) != nil)
         #expect(world.entity(secondObjectID) == nil)
         #expect(world.contains(e1.runtimeID))
@@ -166,11 +166,11 @@ import Testing
     // MARK: - Mutation
 
     @Test func mutationPreservesEntities() throws {
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
         let changed = try #require(world.entity(firstObjectID))
         let unchanged = try #require(world.entity(secondObjectID))
 
-        world.setPlane(frameWithMutation)
+        world.setVersion(frameWithMutation)
 
         #expect(world.contains(changed.runtimeID))
         #expect(world.contains(unchanged.runtimeID))
@@ -180,25 +180,25 @@ import Testing
     }
     
     @Test func mutationTouchesChanged() throws {
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
         let changed = try #require(world.entity(firstObjectID))
         let unchanged = try #require(world.entity(secondObjectID))
 
-        world.setPlane(frameWithMutation)
+        world.setVersion(frameWithMutation)
 
         #expect(changed.contains(ObjectTouched.self))
         #expect(!unchanged.contains(ObjectTouched.self))
     }
 
     @Test func mutationIdentityBehaviour() throws {
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
         let changed = try #require(world.entity(firstObjectID))
         let unchanged = try #require(world.entity(secondObjectID))
 
         let changedSnapBefore: ObjectReference = try #require(changed.component())
         let unchangedSnapBefore: ObjectReference = try #require(unchanged.component())
 
-        world.setPlane(frameWithMutation)
+        world.setVersion(frameWithMutation)
 
         let changedSnapAfter: ObjectReference = try #require(changed.component())
         let unchangedSnapAfter: ObjectReference = try #require(unchanged.component())
@@ -206,14 +206,14 @@ import Testing
         #expect(changed.objectID == firstObjectID)
         #expect(unchanged.objectID == secondObjectID)
         
-        #expect(changedSnapBefore.snapshotID != changedSnapAfter.snapshotID)
-        #expect(unchangedSnapBefore.snapshotID == unchangedSnapAfter.snapshotID)
+        #expect(changedSnapBefore.versionID != changedSnapAfter.versionID)
+        #expect(unchangedSnapBefore.versionID == unchangedSnapAfter.versionID)
     }
 
     @Test func preserveRelationships() throws {
         // Current limitation: mutation despawns the old entity, so any
         // `RepresentationOf` relationship pointing to it is cascade-removed.
-        let world = World(plane: frameWithTwo)
+        let world = World(version: frameWithTwo)
         let first = try #require(world.entity(firstObjectID))
         let second = try #require(world.entity(secondObjectID))
 
@@ -222,7 +222,7 @@ import Testing
         let rep2: RuntimeEntity = world.spawn()
         rep2.relate(RepresentationOf(), to: second)
 
-        world.setPlane(frameWithMutation)
+        world.setVersion(frameWithMutation)
 
         #expect(rep1.target(RepresentationOf.self)?.runtimeID == first.runtimeID)
         #expect(rep2.target(RepresentationOf.self)?.runtimeID == second.runtimeID)

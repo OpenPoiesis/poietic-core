@@ -20,7 +20,7 @@ public struct NameNormalizationSystem: System {
     public static let IssueSourceName = "NameNormalizationSystem"
 
     public static func update(_ world: World) throws (InternalSystemError) {
-        guard let plane = world.plane else { return }
+        guard let plane = world.version else { return }
         for object in plane.filter(trait: BasicDomain.Traits.Name) {
             guard let entity = world.entity(object.objectID) else { continue }
 

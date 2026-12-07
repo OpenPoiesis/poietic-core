@@ -544,33 +544,33 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
-        let o0 = try #require(design.snapshot(ObjectVersionID(100)))
+        let o0 = try #require(design.objectVersion(ObjectVersionID(100)))
         #expect(o0.objectID == ObjectID(10))
-        #expect(o0.snapshotID == ObjectVersionID(100))
+        #expect(o0.versionID == ObjectVersionID(100))
         #expect(o0.topology == .unstructured)
 
         // Verify first node
-        let o1 = try #require(design.snapshot(ObjectVersionID(101)))
+        let o1 = try #require(design.objectVersion(ObjectVersionID(101)))
         #expect(o1.objectID == ObjectID(11))
-        #expect(o1.snapshotID == ObjectVersionID(101))
+        #expect(o1.versionID == ObjectVersionID(101))
         #expect(o1.topology == .node)
 
         // Verify second node
-        let o2 = try #require(design.snapshot(ObjectVersionID(102)))
+        let o2 = try #require(design.objectVersion(ObjectVersionID(102)))
         #expect(o2.objectID == ObjectID(12))
-        #expect(o2.snapshotID == ObjectVersionID(102))
+        #expect(o2.versionID == ObjectVersionID(102))
         #expect(o2.topology == .node)
 
         // Verify edge connecting the two nodes
-        let o3 = try #require(design.snapshot(ObjectVersionID(103)))
+        let o3 = try #require(design.objectVersion(ObjectVersionID(103)))
         #expect(o3.objectID == ObjectID(13))
-        #expect(o3.snapshotID == ObjectVersionID(103))
+        #expect(o3.versionID == ObjectVersionID(103))
         #expect(o3.topology == .edge(ObjectID(11), ObjectID(12)))
 
         // Verify child of first object
-        let o4 = try #require(design.snapshot(ObjectVersionID(104)))
+        let o4 = try #require(design.objectVersion(ObjectVersionID(104)))
         #expect(o4.objectID == ObjectID(14))
-        #expect(o4.snapshotID == ObjectVersionID(104))
+        #expect(o4.versionID == ObjectVersionID(104))
         #expect(o4.topology == .unstructured)
     }
 
@@ -587,17 +587,17 @@ struct DesignLoaderIntegrationTests {
                                   options: .collectOrphans)
         let design = try loader.load(raw)
         
-        #expect(design.planes.count == 1)
-        let plane = try #require(design.planes.first)
-        #expect(design.currentPlaneID == plane.id)
+        #expect(design.versions.count == 1)
+        let plane = try #require(design.versions.first)
+        #expect(design.currentVersionID == plane.id)
         
-        let o0 = try #require(design.snapshot(ObjectVersionID(100)))
+        let o0 = try #require(design.objectVersion(ObjectVersionID(100)))
         #expect(o0.objectID == ObjectID(10))
-        #expect(o0.snapshotID == ObjectVersionID(100))
+        #expect(o0.versionID == ObjectVersionID(100))
 
-        let o1 = try #require(design.snapshot(ObjectVersionID(101)))
+        let o1 = try #require(design.objectVersion(ObjectVersionID(101)))
         #expect(o1.objectID == ObjectID(11))
-        #expect(o1.snapshotID == ObjectVersionID(101))
+        #expect(o1.versionID == ObjectVersionID(101))
 
     }
 
@@ -612,11 +612,11 @@ struct DesignLoaderIntegrationTests {
             ]
         )
         let design = try loader.load(raw)
-        let frame = try #require(design.planes.first)
-        let obj = try #require(design.snapshot(ObjectVersionID(100)))
+        let frame = try #require(design.versions.first)
+        let obj = try #require(design.objectVersion(ObjectVersionID(100)))
 
         #expect(design.identityManager.isUsed(frame.id))
-        #expect(design.identityManager.isUsed(obj.snapshotID))
+        #expect(design.identityManager.isUsed(obj.versionID))
         #expect(design.identityManager.isUsed(obj.objectID))
         #expect(design.identityManager.used.count == 3)
 
@@ -645,7 +645,7 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
-        #expect(design.currentPlaneID == CompositeVersionID(100))
+        #expect(design.currentVersionID == CompositeVersionID(100))
         #expect(design.undoList == [CompositeVersionID(101), CompositeVersionID(102)])
         #expect(design.redoList == [CompositeVersionID(103)])
     }
@@ -661,7 +661,7 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
-        #expect(design.currentPlaneID == nil)
+        #expect(design.currentVersionID == nil)
         #expect(design.undoList.isEmpty)
         #expect(design.redoList.isEmpty)
     }
@@ -680,7 +680,7 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
-        let namedFrame = design.plane(name: "my_special_plane")
+        let namedFrame = design.namedCompositeVersion(name: "my_special_plane")
         #expect(namedFrame?.id == CompositeVersionID(101))
     }
 
@@ -689,8 +689,8 @@ struct DesignLoaderIntegrationTests {
         let raw = RawDesign()
         let design = try loader.load(raw)
 
-        #expect(design.planes.isEmpty)
-        #expect(design.currentPlaneID == nil)
+        #expect(design.versions.isEmpty)
+        #expect(design.currentVersionID == nil)
         #expect(design.undoList.isEmpty)
         #expect(design.redoList.isEmpty)
     }
@@ -707,9 +707,9 @@ struct DesignLoaderIntegrationTests {
 
         // Snapshots without planes are not actually loaded into the design
         // (they go through resolution pipeline but aren't inserted)
-        #expect(design.planes.isEmpty)
-        #expect(design.snapshot(ObjectVersionID(100)) == nil)
-        #expect(design.snapshot(ObjectVersionID(101)) == nil)
+        #expect(design.versions.isEmpty)
+        #expect(design.objectVersion(ObjectVersionID(100)) == nil)
+        #expect(design.objectVersion(ObjectVersionID(101)) == nil)
     }
 
     @Test("Error: duplicate object in plane")

@@ -30,7 +30,7 @@ struct DesignLoaderSnapshotCreationTests {
         let snapshotUnstr = try loader.createSnapshot(resolvedUnstr)
 
         #expect(snapshotUnstr.topology == .unstructured)
-        #expect(snapshotUnstr.snapshotID == ObjectVersionID(100))
+        #expect(snapshotUnstr.versionID == ObjectVersionID(100))
         #expect(snapshotUnstr.objectID == ObjectID(10))
         #expect(snapshotUnstr.type.name == "TestUnstructured")
 

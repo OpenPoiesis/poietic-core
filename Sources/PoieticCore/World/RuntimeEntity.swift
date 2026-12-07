@@ -84,7 +84,7 @@ public struct RuntimeEntity: CustomDebugStringConvertible {
         guard let reference = world._getComponent(ObjectReference.self, for: runtimeID)
         else { return nil }
 
-        return world.plane?[reference.objectID]
+        return world.version?[reference.objectID]
     }
     
     internal init(runtimeID: RuntimeID, world: World) {

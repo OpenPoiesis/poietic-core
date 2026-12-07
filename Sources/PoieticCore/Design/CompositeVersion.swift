@@ -31,29 +31,29 @@ public final class CompositeVersion: CompositeContent, RCTableElement {
     ///
     /// Snapshots might be shared between planes.
     ///
-    internal let _snapshots: [ObjectVersion]
+    internal let _objects: [ObjectVersion]
     @usableFromInline
     internal let _lookup: [ObjectID:ObjectVersion]
     @usableFromInline
     internal let _graph: Graph<ObjectID, DesignObjectEdge>
    
-    public var isEmpty: Bool { _snapshots.isEmpty }
+    public var isEmpty: Bool { _objects.isEmpty }
     
     /// Create a new stable plane with given ID and with list of snapshots.
     ///
     /// - Precondition: Snapshots must have referential integrity.
     ///
-    init(design: Design, id: CompositeVersionID, snapshots: [ObjectVersion] = []) {
+    init(design: Design, id: CompositeVersionID, objects: [ObjectVersion] = []) {
         // TODO: [IMPORTANT] Rename to init(design:id:unsafeSnapshots:)
         self.design = design
         self.id = id
-        self._snapshots = snapshots
-        let lookup = Dictionary(uniqueKeysWithValues: snapshots.map { ($0.objectID, $0 ) })
-        let nodeKeys = snapshots.compactMap {
+        self._objects = objects
+        let lookup = Dictionary(uniqueKeysWithValues: objects.map { ($0.objectID, $0 ) })
+        let nodeKeys = objects.compactMap {
             if $0.topology == .node { $0.objectID }
             else { nil }
         }
-        let edges: [DesignObjectEdge] = snapshots.compactMap {
+        let edges: [DesignObjectEdge] = objects.compactMap {
             guard case let .edge(originID, targetID) = $0.topology else {
                 return nil
             }
@@ -70,12 +70,12 @@ public final class CompositeVersion: CompositeContent, RCTableElement {
     
     /// Get a list of snapshots.
     ///
-    public var snapshots: [ObjectVersion] {
-        return _snapshots
+    public var objects: [ObjectVersion] {
+        return _objects
     }
     
     public var objectIDs: [ObjectID] {
-        _snapshots.map { $0.objectID }
+        _objects.map { $0.objectID }
     }
     
     /// Returns `true` if the plane contains an object with given object

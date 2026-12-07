@@ -116,15 +116,15 @@ public class Design {
     ///
     public let identityManager: IdentityManager
     
-    var _objectSnapshots: RCTable<ObjectVersion>
+    var _objectVersions: RCTable<ObjectVersion>
 
     /// Planes that have been accepted and are in fact validated with the metamodel.
-    var _validatedPlanes: RCTable<CompositeVersion>
+    var _compositeVersions: RCTable<CompositeVersion>
     var _objects: RCTable<LogicalObject>
-    var _transientPlanes: [CompositeVersionID: TransientPlane]
+    var _drafts: [CompositeVersionID: TransientPlane]
 
-    var _namedPlanes: [String: CompositeVersion]
-    public var namedPlanes: [String: CompositeVersion] { _namedPlanes }
+    var _namedComposites: [String: CompositeVersion]
+    public var namedComposites: [String: CompositeVersion] { _namedComposites }
     
     
     /// Chronological list of design snapshots.
@@ -132,10 +132,10 @@ public class Design {
     /// - SeeAlso: ``accept(_:appendHistory:)``,``redoList``, ``undo(to:)``, ``redo(to:)``
     ///
     public var versionHistory: [CompositeVersionID] {
-        guard let currentPlaneID else {
+        guard let currentVersionID else {
             return []
         }
-        return undoList + [currentPlaneID] + redoList
+        return undoList + [currentVersionID] + redoList
     }
     
     /// ID of the current plane from the history perspective.
@@ -143,16 +143,16 @@ public class Design {
     /// - Note: `currentPlaneID` is guaranteed not to be `nil` when there is
     ///   a history.
     ///
-    public internal(set) var currentPlaneID: CompositeVersionID?
+    public internal(set) var currentVersionID: CompositeVersionID?
 
     /// Get the current stable plane.
     ///
     /// - Note: It is a programming error to get current plane when there is no
     ///         history.
     ///
-    public var currentPlane: CompositeVersion? {
-        guard let currentPlaneID,
-              let plane = _validatedPlanes[currentPlaneID] else { return nil }
+    public var currentVersion: CompositeVersion? {
+        guard let currentVersionID,
+              let plane = _compositeVersions[currentVersionID] else { return nil }
         return plane
     }
 
@@ -189,11 +189,11 @@ public class Design {
     /// - SeeAlso: ``createPlane(deriving:id:)``
     ///
     public init(metamodel: Metamodel = Metamodel()) {
-        self._objectSnapshots = RCTable()
-        self._validatedPlanes = RCTable()
+        self._objectVersions = RCTable()
+        self._compositeVersions = RCTable()
         self._objects = RCTable()
-        self._transientPlanes = [:]
-        self._namedPlanes = [:]
+        self._drafts = [:]
+        self._namedComposites = [:]
         self.undoList = []
         self.redoList = []
         self.metamodel = metamodel
@@ -208,35 +208,35 @@ public class Design {
     /// - Note: Transient planes are not counted as they are not persisted.
     ///
     public var isEmpty: Bool {
-        return _objectSnapshots.isEmpty && _validatedPlanes.isEmpty
+        return _objectVersions.isEmpty && _compositeVersions.isEmpty
     }
    
     /// Get a collection of all stable snapshots in all stable planes.
     ///
-    public var objectSnapshots: some Collection<ObjectVersion> {
-        return _objectSnapshots
+    public var objectVersions: some Collection<ObjectVersion> {
+        return _objectVersions
     }
 
     /// Get a snapshot by snapshot ID.
     ///
-    func snapshot(_ id: ObjectVersionID) -> ObjectVersion? {
-        return _objectSnapshots[id]
+    func objectVersion(_ id: ObjectVersionID) -> ObjectVersion? {
+        return _objectVersions[id]
     }
 
-    public func contains(snapshot id: ObjectVersionID) -> Bool {
-        return _objectSnapshots.contains(id)
+    public func contains(objectVersion id: ObjectVersionID) -> Bool {
+        return _objectVersions.contains(id)
     }
     
-    func referenceCount(_ snapshotID: ObjectVersionID) -> Int? {
-        return _objectSnapshots.referenceCount(snapshotID)
+    func referenceCount(_ objectVersionID: ObjectVersionID) -> Int? {
+        return _objectVersions.referenceCount(objectVersionID)
     }
     
     // MARK: - Planes
     
     /// List of all stable planes in the design.
     ///
-    public var planes: some Collection<CompositeVersion> {
-        return _validatedPlanes.items
+    public var versions: some Collection<CompositeVersion> {
+        return _compositeVersions.items
     }
     
     /// Get a stable plane with given ID.
@@ -244,15 +244,15 @@ public class Design {
     /// - Returns: A stable plane, if it is contained in the design and is stable (not transient),
     ///   otherwise `nil`.
     ///
-    public func plane(_ id: CompositeVersionID) -> CompositeVersion? {
-        guard let plane = _validatedPlanes[id] else { return nil }
+    public func version(_ id: CompositeVersionID) -> CompositeVersion? {
+        guard let plane = _compositeVersions[id] else { return nil }
         return plane
     }
 
     /// Test whether the design contains a stable plane with given ID.
     ///
-    public func containsPlane(_ id: CompositeVersionID) -> Bool {
-        return _validatedPlanes[id] != nil
+    public func contains(version id: CompositeVersionID) -> Bool {
+        return _compositeVersions[id] != nil
     }
     
     /// Get a plane from the list of named planes.
@@ -261,8 +261,8 @@ public class Design {
     ///
     /// - SeeAlso: ``accept(_:replacingName:)``
     ///
-    public func plane(name: String) -> CompositeVersion? {
-        guard let plane = _namedPlanes[name] else { return nil }
+    public func namedCompositeVersion(name: String) -> CompositeVersion? {
+        guard let plane = _namedComposites[name] else { return nil }
         return plane
     }
 
@@ -286,8 +286,8 @@ public class Design {
     /// - SeeAlso: ``accept(_:appendHistory:)``, ``discard(_:)``
     ///
     @discardableResult
-    public func createPlane(deriving original: (any CompositeContent)? = nil,
-                            id: CompositeVersionID? = nil) -> TransientPlane {
+    public func createVersion(deriving original: (any CompositeContent)? = nil,
+                              id: CompositeVersionID? = nil) -> TransientPlane {
         // TODO: Throw some identity error here
         let actualID: CompositeVersionID
         if let id {
@@ -302,33 +302,33 @@ public class Design {
         let derived: TransientPlane
         if let original {
             precondition(original.design === self, "Trying to clone a plane from different design")
-            derived = TransientPlane(design: self, id: actualID, snapshots: original.snapshots)
+            derived = TransientPlane(design: self, id: actualID, objects: original.objects)
         }
         else {
             derived = TransientPlane(design: self, id: actualID)
         }
 
-        _transientPlanes[actualID] = derived
+        _drafts[actualID] = derived
         return derived
     }
 
     /// Discards the mutable plane that is associated with the design.
     ///
-    public func discard(_ plane: TransientPlane) {
-        precondition(isPending(plane))
+    public func discard(_ draft: TransientPlane) {
+        precondition(isPending(draft))
 
-        identityManager.freeReservation(plane.id)
-        identityManager.freeReservations(Array(plane._reservations))
-        _transientPlanes[plane.id] = nil
-        plane.discard()
+        identityManager.freeReservation(draft.id)
+        identityManager.freeReservations(Array(draft._reservations))
+        _drafts[draft.id] = nil
+        draft.discard()
     }
     
     /// Return `true` if the transient plane is owned by the design and is in transient state.
     /// 
-    public func isPending(_ trans: TransientPlane) -> Bool {
-        return trans.design === self
-                && trans.state == .transient
-                && _transientPlanes[trans.id] != nil
+    public func isPending(_ draft: TransientPlane) -> Bool {
+        return draft.design === self
+                && draft.state == .transient
+                && _drafts[draft.id] != nil
     }
     
     /// Remove a plane from the design.
@@ -342,38 +342,38 @@ public class Design {
     ///
     /// - Precondition: The plane with given ID must exist in the design.
     ///
-    public func removePlane(_ id: CompositeVersionID) {
-        guard let plane = _validatedPlanes[id] else {
+    public func removeCompositeVersion(_ id: CompositeVersionID) {
+        guard let plane = _compositeVersions[id] else {
             preconditionFailure("Unknown plane ID \(id)")
         }
         // Currently no one can retain a plane.
-        assert(_validatedPlanes.referenceCount(id) == 1)
+        assert(_compositeVersions.referenceCount(id) == 1)
 
         undoList.removeAll { $0 == id }
         redoList.removeAll { $0 == id }
 
-        if currentPlaneID == id {
+        if currentVersionID == id {
             if undoList.isEmpty {
-                currentPlaneID = nil
+                currentVersionID = nil
             }
             else {
-                currentPlaneID = undoList.removeLast()
+                currentVersionID = undoList.removeLast()
             }
         }
 
-        let removeKeys = _namedPlanes.compactMap {
+        let removeKeys = _namedComposites.compactMap {
             if $0.value.id == id { $0.key }
             else { nil }
         }
         for key in removeKeys {
-            _namedPlanes[key] = nil
+            _namedComposites[key] = nil
         }
 
-        for snapshot in plane.snapshots {
-            _release(snapshot: snapshot.snapshotID)
+        for snapshot in plane.objects {
+            _release(objectVersion: snapshot.versionID)
         }
 
-        _validatedPlanes.remove(id)
+        _compositeVersions.remove(id)
         identityManager.free(id)
     }
     
@@ -384,11 +384,11 @@ public class Design {
     ///
     /// - SeeAlso: ``removePlane(_:)``
     ///
-    internal func _release(snapshot id: ObjectVersionID) {
-        guard let snapshot = _objectSnapshots[id] else {
+    internal func _release(objectVersion id: ObjectVersionID) {
+        guard let snapshot = _objectVersions[id] else {
             preconditionFailure("Unknown snapshot ID \(id)")
         }
-        if _objectSnapshots.release(id) {
+        if _objectVersions.release(id) {
             identityManager.free(id)
             if _objects.release(snapshot.objectID) {
                 identityManager.free(snapshot.objectID)
@@ -426,20 +426,20 @@ public class Design {
     ///   exist as a transient plane in the design.
     ///
     @discardableResult
-    public func accept(_ plane: TransientPlane, appendHistory: Bool = true)
-    throws (PlaneValidationError) -> CompositeVersion {
-        let validated = try validateAndInsert(plane)
+    public func accept(_ draft: TransientPlane, appendHistory: Bool = true)
+    throws (CompositeValidationError) -> CompositeVersion {
+        let validated = try validateAndInsert(draft)
 
         if appendHistory {
-            if let currentPlaneID {
-                undoList.append(currentPlaneID)
+            if let currentVersionID {
+                undoList.append(currentVersionID)
             }
             for id in redoList {
-                removePlane(id)
+                removeCompositeVersion(id)
             }
             redoList.removeAll()
         }
-        currentPlaneID = validated.id
+        currentVersionID = validated.id
 
         return validated
     }
@@ -469,15 +469,15 @@ public class Design {
     /// - SeeAlso: ``plane(name:)``
     ///
     @discardableResult
-    public func accept(_ plane: TransientPlane, replacingName name: String)
-    throws (PlaneValidationError) -> CompositeVersion {
-        let old = _namedPlanes[name]
-        let stable = try validateAndInsert(plane)
+    public func accept(_ draft: TransientPlane, replacingName name: String)
+    throws (CompositeValidationError) -> CompositeVersion {
+        let old = _namedComposites[name]
+        let stable = try validateAndInsert(draft)
 
         if let old {
-            removePlane(old.id)
+            removeCompositeVersion(old.id)
         }
-        _namedPlanes[name] = stable
+        _namedComposites[name] = stable
         return stable
     }
     
@@ -485,36 +485,36 @@ public class Design {
     ///
     /// Used by the design loader when finalising loading.
     ///
-    internal func unsafeAssignName(name: String, planeID: CompositeVersionID) {
-        _namedPlanes[name] = plane(planeID)
+    internal func unsafeAssignName(name: String, versionID: CompositeVersionID) {
+        _namedComposites[name] = version(versionID)
     }
 
-    internal func validateAndInsert(_ plane: TransientPlane) throws (PlaneValidationError) -> CompositeVersion {
-        precondition(plane.design === self)
-        precondition(plane.state == .transient)
-        precondition(!_validatedPlanes.contains(plane.id), "Duplicate plane ID \(plane.id)")
-        precondition(_transientPlanes[plane.id] != nil, "No transient plane with ID \(plane.id)")
+    internal func validateAndInsert(_ composite: TransientPlane) throws (CompositeValidationError) -> CompositeVersion {
+        precondition(composite.design === self)
+        precondition(composite.state == .transient)
+        precondition(!_compositeVersions.contains(composite.id), "Duplicate plane ID \(composite.id)")
+        precondition(_drafts[composite.id] != nil, "No transient plane with ID \(composite.id)")
         
-        let snapshots: [ObjectVersion] = plane.snapshots
+        let objects: [ObjectVersion] = composite.objects
         do {
-            try StructuralValidator.validate(snapshots: snapshots, in: plane)
+            try StructuralValidator.validate(objects: objects, in: composite)
         }
         catch {
             throw .brokenStructuralIntegrity(error)
         }
         
-        let stablePlane = CompositeVersion(design: self, id: plane.id, snapshots: snapshots)
+        let stableVersion = CompositeVersion(design: self, id: composite.id, objects: objects)
 
         let checker = ConstraintChecker(metamodel)
-        try checker.validate(stablePlane)
+        try checker.validate(stableVersion)
 
-        _transientPlanes[plane.id] = nil
+        _drafts[composite.id] = nil
 
-        unsafeInsert(stablePlane)
-        identityManager.use(reserved: plane.id)
-        identityManager.use(reserved: plane._reservations)
-        plane.accept()
-        return stablePlane
+        unsafeInsert(stableVersion)
+        identityManager.use(reserved: composite.id)
+        identityManager.use(reserved: composite._reservations)
+        composite.accept()
+        return stableVersion
     }
 
     /// Insert a plane without topological or snapshot reference validation.
@@ -534,22 +534,22 @@ public class Design {
     /// - Precondition: The plane ID must be reserved.
     /// - Precondition: The design must not contain a plane with given ID.
     ///
-    public func unsafeInsert(_ plane: CompositeVersion) {
-        precondition(plane.design === self)
-        precondition(!_validatedPlanes.contains(plane.id), "Duplicate plane ID \(plane.id)")
-        precondition(_transientPlanes[plane.id] == nil)
+    public func unsafeInsert(_ composite: CompositeVersion) {
+        precondition(composite.design === self)
+        precondition(!_compositeVersions.contains(composite.id), "Duplicate plane ID \(composite.id)")
+        precondition(_drafts[composite.id] == nil)
 
-        for snapshot in plane.snapshots {
+        for snapshot in composite.objects {
             if _objects.contains(snapshot.objectID) {
                 _objects.retain(snapshot.objectID)
             }
             else {
                 _objects.insert(LogicalObject(id: snapshot.objectID))
             }
-            _objectSnapshots.insertOrRetain(snapshot)
+            _objectVersions.insertOrRetain(snapshot)
         }
 
-        _validatedPlanes.insert(plane)
+        _compositeVersions.insert(composite)
     }
     
     /// Flag whether the design has any un-doable planes.
@@ -579,12 +579,12 @@ public class Design {
     /// - SeeAlso: ``redo(to:)``, ``canUndo``, ``canRedo``
     ///
     @discardableResult
-    public func undo(to planeID: CompositeVersionID? = nil) -> Bool {
+    public func undo(to versionID: CompositeVersionID? = nil) -> Bool {
         guard !undoList.isEmpty else {
             return false
         }
         
-        let actualPlaneID = planeID ?? undoList.last!
+        let actualPlaneID = versionID ?? undoList.last!
         guard let index = undoList.firstIndex(of: actualPlaneID) else {
             fatalError("Trying to undo to plane \(actualPlaneID), which does not exist in the history")
         }
@@ -594,9 +594,9 @@ public class Design {
         let newCurrentPlaneID = suffix.removeFirst()
 
         undoList = Array(undoList.prefix(upTo: index))
-        redoList = suffix + [currentPlaneID!] + redoList
+        redoList = suffix + [currentVersionID!] + redoList
 
-        currentPlaneID = newCurrentPlaneID
+        currentVersionID = newCurrentPlaneID
         return true
     }
     
@@ -614,12 +614,12 @@ public class Design {
     /// - SeeAlso: ``undo(to:)``, ``canUndo``, ``canRedo``
     ///
     @discardableResult
-    public func redo(to planeID: CompositeVersionID? = nil) -> Bool {
+    public func redo(to versionID: CompositeVersionID? = nil) -> Bool {
         guard !redoList.isEmpty else {
             return false
         }
         
-        let actualPlaneID = planeID ?? redoList.first!
+        let actualPlaneID = versionID ?? redoList.first!
 
         guard let index = redoList.firstIndex(of: actualPlaneID) else {
             fatalError("Trying to redo to plane \(actualPlaneID), which does not exist in the history")
@@ -627,10 +627,10 @@ public class Design {
         var prefix = redoList.prefix(through: index)
 
         let newCurrentPlaneID = prefix.removeLast()
-        undoList = undoList + [currentPlaneID!] + prefix
+        undoList = undoList + [currentVersionID!] + prefix
         let after = redoList.index(after: index)
         redoList = Array(redoList.suffix(from: after))
-        currentPlaneID = newCurrentPlaneID
+        currentVersionID = newCurrentPlaneID
         return true
     }
     
@@ -638,10 +638,10 @@ public class Design {
     ///
     /// - Returns: List of constraint violations.
     /// 
-    public func checkConstraints(_ plane: some CompositeContent) -> [ConstraintViolation] {
+    public func checkConstraints(_ composite: some CompositeContent) -> [ConstraintViolation] {
         var violations: [ConstraintViolation] = []
         for constraint in metamodel.constraints {
-            let violators = constraint.check(plane)
+            let violators = constraint.check(composite)
             if violators.isEmpty {
                 continue
             }

@@ -5,15 +5,15 @@
 //  Created by Stefan Urbanek on 18/09/2024.
 //
 
-/// An object that validates plane against a metamodel and checks constraints, object types and
+/// An object that validates composite against a metamodel and checks constraints, object types and
 /// edge rules.
 ///
 /// There are two primary functions:
 ///
-/// - ``validate(_:)``: Validates the plane and throws ``PlaneValidationError`` on first validation
+/// - ``validate(_:)``: Validates the composite and throws ``CompositeValidationError`` on first validation
 ///   issue detected.
 /// - ``diagnose(_:)``: Collects all the validation issues and returns them in
-///   ``PlaneValidationResult``.
+///   ``CompositeValidationResult``.
 ///
 /// The primary information used for validation is the ``Metamodel``:
 ///
@@ -32,7 +32,7 @@
 public struct ConstraintChecker {
     // IMPORTANT: Maintain validate(...) and diagnose(...) function pairs in sync.
     
-    /// Metamodel associated with the constraint checker. Planes and objects
+    /// Metamodel associated with the constraint checker. Composites and objects
     /// will be validated using the constraints and object types defined
     /// in the metamodel.
     ///
@@ -40,7 +40,7 @@ public struct ConstraintChecker {
     
     /// Create a new constraint checker and associate it with a metamodel.
     ///
-    /// The objects and planes will be validated against constraints and
+    /// The objects and composites will be validated against constraints and
     /// object types in the metamodel.
     ///
     public init(_ metamodel: Metamodel) {
@@ -134,7 +134,7 @@ public struct ConstraintChecker {
         return errors
     }
 
-    /// Check a plane for constraints violations and object type conformance.
+    /// Check a composite for constraints violations and object type conformance.
     ///
     /// The function first checks that:
     ///
@@ -143,22 +143,22 @@ public struct ConstraintChecker {
     /// - Objects must conform to all the constraints specified in the
     ///   metamodel.
     ///
-    /// The method collects all the errors. To only make sure that the plane is valid, see
+    /// The method collects all the errors. To only make sure that the composite is valid, see
     /// ``validate(_:)``, which throws on first error validation detected.
     ///
-    /// - Returns: ``PlaneValidationResult`` with collected validation diagnostic information.
-    ///   Whether the plane is valid is indicated in the ``PlaneValidationResult/isValid`` flag.
+    /// - Returns: ``CompositeValidationResult`` with collected validation diagnostic information.
+    ///   Whether the composite is valid is indicated in the ``CompositeValidationResult/isValid`` flag.
     ///
     /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
     ///   ``validate(edge:in:)``
     ///
-    public func diagnose(_ plane: some CompositeContent) -> PlaneValidationResult {
+    public func diagnose(_ composite: some CompositeContent) -> CompositeValidationResult {
         // IMPORTANT: Keep in sync with validate(...) version of this method
         var objectErrors: [ObjectID: [ObjectTypeError]] = [:]
         var edgeViolations: [ObjectID: [EdgeRuleViolation]] = [:]
 
         // 1. Check types
-        for object in plane.snapshots {
+        for object in composite.objects {
             guard metamodel.hasType(object.type) else {
                 objectErrors[object.objectID, default: []].append(.unknownType(object.type.name))
                 continue // Nothing to validate, the object is not known to metamodel
@@ -168,9 +168,9 @@ public struct ConstraintChecker {
                 objectErrors[object.objectID, default: []] += errors
             }
             
-            if let edge = DesignObjectEdge(object, in: plane) {
+            if let edge = DesignObjectEdge(object, in: composite) {
                 do {
-                    try validate(edge: edge, in: plane)
+                    try validate(edge: edge, in: composite)
                 }
                 catch {
                     edgeViolations[object.objectID, default: []].append(error)
@@ -181,21 +181,21 @@ public struct ConstraintChecker {
         // 2. Check constraints
         var violations: [ConstraintViolation] = []
         for constraint in metamodel.constraints {
-            let violators = constraint.check(plane)
+            let violators = constraint.check(composite)
             if !violators.isEmpty {
                 violations.append(ConstraintViolation(constraint: constraint,
                                                       objects: violators))
             }
         }
 
-        return PlaneValidationResult(
+        return CompositeValidationResult(
             violations: violations,
             objectErrors: objectErrors,
             edgeRuleViolations: edgeViolations
         )
     }
     
-    /// Check a plane for constraints violations and object type conformance.
+    /// Check a composite for constraints violations and object type conformance.
     ///
     /// The function first checks that:
     ///
@@ -206,16 +206,16 @@ public struct ConstraintChecker {
     ///
     /// The method throws at first error detected. To collect all the errors, see ``diagnose(_:)``.
     ///
-    /// - Throws: ``PlaneValidationError`` if the plane violates constraints or does not satisfy
+    /// - Throws: ``CompositeValidationError`` if the composite violates constraints or does not satisfy
     ///   type requirements.
     ///
     /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
     ///   ``validate(edge:in:)``
     ///
-    public func validate(_ plane: some CompositeContent) throws (PlaneValidationError) {
+    public func validate(_ composite: some CompositeContent) throws (CompositeValidationError) {
         // IMPORTANT: Keep in sync with diagnose(...) version of this method
 
-        for object in plane.snapshots {
+        for object in composite.objects {
             guard metamodel.hasType(object.type) else {
                 throw .objectTypeError(object.objectID, .unknownType(object.type.name))
             }
@@ -226,9 +226,9 @@ public struct ConstraintChecker {
                 throw .objectTypeError(object.objectID, error)
             }
             
-            if let edge = DesignObjectEdge(object, in: plane) {
+            if let edge = DesignObjectEdge(object, in: composite) {
                 do {
-                    try validate(edge: edge, in: plane)
+                    try validate(edge: edge, in: composite)
                 }
                 catch {
                     throw .edgeRuleViolation(edge.id, error)
@@ -237,7 +237,7 @@ public struct ConstraintChecker {
         }
 
         for constraint in metamodel.constraints {
-            let violators = constraint.check(plane)
+            let violators = constraint.check(composite)
             guard violators.isEmpty else {
                 throw .constraintViolation(ConstraintViolation(constraint: constraint,
                                                                objects: violators))
@@ -261,23 +261,23 @@ public struct ConstraintChecker {
     /// - SeeAlso: ``Metamodel/edgeRules``, ``EdgeRule``
     /// - Throws: ``EdgeRuleViolation``
     
-    public func validate(edgeType: ObjectType, origin: ObjectID, target: ObjectID, in plane: some CompositeContent) throws (EdgeRuleViolation) {
+    public func validate(edgeType: ObjectType, origin: ObjectID, target: ObjectID, in composite: some CompositeContent) throws (EdgeRuleViolation) {
         // NOTE: Changes in this function should be synced with func canConnect(...)
-        let originObject = plane[origin]!
-        let targetObject = plane[target]!
+        let originObject = composite[origin]!
+        let targetObject = composite[target]!
         
         let typeRules = metamodel.edgeRules.filter { edgeType.matches($0.type) }
         if typeRules.count == 0 {
             throw .edgeNotAllowed
         }
         guard let matchingRule = typeRules.first(where: { rule in
-            rule.match(edgeType, origin: originObject, target: targetObject, in: plane)
+            rule.match(edgeType, origin: originObject, target: targetObject, in: composite)
         })
         else {
             throw .noRuleSatisfied
         }
 
-        let outgoingCount = plane.outgoing(origin).count { $0.object.type.matches(matchingRule.type) }
+        let outgoingCount = composite.outgoing(origin).count { $0.object.type.matches(matchingRule.type) }
         switch matchingRule.outgoing {
         case .many: break
         case .one:
@@ -286,7 +286,7 @@ public struct ConstraintChecker {
             }
         }
         
-        let incomingCount = plane.incoming(target).count { $0.object.type.matches(matchingRule.type) }
+        let incomingCount = composite.incoming(target).count { $0.object.type.matches(matchingRule.type) }
         switch matchingRule.incoming {
         case .many: break
         case .one:
@@ -295,7 +295,7 @@ public struct ConstraintChecker {
             }
         }
     }
-    public func validate(edge: DesignObjectEdge, in plane: some CompositeContent) throws (EdgeRuleViolation) {
+    public func validate(edge: DesignObjectEdge, in composite: some CompositeContent) throws (EdgeRuleViolation) {
         // NOTE: Changes in this function should be synced with func canConnect(...)
 
         let typeRules = metamodel.edgeRules.filter { edge.object.type.matches($0.type) }
@@ -303,12 +303,12 @@ public struct ConstraintChecker {
             throw .edgeNotAllowed
         }
         guard let matchingRule = typeRules.first(where: { rule in
-            rule.match(edge.object.type, origin: edge.originObject, target: edge.targetObject, in: plane)
+            rule.match(edge.object.type, origin: edge.originObject, target: edge.targetObject, in: composite)
         }) else {
             throw .noRuleSatisfied
         }
 
-        let outgoingCount = plane.outgoing(edge.origin).count { $0.object.type.matches(matchingRule.type) }
+        let outgoingCount = composite.outgoing(edge.origin).count { $0.object.type.matches(matchingRule.type) }
         switch matchingRule.outgoing {
         case .many: break
         case .one:
@@ -317,7 +317,7 @@ public struct ConstraintChecker {
             }
         }
         
-        let incomingCount = plane.incoming(edge.target).count { $0.object.type.matches(matchingRule.type) }
+        let incomingCount = composite.incoming(edge.target).count { $0.object.type.matches(matchingRule.type) }
         switch matchingRule.incoming {
         case .many: break
         case .one:
@@ -339,31 +339,31 @@ public struct ConstraintChecker {
     ///
     /// - SeeAlso: ``EdgeRule/match(_:origin:target:in:)``, ``validate(edge:in:)``
     ///
-    public func canConnect(type: ObjectType, from originID: ObjectID, to targetID: ObjectID, in plane: some CompositeContent) -> Bool {
+    public func canConnect(type: ObjectType, from originID: ObjectID, to targetID: ObjectID, in composite: some CompositeContent) -> Bool {
         // NOTE: Changes in this function should be synced with func validate(...)
         
         let typeRules = metamodel.edgeRules.filter { type.matches($0.type) }
         guard typeRules.count > 0 else {
             return false
         }
-        guard let origin = plane[originID],
-              let target = plane[targetID] else {
+        guard let origin = composite[originID],
+              let target = composite[targetID] else {
             return false
         }
         guard let matchingRule = typeRules.first(where: { rule in
-            rule.match(type, origin: origin, target: target, in: plane)
+            rule.match(type, origin: origin, target: target, in: composite)
         }) else {
             return false
         }
 
-        let outgoingCount = plane.outgoing(originID).count { $0.object.type.matches(matchingRule.type) }
+        let outgoingCount = composite.outgoing(originID).count { $0.object.type.matches(matchingRule.type) }
         switch matchingRule.outgoing {
         case .many: break
         case .one:
             return outgoingCount == 0
         }
         
-        let incomingCount = plane.incoming(targetID).count { $0.object.type.matches(matchingRule.type) }
+        let incomingCount = composite.incoming(targetID).count { $0.object.type.matches(matchingRule.type) }
         switch matchingRule.incoming {
         case .many: break
         case .one:

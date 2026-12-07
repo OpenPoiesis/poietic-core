@@ -16,7 +16,7 @@ import Testing
     
     init() throws {
         design = Design(metamodel: TestDomain.TestMetamodel)
-        plane = design.createPlane()
+        plane = design.createVersion()
     }
    
     @Test func create() throws {
@@ -56,7 +56,7 @@ import Testing
         let original = plane.create(TestDomain.Types.TestNode, topology: .node)
         let originalPlane = try design.accept(plane)
         
-        let derivedPlane = design.createPlane(deriving: originalPlane)
+        let derivedPlane = design.createVersion(deriving: originalPlane)
         let derived = derivedPlane.mutate(original.objectID)
 
         #expect(original.topology == derived.topology)
@@ -81,11 +81,11 @@ import Testing
         let originalSnap = try #require(plane[obj.objectID])
         try design.accept(plane)
         
-        let derived = design.createPlane(deriving: design.currentPlane!)
+        let derived = design.createVersion(deriving: design.currentVersion!)
         let derivedSnap = derived.mutate(obj.objectID)
         
         #expect(derivedSnap.objectID == originalSnap.objectID)
-        #expect(derivedSnap.snapshotID != originalSnap.snapshotID)
+        #expect(derivedSnap.versionID != originalSnap.versionID)
         
         let derivedSnap2 = derived.mutate(obj.objectID)
         #expect(derivedSnap === derivedSnap2)
@@ -95,7 +95,7 @@ import Testing
         let obj = plane.create(TestDomain.Types.TestUnstructured, attributes: ["text": "hello"])
         try design.accept(plane)
         
-        let derived = design.createPlane(deriving: design.currentPlane!)
+        let derived = design.createVersion(deriving: design.currentVersion!)
         let derivedSnap = derived.mutate(obj.objectID)
         
         #expect(derivedSnap["text"] == "hello")
@@ -106,7 +106,7 @@ import Testing
         let object = plane.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
         let original = try design.accept(plane)
         
-        let plane2 = design.createPlane(deriving: original)
+        let plane2 = design.createVersion(deriving: original)
         let changedObject = plane2.mutate(object.objectID)
         changedObject["text"] = "after"
         
@@ -117,7 +117,7 @@ import Testing
         
         #expect(changedObject2["text"] == "after")
         
-        let originalObject = try #require(design.plane(original.id)![object.objectID])
+        let originalObject = try #require(design.version(original.id)![object.objectID])
         #expect(originalObject["text"] == "before")
     }
     
@@ -141,11 +141,11 @@ import Testing
         let originalNode = plane.create(TestDomain.Types.TestNode, topology: .node)
         let original = try design.accept(plane)
         
-        let trans = design.createPlane(deriving: original)
-        #expect(trans.contains(snapshotID: originalNode.snapshotID))
+        let trans = design.createVersion(deriving: original)
+        #expect(trans.contains(versionID: originalNode.versionID))
         trans.removeCascading(originalNode.objectID)
-        #expect(trans.snapshots.isEmpty)
-        #expect(!trans.contains(snapshotID: originalNode.snapshotID))
+        #expect(trans.objects.isEmpty)
+        #expect(!trans.contains(versionID: originalNode.versionID))
 
         let newNode = trans.create(TestDomain.Types.TestNode)
 
@@ -161,7 +161,7 @@ import Testing
         let originalNode = plane.create(TestDomain.Types.TestNode, topology: .node)
         let original = try design.accept(plane)
 
-        let trans = design.createPlane(deriving: original)
+        let trans = design.createVersion(deriving: original)
 
         trans.removeCascading(originalNode.objectID)
         #expect(trans.removedObjects.count == 1)
@@ -169,27 +169,27 @@ import Testing
 
         let newNode = trans.create(TestDomain.Types.TestNode, objectID: originalNode.objectID)
 
-        #expect(trans.contains(snapshotID: newNode.snapshotID))
+        #expect(trans.contains(versionID: newNode.versionID))
         #expect(trans.removedObjects.count == 0)
         #expect(trans.contains(newNode.objectID))
     }
 
     @Test func mutableObjectRemovesPreviousSnapshot() throws {
-        let original = design.createPlane()
+        let original = design.createVersion()
         let originalSnap = original.create(TestDomain.Types.TestUnstructured)
         try design.accept(original)
         
-        let derived = design.createPlane(deriving: design.currentPlane!)
+        let derived = design.createVersion(deriving: design.currentVersion!)
 
-        #expect(derived.contains(snapshotID: originalSnap.snapshotID))
+        #expect(derived.contains(versionID: originalSnap.versionID))
 
         let derivedSnap = derived.mutate(originalSnap.objectID)
-        #expect(derived.snapshots.count == 1)
+        #expect(derived.objects.count == 1)
 
-        #expect(!derived.snapshots.contains(where: { $0.snapshotID == originalSnap.snapshotID }))
-        #expect(derived.snapshots.contains(where: { $0.snapshotID == derivedSnap.snapshotID }))
-        #expect(!derived.contains(snapshotID: originalSnap.snapshotID))
-        #expect(derived.contains(snapshotID: derivedSnap.snapshotID))
+        #expect(!derived.objects.contains(where: { $0.versionID == originalSnap.versionID }))
+        #expect(derived.objects.contains(where: { $0.versionID == derivedSnap.versionID }))
+        #expect(!derived.contains(versionID: originalSnap.versionID))
+        #expect(derived.contains(versionID: derivedSnap.versionID))
     }
 
     // MARK: References and Referential Integrity
@@ -213,7 +213,7 @@ import Testing
         #expect(refs.contains(ObjectID(900)))
         #expect(refs.contains(ObjectID(901)))
         #expect(throws: StructuralIntegrityError.brokenStructureReference) {
-            try StructuralValidator.validate(snapshots: plane.snapshots, in: plane)
+            try StructuralValidator.validate(objects: plane.objects, in: plane)
         }
 
     }
@@ -223,7 +223,7 @@ import Testing
         plane.create(TestDomain.Types.TestUnstructured, objectID: 20)
 
         #expect {
-            try StructuralValidator.validate(snapshots: plane.snapshots, in: plane)
+            try StructuralValidator.validate(objects: plane.objects, in: plane)
         } throws: {
             guard let error = $0 as? StructuralIntegrityError else {
                 return false
@@ -237,7 +237,7 @@ import Testing
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
         #expect(!design.identityManager.isUsed(ObjectID(20)))
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectVersionID(10))
+        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
         #expect(design.identityManager.isReserved(ObjectVersionID(10), type: .objectVersion))
         #expect(design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
@@ -245,7 +245,7 @@ import Testing
     }
 
     @Test func reserveAndAccept() throws {
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectVersionID(10))
+        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
         try design.accept(plane)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
@@ -254,7 +254,7 @@ import Testing
     }
 
     @Test func reserveAndDiscard() throws {
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), snapshotID: ObjectVersionID(10))
+        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
         design.discard(plane)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))

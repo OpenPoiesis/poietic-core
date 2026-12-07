@@ -176,7 +176,7 @@ extension DesignLoader { // Object snapshots
         }
         
         let snapshot = ObjectVersion(type: type,
-                                      snapshotID: resolvedSnapshot.snapshotID,
+                                      versionID: resolvedSnapshot.snapshotID,
                                       objectID: resolvedSnapshot.objectID,
                                       topology: topology,
                                       attributes: attributes)

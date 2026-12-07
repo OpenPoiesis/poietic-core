@@ -91,12 +91,12 @@ import Testing
 
     init() throws {
         self.design = Design(metamodel: TestDomain.NameTestMetamodel)
-        self.frame = design.createPlane()
+        self.frame = design.createVersion()
     }
 
     func accept() throws -> World {
         let plane = try design.accept(frame)
-        let world = World(plane: plane)
+        let world = World(version: plane)
         try NameNormalizationSystem.update(world)
         return world
     }

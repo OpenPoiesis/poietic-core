@@ -90,7 +90,7 @@ extension ObjectTypeError: IssueConvertible {
 ///
 /// - SeeAlso: ``ConstraintChecker/validate(_:)``
 ///
-public enum PlaneValidationError: Error {
+public enum CompositeValidationError: Error {
     /// Topological references such as edge endpoints invalid.
     ///
     /// When this error happens, it is not possible to do further diagnostics. It usually means
@@ -131,7 +131,7 @@ public enum PlaneValidationError: Error {
 ///
 /// - SeeAlso: ``PlaneValidationError`` for an exception complement.
 ///
-public struct PlaneValidationResult: Sendable {
+public struct CompositeValidationResult: Sendable {
     /// List of constraint violations.
     ///
     /// - SeeAlso: ``Metamodel/constraints``, ``Constraint``.
@@ -195,7 +195,7 @@ public struct PlaneValidationResult: Sendable {
         return result
     }
     
-    public static let IssueSourceName: String = "PlaneValidation"
+    public static let IssueSourceName: String = "CompositeValidation"
     
     /// Convert object errors and edge rule violations to object issues.
     ///

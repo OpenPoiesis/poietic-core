@@ -16,18 +16,18 @@ public struct ObjectTouched: TagComponent {
 ///
 public struct ObjectReference: Component {
     public let objectID: ObjectID
-    public let snapshotID: ObjectVersionID
+    public let versionID: ObjectVersionID
 
     /// Create anew object reference with given object identities.
     ///
-    public init(objectID: ObjectID, snapshotID: ObjectVersionID) {
+    public init(objectID: ObjectID, versionID: ObjectVersionID) {
         self.objectID = objectID
-        self.snapshotID = snapshotID
+        self.versionID = versionID
     }
 
-    public init(_ snapshot: ObjectVersion) {
-        self.objectID = snapshot.objectID
-        self.snapshotID = snapshot.snapshotID
+    public init(_ object: ObjectVersion) {
+        self.objectID = object.objectID
+        self.versionID = object.versionID
     }
 }
 
@@ -62,7 +62,9 @@ public struct ObjectReference: Component {
 
 public class World {
     public let design: Design
-    public private(set) var plane: CompositeVersion?
+    
+    // TODO: This should become an entity (one per composite version).
+    public private(set) var version: CompositeVersion?
     
     // Identity
     /// Sequence for generating world entities IDs.
@@ -74,7 +76,7 @@ public class World {
     var schedules: [ObjectIdentifier:Schedule]
     
     // TODO: Make issues a component, to unify the interface.
-    /// Issues collected during plane processing.
+    /// Issues collected during composite processing.
     ///
     /// These are non-fatal issues that indicate problems with the design - with the user data.
     /// The issues are intended to be displayed to the user, preferably
@@ -103,7 +105,7 @@ public class World {
     private var componentStorages: [ObjectIdentifier: any ComponentStorageProtocol] = [:]
     internal var relationshipStorages: [ObjectIdentifier: any RelationshipStorageProtocol] = [:]
 
-    /// Creates a new empty world without a plane associated with it.
+    /// Creates a new empty world without a composite version associated with it.
     ///
     /// - SeeAlso: ``setPlane(_:)``
     ///
@@ -115,7 +117,7 @@ public class World {
         self.entities = Set()
         
         self.objectToEntityMap = [:]
-        self.plane = nil
+        self.version = nil
         self.singletons = ComponentSet()
     }
     
@@ -124,9 +126,9 @@ public class World {
     ///
     /// - SeeAlso: ``setPlane(_:)``
     ///
-    public convenience init(plane: CompositeVersion) {
-        self.init(design: plane.design)
-        setPlane(plane)
+    public convenience init(version: CompositeVersion) {
+        self.init(design: version.design)
+        setVersion(version)
     }
     
     /// Get an entity that represents an object with given ID, if such entity exists.
@@ -237,49 +239,49 @@ public class World {
     /// - Note: Incoming relationships such as `RepresentationOf` survive plane changes
     ///   for unchanged and mutated objects.
     ///
-    public func setPlane(_ newPlane: CompositeVersion) {
-        precondition(newPlane.design === self.design)
-        precondition(self.design.containsPlane(newPlane.id))
+    public func setVersion(_ newVersion: CompositeVersion) {
+        precondition(newVersion.design === self.design)
+        precondition(self.design.contains(version: newVersion.id))
         
         self.removeComponentForAll(ObjectTouched.self)
         var trash: [RuntimeID] = []
         for (objectID, runtimeID) in objectToEntityMap {
-            if !newPlane.contains(objectID) {
+            if !newVersion.contains(objectID) {
                 trash.append(runtimeID)
             }
         }
         _despawnCascading(trash)
         
-        for snapshot in newPlane.snapshots {
-            if let existing = self.entity(snapshot.objectID) {
+        for object in newVersion.objects {
+            if let existing = self.entity(object.objectID) {
                 guard let existingRef = _getComponent(ObjectReference.self, for: existing.runtimeID)
                 else {
                     preconditionFailure("Object snapshot has no ObjectReference component")
                 }
-                if existingRef.snapshotID != snapshot.snapshotID {
+                if existingRef.versionID != object.versionID {
                     _setComponent(ObjectTouched(), for: existing.runtimeID)
-                    _setComponent(ObjectReference(snapshot), for: existing.runtimeID)
+                    _setComponent(ObjectReference(object), for: existing.runtimeID)
                 }
             }
             else {
-                _spawnDesignObjectEntity(snapshot)
+                _spawnDesignObjectEntity(object)
             }
         }
         
-        self.plane = newPlane
+        self.version = newVersion
         self.issues.removeAll()
     }
     
-    private func _spawnDesignObjectEntity(_ snapshot: ObjectVersion) {
+    private func _spawnDesignObjectEntity(_ object: ObjectVersion) {
         let entity: RuntimeEntity = spawn(
-            ObjectReference(snapshot),
+            ObjectReference(object),
             ObjectTouched(),
         )
-        objectToEntityMap[snapshot.objectID] = entity.runtimeID
+        objectToEntityMap[object.objectID] = entity.runtimeID
     }
 
-    public func removePlane() {
-        self.plane = nil
+    public func removeVersion() {
+        self.version = nil
         let storage = self.componentStorage(for: ObjectReference.self)
         let trash = Array(storage.ids)
         // NOTE: objectToEntityMap is cleared per-entity in the following despawn

@@ -294,7 +294,7 @@ public class RawSnapshot: CustomDebugStringConvertible {
     ///
     public init(_ snapshot: ObjectVersion) {
         self.typeName = snapshot.type.name
-        self.snapshotID = .id(snapshot.snapshotID)
+        self.snapshotID = .id(snapshot.versionID)
         self.objectID = .id(snapshot.objectID)
         self.attributes = snapshot.attributes
         switch snapshot.topology {

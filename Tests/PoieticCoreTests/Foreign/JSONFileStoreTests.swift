@@ -45,7 +45,7 @@ final class JSONFileStoreTests: XCTestCase {
     
     override func setUp() {
         db = Design(metamodel: TestDomain.TestMetamodel)
-        frame = db.createPlane()
+        frame = db.createVersion()
 
         let flow = frame.create(TestDomain.TestMetamodel["FlowRate"]!,
                                 topology: .node,

@@ -25,17 +25,17 @@ struct RawDesignExpoerterTest {
     @Test func exportSomeDesign() async throws {
         let design = Design(metamodel: TestDomain.TestMetamodel)
 
-        let first = CompositeVersion(design: design, id: 1000, snapshots: [])
+        let first = CompositeVersion(design: design, id: 1000, objects: [])
         design.unsafeInsert(first)
-        let _ = design.createPlane(deriving: first)
-        let unstructured = ObjectVersion(type: TestDomain.Types.TestUnstructured, snapshotID: 100, objectID: 10)
-        let node1 = ObjectVersion(type: TestDomain.Types.TestNode, snapshotID: 101, objectID: 11)
-        let node2 = ObjectVersion(type: TestDomain.Types.TestNode, snapshotID: 102, objectID: 12)
-        let edge = ObjectVersion(type: TestDomain.Types.TestEdge, snapshotID: 103, objectID: 13, topology: .edge(node1.objectID, node2.objectID))
+        let _ = design.createVersion(deriving: first)
+        let unstructured = ObjectVersion(type: TestDomain.Types.TestUnstructured, versionID: 100, objectID: 10)
+        let node1 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 101, objectID: 11)
+        let node2 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 102, objectID: 12)
+        let edge = ObjectVersion(type: TestDomain.Types.TestEdge, versionID: 103, objectID: 13, topology: .edge(node1.objectID, node2.objectID))
         let frame = CompositeVersion(design: design, id: 1001,
-                                snapshots: [unstructured, node1, node2, edge ])
+                                objects: [unstructured, node1, node2, edge ])
         design.unsafeInsert(frame)
-        design.currentPlaneID = frame.id
+        design.currentVersionID = frame.id
         design.undoList = [first.id]
 
         
@@ -62,35 +62,35 @@ struct RawDesignExpoerterTest {
         
         let rawPlane: RawPlane = try #require(raw.planes.first {$0.id == .id(frame.id)})
         #expect(rawPlane.snapshots.count == 4)
-        #expect(rawPlane.snapshots == [.id(unstructured.snapshotID),
-                                       .id(node1.snapshotID),
-                                       .id(node2.snapshotID),
-                                       .id(edge.snapshotID)])
+        #expect(rawPlane.snapshots == [.id(unstructured.versionID),
+                                       .id(node1.versionID),
+                                       .id(node2.versionID),
+                                       .id(edge.versionID)])
     }
     
     @Test func extractPruning() async throws {
         let design = Design(metamodel: TestDomain.TestMetamodel)
-        let parent = ObjectVersion(type: TestDomain.Types.TestUnstructured, snapshotID: 100, objectID: 10)
-        let child = ObjectVersion(type: TestDomain.Types.TestUnstructured, snapshotID: 101, objectID: 11)
-        let node1 = ObjectVersion(type: TestDomain.Types.TestNode, snapshotID: 102, objectID: 12)
-        let node2 = ObjectVersion(type: TestDomain.Types.TestNode, snapshotID: 103, objectID: 13)
-        let edge = ObjectVersion(type: TestDomain.Types.TestEdge, snapshotID: 104, objectID: 14, topology: .edge(node1.objectID, node2.objectID))
+        let parent = ObjectVersion(type: TestDomain.Types.TestUnstructured, versionID: 100, objectID: 10)
+        let child = ObjectVersion(type: TestDomain.Types.TestUnstructured, versionID: 101, objectID: 11)
+        let node1 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 102, objectID: 12)
+        let node2 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 103, objectID: 13)
+        let edge = ObjectVersion(type: TestDomain.Types.TestEdge, versionID: 104, objectID: 14, topology: .edge(node1.objectID, node2.objectID))
         let plane = CompositeVersion(design: design, id: 1001,
-                                snapshots: [parent, child, node1, node2, edge ])
+                                objects: [parent, child, node1, node2, edge ])
         design.unsafeInsert(plane)
 
         let extractor = DesignExtractor()
 
-        let extract1: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID, node2.objectID, edge.objectID], plane: plane)
+        let extract1: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID, node2.objectID, edge.objectID], composite: plane)
         #expect(extract1.map { $0.objectID } == [.id(node1.objectID),
                                                  .id(node2.objectID),
                                                  .id(edge.objectID)])
 
         let extract2: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID,
-                                                          edge.objectID], plane: plane)
+                                                          edge.objectID], composite: plane)
         #expect(extract2.map { $0.objectID } == [.id(node1.objectID)])
 
-        let extract3: [RawSnapshot] = extractor.extractPruning(objects: [edge.objectID], plane: plane)
+        let extract3: [RawSnapshot] = extractor.extractPruning(objects: [edge.objectID], composite: plane)
         #expect(extract3.map { $0.objectID } == [])
     }
 

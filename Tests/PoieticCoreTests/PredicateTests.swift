@@ -18,15 +18,15 @@ import Testing
         design = Design()
         
         empty = ObjectVersion(type: TestDomain.Types.TestUnstructured,
-                               snapshotID: design.identityManager.reserveNew(type: .objectVersion),
+                               versionID: design.identityManager.reserveNew(type: .objectVersion),
                                objectID: design.identityManager.reserveNew(type: .object))
         textObject = ObjectVersion(type: TestDomain.Types.DefaultText,
-                                    snapshotID: design.identityManager.reserveNew(type: .objectVersion),
+                                    versionID: design.identityManager.reserveNew(type: .objectVersion),
                                     objectID: design.identityManager.reserveNew(type: .object))
         
         frame = CompositeVersion(design: design,
                             id: design.identityManager.reserveNew(type: .compositeVersion),
-                            snapshots: [empty, textObject]
+                            objects: [empty, textObject]
         )
     }
 

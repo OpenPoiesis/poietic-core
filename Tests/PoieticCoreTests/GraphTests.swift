@@ -14,7 +14,7 @@ struct FrameAsGraphTests {
     
     init() {
         design = Design()
-        frame = design.createPlane()
+        frame = design.createVersion()
     }
     
     @Test func basic() throws {
