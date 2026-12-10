@@ -95,8 +95,8 @@ import Testing
     }
 
     func accept() throws -> World {
-        let plane = try design.accept(frame)
-        let world = World(version: plane)
+        let composite = try design.accept(frame)
+        let world = World(version: composite)
         try NameNormalizationSystem.update(world)
         return world
     }

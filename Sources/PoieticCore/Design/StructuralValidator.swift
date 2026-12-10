@@ -118,8 +118,8 @@ public struct StructuralValidator {
         //
         var broken: Set<ObjectID> = []
         
-        for snapshot in objects {
-            broken.formUnion(Self.brokenReferences(snapshot, in: composite))
+        for object in objects {
+            broken.formUnion(Self.brokenReferences(object, in: composite))
         }
         
         return broken

@@ -32,10 +32,10 @@ struct RawDesignExpoerterTest {
         let node1 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 101, objectID: 11)
         let node2 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 102, objectID: 12)
         let edge = ObjectVersion(type: TestDomain.Types.TestEdge, versionID: 103, objectID: 13, topology: .edge(node1.objectID, node2.objectID))
-        let frame = CompositeVersion(design: design, id: 1001,
+        let composite = CompositeVersion(design: design, id: 1001,
                                 objects: [unstructured, node1, node2, edge ])
-        design.unsafeInsert(frame)
-        design.currentVersionID = frame.id
+        design.unsafeInsert(composite)
+        design.currentVersionID = composite.id
         design.undoList = [first.id]
 
         
@@ -50,17 +50,17 @@ struct RawDesignExpoerterTest {
         #expect(raw.userLists.isEmpty)
 
         #expect(raw.systemReferences.count == 1)
-        let currentFrameRef = try #require(raw.systemReferences.first)
-        #expect(currentFrameRef.name == "current_plane")
-        #expect(currentFrameRef.type == "plane")
-        #expect(currentFrameRef.id == .id(frame.id))
+        let currentRef = try #require(raw.systemReferences.first)
+        #expect(currentRef.name == "current_plane")
+        #expect(currentRef.type == "plane")
+        #expect(currentRef.id == .id(composite.id))
 
         #expect(raw.systemLists.count == 1)
         let undoRefList: RawNamedList = try #require(raw.systemLists.first { $0.name == "undo"} )
         #expect(undoRefList.itemType == "plane")
         #expect(undoRefList.ids == [.id(first.id)])
         
-        let rawPlane: RawPlane = try #require(raw.planes.first {$0.id == .id(frame.id)})
+        let rawPlane: RawPlane = try #require(raw.planes.first {$0.id == .id(composite.id)})
         #expect(rawPlane.snapshots.count == 4)
         #expect(rawPlane.snapshots == [.id(unstructured.versionID),
                                        .id(node1.versionID),
@@ -75,22 +75,22 @@ struct RawDesignExpoerterTest {
         let node1 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 102, objectID: 12)
         let node2 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 103, objectID: 13)
         let edge = ObjectVersion(type: TestDomain.Types.TestEdge, versionID: 104, objectID: 14, topology: .edge(node1.objectID, node2.objectID))
-        let plane = CompositeVersion(design: design, id: 1001,
+        let composite = CompositeVersion(design: design, id: 1001,
                                 objects: [parent, child, node1, node2, edge ])
-        design.unsafeInsert(plane)
+        design.unsafeInsert(composite)
 
         let extractor = DesignExtractor()
 
-        let extract1: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID, node2.objectID, edge.objectID], composite: plane)
+        let extract1: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID, node2.objectID, edge.objectID], composite: composite)
         #expect(extract1.map { $0.objectID } == [.id(node1.objectID),
                                                  .id(node2.objectID),
                                                  .id(edge.objectID)])
 
         let extract2: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID,
-                                                          edge.objectID], composite: plane)
+                                                          edge.objectID], composite: composite)
         #expect(extract2.map { $0.objectID } == [.id(node1.objectID)])
 
-        let extract3: [RawSnapshot] = extractor.extractPruning(objects: [edge.objectID], composite: plane)
+        let extract3: [RawSnapshot] = extractor.extractPruning(objects: [edge.objectID], composite: composite)
         #expect(extract3.map { $0.objectID } == [])
     }
 

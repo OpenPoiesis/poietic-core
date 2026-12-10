@@ -54,13 +54,13 @@ extension CompositeVersion /* : GraphProtocol */ {
     }
 
     public func node(_ oid: NodeKey) -> ObjectVersion {
-        guard let snapshot = _lookup[oid] else {
+        guard let object = _lookup[oid] else {
             fatalError("Missing node: \(oid)")
         }
-        guard snapshot.topology == .node else {
+        guard object.topology == .node else {
             fatalError("Not a node: \(oid)")
         }
-        return snapshot
+        return object
     }
 
     public func contains(edge: ObjectID) -> Bool {
@@ -68,10 +68,10 @@ extension CompositeVersion /* : GraphProtocol */ {
     }
 
     public func edge(_ oid: EdgeKey) -> Edge {
-        guard let snapshot = _lookup[oid] else {
+        guard let object = _lookup[oid] else {
             fatalError("Missing edge: \(oid)")
         }
-        guard let edge = DesignObjectEdge(snapshot, in: self) else {
+        guard let edge = DesignObjectEdge(object, in: self) else {
             fatalError("Not an edge: \(oid)")
         }
         return edge

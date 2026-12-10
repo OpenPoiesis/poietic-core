@@ -152,8 +152,8 @@ public class Design {
     ///
     public var currentVersion: CompositeVersion? {
         guard let currentVersionID,
-              let plane = _compositeVersions[currentVersionID] else { return nil }
-        return plane
+              let composite = _compositeVersions[currentVersionID] else { return nil }
+        return composite
     }
 
     /// List of IDs of planes in chronological order of acceptance, that can be removed from
@@ -245,8 +245,8 @@ public class Design {
     ///   otherwise `nil`.
     ///
     public func version(_ id: CompositeVersionID) -> CompositeVersion? {
-        guard let plane = _compositeVersions[id] else { return nil }
-        return plane
+        guard let composite = _compositeVersions[id] else { return nil }
+        return composite
     }
 
     /// Test whether the design contains a stable plane with given ID.
@@ -262,8 +262,8 @@ public class Design {
     /// - SeeAlso: ``accept(_:replacingName:)``
     ///
     public func namedCompositeVersion(name: String) -> CompositeVersion? {
-        guard let plane = _namedComposites[name] else { return nil }
-        return plane
+        guard let composite = _namedComposites[name] else { return nil }
+        return composite
     }
 
     /// Create a new plane or derive a plane from an existing plane.
@@ -343,7 +343,7 @@ public class Design {
     /// - Precondition: The plane with given ID must exist in the design.
     ///
     public func removeCompositeVersion(_ id: CompositeVersionID) {
-        guard let plane = _compositeVersions[id] else {
+        guard let composite = _compositeVersions[id] else {
             preconditionFailure("Unknown plane ID \(id)")
         }
         // Currently no one can retain a plane.
@@ -369,8 +369,8 @@ public class Design {
             _namedComposites[key] = nil
         }
 
-        for snapshot in plane.objects {
-            _release(objectVersion: snapshot.versionID)
+        for object in composite.objects {
+            _release(objectVersion: object.versionID)
         }
 
         _compositeVersions.remove(id)
@@ -385,13 +385,13 @@ public class Design {
     /// - SeeAlso: ``removePlane(_:)``
     ///
     internal func _release(objectVersion id: ObjectVersionID) {
-        guard let snapshot = _objectVersions[id] else {
+        guard let object = _objectVersions[id] else {
             preconditionFailure("Unknown snapshot ID \(id)")
         }
         if _objectVersions.release(id) {
             identityManager.free(id)
-            if _objects.release(snapshot.objectID) {
-                identityManager.free(snapshot.objectID)
+            if _objects.release(object.objectID) {
+                identityManager.free(object.objectID)
             }
         }
     }
@@ -539,14 +539,14 @@ public class Design {
         precondition(!_compositeVersions.contains(composite.id), "Duplicate plane ID \(composite.id)")
         precondition(_drafts[composite.id] == nil)
 
-        for snapshot in composite.objects {
-            if _objects.contains(snapshot.objectID) {
-                _objects.retain(snapshot.objectID)
+        for object in composite.objects {
+            if _objects.contains(object.objectID) {
+                _objects.retain(object.objectID)
             }
             else {
-                _objects.insert(LogicalObject(id: snapshot.objectID))
+                _objects.insert(LogicalObject(id: object.objectID))
             }
-            _objectVersions.insertOrRetain(snapshot)
+            _objectVersions.insertOrRetain(object)
         }
 
         _compositeVersions.insert(composite)
@@ -584,19 +584,19 @@ public class Design {
             return false
         }
         
-        let actualPlaneID = versionID ?? undoList.last!
-        guard let index = undoList.firstIndex(of: actualPlaneID) else {
-            fatalError("Trying to undo to plane \(actualPlaneID), which does not exist in the history")
+        let actualVersionID = versionID ?? undoList.last!
+        guard let index = undoList.firstIndex(of: actualVersionID) else {
+            fatalError("Trying to undo to plane \(actualVersionID), which does not exist in the history")
         }
 
         var suffix = undoList.suffix(from: index)
 
-        let newCurrentPlaneID = suffix.removeFirst()
+        let newCurrentVersionID = suffix.removeFirst()
 
         undoList = Array(undoList.prefix(upTo: index))
         redoList = suffix + [currentVersionID!] + redoList
 
-        currentVersionID = newCurrentPlaneID
+        currentVersionID = newCurrentVersionID
         return true
     }
     
@@ -619,18 +619,18 @@ public class Design {
             return false
         }
         
-        let actualPlaneID = versionID ?? redoList.first!
+        let actualVersionID = versionID ?? redoList.first!
 
-        guard let index = redoList.firstIndex(of: actualPlaneID) else {
-            fatalError("Trying to redo to plane \(actualPlaneID), which does not exist in the history")
+        guard let index = redoList.firstIndex(of: actualVersionID) else {
+            fatalError("Trying to redo to plane \(actualVersionID), which does not exist in the history")
         }
         var prefix = redoList.prefix(through: index)
 
-        let newCurrentPlaneID = prefix.removeLast()
+        let newCurrentVersionID = prefix.removeLast()
         undoList = undoList + [currentVersionID!] + prefix
         let after = redoList.index(after: index)
         redoList = Array(redoList.suffix(from: after))
-        currentVersionID = newCurrentPlaneID
+        currentVersionID = newCurrentVersionID
         return true
     }
     

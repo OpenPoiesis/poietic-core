@@ -86,9 +86,9 @@ public final class TransientPlane: CompositeContent {
     
     // validate also snapshot IDs
     @usableFromInline
-    var _snapshots: RCTable<_TransientSnapshotBox>
+    var _objects: RCTable<_TransientSnapshotBox>
     @usableFromInline
-    var _snapshotIDs: Set<ObjectVersionID>
+    var _versionIDs: Set<ObjectVersionID>
     
     @usableFromInline
     var _removedObjects: Set<ObjectID>
@@ -97,7 +97,7 @@ public final class TransientPlane: CompositeContent {
     
     // MARK: - Properties and Inspection
     public var objectIDs: [ObjectID] {
-        _snapshots.map { $0.objectID }
+        _objects.map { $0.objectID }
     }
 
     /// List of snapshots in the plane.
@@ -106,16 +106,16 @@ public final class TransientPlane: CompositeContent {
     ///
     public var objects: [ObjectVersion] {
         // TODO: [DEPRECATE] Review necessity of this, seems like used in tests only.
-        _snapshots.map { $0.asVersion() }
+        _objects.map { $0.asVersion() }
     }
     
     /// Returns `true` if the plane contains an object with given object ID.
     ///
     public func contains(_ objectID: ObjectID) -> Bool {
-        _snapshots[objectID] != nil
+        _objects[objectID] != nil
     }
     public func contains(versionID: ObjectVersionID) -> Bool {
-        _snapshotIDs.contains(versionID)
+        _versionIDs.contains(versionID)
     }
     /// Get an object with identity `id`.
     ///
@@ -129,7 +129,7 @@ public final class TransientPlane: CompositeContent {
     ///
     public func object(_ id: ObjectID) -> ObjectVersion? {
         // TODO: [DEPRECATE] Review necessity of this.
-        guard let box = _snapshots[id] else {
+        guard let box = _objects[id] else {
             return nil
         }
         return box.asVersion()
@@ -143,7 +143,7 @@ public final class TransientPlane: CompositeContent {
     
     /// Flag whether the mutable plane has any changes.
     public var hasChanges: Bool {
-        return !removedObjects.isEmpty || _snapshots.contains { $0.hasChanges }
+        return !removedObjects.isEmpty || _objects.contains { $0.hasChanges }
     }
     
     // - MARK: - Initialisation
@@ -162,16 +162,16 @@ public final class TransientPlane: CompositeContent {
         // TODO: Either validate after init or rename argument snapshots: to unsafeSnapshots:
         self.design = design
         self.id = id
-        self._snapshots = RCTable()
+        self._objects = RCTable()
         self._removedObjects = Set()
         self._reservations = []
-        self._snapshotIDs = Set()
+        self._versionIDs = Set()
         
         if let objects {
-            for snapshot in objects {
-                let box = _TransientSnapshotBox(snapshot, isOriginal: false)
-                _snapshots.insert(box)
-                _snapshotIDs.insert(snapshot.versionID)
+            for object in objects {
+                let box = _TransientSnapshotBox(object, isOriginal: false)
+                _objects.insert(box)
+                _versionIDs.insert(object.versionID)
             }
         }
     }
@@ -238,16 +238,16 @@ public final class TransientPlane: CompositeContent {
         // TODO: Consider throwing an exception instead of having runtime errors
         precondition(state == .transient)
        
-        let actualSnapshotID: ObjectVersionID
+        let actualVersionID: ObjectVersionID
         if let versionID {
             let success = design.identityManager.reserve(versionID, type: .objectVersion)
             precondition(success, "Duplicate snapshot ID: \(versionID)")
-            actualSnapshotID = versionID
+            actualVersionID = versionID
         }
         else {
-            actualSnapshotID = design.identityManager.reserveNew(type: .objectVersion)
+            actualVersionID = design.identityManager.reserveNew(type: .objectVersion)
         }
-        _reservations.insert(actualSnapshotID)
+        _reservations.insert(actualVersionID)
 
         let actualID: ObjectID
         if let id = objectID {
@@ -271,17 +271,17 @@ public final class TransientPlane: CompositeContent {
             }
         }
         
-        let snapshot = ObjectDraft(type: type,
-                                       versionID: actualSnapshotID,
+        let draft = ObjectDraft(type: type,
+                                       versionID: actualVersionID,
                                        objectID: actualID,
                                        topology: actualTopology,
                                        attributes: actualAttributes)
-        let box = _TransientSnapshotBox(snapshot, isOriginal: false)
-        _snapshots.insert(box)
-        _snapshotIDs.insert(snapshot.versionID)
+        let box = _TransientSnapshotBox(draft, isOriginal: false)
+        _objects.insert(box)
+        _versionIDs.insert(draft.versionID)
         self._removedObjects.remove(actualID)
         
-        return snapshot
+        return draft
     }
     
     /// Insert an object snapshot to a plane while maintaining referential
@@ -336,16 +336,16 @@ public final class TransientPlane: CompositeContent {
     ///
     internal func unsafeInsert(_ version: ObjectVersion) {
         precondition(state == .transient)
-        precondition(!_snapshots.contains(version.objectID),
+        precondition(!_objects.contains(version.objectID),
                      "Inserting duplicate object ID \(version.objectID) to plane \(id)")
-        precondition(!_snapshotIDs.contains(version.versionID),
+        precondition(!_versionIDs.contains(version.versionID),
                      "Inserting duplicate snapshot ID \(version.versionID) to plane \(id)")
-        precondition(_snapshots.allSatisfy { $0.versionID != version.versionID },
+        precondition(_objects.allSatisfy { $0.versionID != version.versionID },
                      "Inserting duplicate snapshot ID \(version.objectID) to plane \(id)")
         
         let box = _TransientSnapshotBox(version, isOriginal: false)
-        _snapshots.insert(box)
-        _snapshotIDs.insert(version.versionID)
+        _objects.insert(box)
+        _versionIDs.insert(version.versionID)
     }
     
     /// Insert snapshots into the transient plane together with reservations.
@@ -354,8 +354,8 @@ public final class TransientPlane: CompositeContent {
     /// responsibility for using them or releasing them.
     ///
     internal func unsafeInsert(_ versions: [ObjectVersion], reservations: some Collection<PersistentID>) {
-        for snapshot in versions {
-            unsafeInsert(snapshot)
+        for object in versions {
+            unsafeInsert(object)
         }
         _reservations.formUnion(reservations)
     }
@@ -380,10 +380,10 @@ public final class TransientPlane: CompositeContent {
         
         while !scheduled.isEmpty {
             let garbageID = scheduled.removeFirst()
-            let garbage = _snapshots[garbageID]!
+            let garbage = _objects[garbageID]!
 
-            _snapshots.remove(garbage.objectID)
-            _snapshotIDs.remove(garbage.versionID)
+            _objects.remove(garbage.objectID)
+            _versionIDs.remove(garbage.versionID)
             _removedObjects.insert(garbage.objectID)
             
             if garbage.isOriginal {
@@ -432,20 +432,20 @@ public final class TransientPlane: CompositeContent {
     public func mutate(_ id: ObjectID) -> ObjectDraft {
         precondition(state == .transient)
         
-        guard let current = _snapshots[id] else {
+        guard let current = _objects[id] else {
             preconditionFailure("No object with ID \(id) in plane ID \(self.id)")
         }
         switch current.content {
-        case .draft(let snapshot):
-            return snapshot
+        case .draft(let draft):
+            return draft
         case .version(let original):
-            let derivedSnapshotID: ObjectVersionID = design.identityManager.reserveNew(type: .objectVersion)
-            let derived = ObjectDraft(original: original, versionID: derivedSnapshotID)
+            let derivedVersionID: ObjectVersionID = design.identityManager.reserveNew(type: .objectVersion)
+            let derived = ObjectDraft(original: original, versionID: derivedVersionID)
             let box = _TransientSnapshotBox(derived, isOriginal: current.isOriginal)
-            _snapshots.replace(box)
-            _reservations.insert(derivedSnapshotID)
-            _snapshotIDs.remove(original.versionID)
-            _snapshotIDs.insert(derivedSnapshotID)
+            _objects.replace(box)
+            _reservations.insert(derivedVersionID)
+            _versionIDs.remove(original.versionID)
+            _versionIDs.insert(derivedVersionID)
             return derived
         }
     }
@@ -455,7 +455,7 @@ public final class TransientPlane: CompositeContent {
     /// - SeeAlso: ``mutate(_:)``
     ///
     public func isDraft(_ id: ObjectID) -> Bool {
-        guard let cell = _snapshots[id] else {
+        guard let cell = _objects[id] else {
             preconditionFailure("Plane \(self.id) has no object \(id)")
         }
         return cell.isDraft
@@ -463,13 +463,13 @@ public final class TransientPlane: CompositeContent {
     
     // - MARK: - Graph Protocol
     public var edgeIDs: [ObjectID] {
-        _snapshots.compactMap {
+        _objects.compactMap {
             $0.topology.type == .edge ? $0.objectID : nil
         }
     }
 
     public var nodeIDs: [ObjectID] {
-        _snapshots.compactMap {
+        _objects.compactMap {
             $0.topology.type == .node ? $0.objectID : nil
         }
     }

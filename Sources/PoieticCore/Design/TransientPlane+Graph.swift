@@ -23,9 +23,9 @@ extension TransientPlane /* MutableGraph (no longer formally present) */ {
         precondition(contains(origin), "Missing edge origin")
         precondition(contains(target), "Missing edge target")
 
-        let snapshot = create(type, topology: .edge(origin, target), attributes: attributes)
+        let draft = create(type, topology: .edge(origin, target), attributes: attributes)
         
-        return snapshot
+        return draft
     }
                      
     /// Convenience method to a new node.
@@ -50,9 +50,9 @@ extension TransientPlane /* MutableGraph (no longer formally present) */ {
             actualAttributes["name"] = Variant(name)
         }
         
-        let snapshot = create(type, topology: .node, attributes: actualAttributes)
+        let draft = create(type, topology: .node, attributes: actualAttributes)
 
-        return snapshot
+        return draft
     }
 
     public func remove(node nodeID: ObjectID) {

@@ -26,12 +26,12 @@ public class DesignExtractor {
         var userReferences: [RawNamedReference] = []
 
         // 1. Snapshots and planes
-        for snapshot in design.objectVersions {
-            let raw = extract(snapshot)
+        for object in design.objectVersions {
+            let raw = extract(object)
             snapshots.append(raw)
         }
-        for plane in design.versions {
-            let raw = extract(plane)
+        for composite in design.versions {
+            let raw = extract(composite)
             planes.append(raw)
         }
         
@@ -57,8 +57,8 @@ public class DesignExtractor {
 
         // 3. User references
         // Write all, including empty ones.
-        for (name, plane) in design.namedComposites {
-            let ref = RawNamedReference(name, type: "plane", id: .id(plane.id))
+        for (name, composite) in design.namedComposites {
+            let ref = RawNamedReference(name, type: "plane", id: .id(composite.id))
             userReferences.append(ref)
         }
         
@@ -93,13 +93,13 @@ public class DesignExtractor {
     ///
     /// - SeeAlso: ``extract(_:)``
     ///
-    public func extract(_ snapshot: ObjectVersion) -> RawSnapshot {
+    public func extract(_ object: ObjectVersion) -> RawSnapshot {
         let raw = RawSnapshot(
-            typeName: snapshot.type.name,
-            snapshotID: .id(snapshot.versionID),
-            objectID: .id(snapshot.objectID),
-            topology: RawTopology(snapshot.topology),
-            attributes: snapshot.attributes
+            typeName: object.type.name,
+            snapshotID: .id(object.versionID),
+            objectID: .id(object.objectID),
+            topology: RawTopology(object.topology),
+            attributes: object.attributes
         )
         return raw
     }
@@ -132,17 +132,17 @@ public class DesignExtractor {
         var result: [RawSnapshot] = []
         
         for id in objectIDs {
-            guard let snapshot = composite[id] else { continue }
+            guard let object = composite[id] else { continue }
             let raw: RawSnapshot
             
-            switch snapshot.topology {
+            switch object.topology {
             case .unstructured, .node:
-                raw = extract(snapshot)
+                raw = extract(object)
             case let .edge(origin, target):
                 guard knownIDs.contains(origin) && knownIDs.contains(target) else {
                     continue
                 }
-                raw = extract(snapshot)
+                raw = extract(object)
             }
             
             result.append(raw)

@@ -8,7 +8,7 @@
 import Testing
 @testable import PoieticCore
 
-// TODO: Test remove plane removed from undo/redo list
+// TODO: Test remove composite removed from undo/redo list
 
 @Suite struct DesignTests {
     let metamodel: Metamodel
@@ -276,7 +276,7 @@ import Testing
         #expect(!design.redo())
         try design.accept(design.createVersion())
         
-        // Still can not undo, we have only one plane.
+        // Still can not undo, we have only one composite.
         #expect(!design.canUndo)
         #expect(!design.canRedo)
         #expect(!design.undo())
@@ -407,39 +407,39 @@ import Testing
         trans.create(TestDomain.Types.NamedNode, objectID: ObjectID(10), topology: .node, attributes: ["name": "long_name"])
         trans.create(TestDomain.Types.NamedNode, objectID: ObjectID(20), topology: .node, attributes: ["name": "Long Name"])
 
-        let plane = try design.accept(trans)
+        let composite = try design.accept(trans)
 
-        let exact = try #require(plane.object(named: "Long Name"))
+        let exact = try #require(composite.object(named: "Long Name"))
         #expect(exact.objectID == 20)
 
-        let exact2 = try #require(plane.object(stringReference: "Long Name"))
+        let exact2 = try #require(composite.object(stringReference: "Long Name"))
         #expect(exact2.objectID == 20)
     }
     @Test func normalizedNameQuery() throws {
         let trans = design.createVersion()
         trans.create(TestDomain.Types.NamedNode, objectID: ObjectID(20), topology: .node, attributes: ["name": "Long Name"])
 
-        let plane = try design.accept(trans)
+        let composite = try design.accept(trans)
 
-        #expect(plane.object(named: "Long Name")?.objectID == 20)
-        #expect(plane.object(named: "long_name")?.objectID == 20)
-        #expect(plane.object(named: "long name")?.objectID == 20)
-        #expect(plane.object(named: "20") == nil)
+        #expect(composite.object(named: "Long Name")?.objectID == 20)
+        #expect(composite.object(named: "long_name")?.objectID == 20)
+        #expect(composite.object(named: "long name")?.objectID == 20)
+        #expect(composite.object(named: "20") == nil)
     }
     
     @Test func namedReferenceQuery() throws {
         let trans = design.createVersion()
         trans.create(TestDomain.Types.NamedNode, objectID: ObjectID(20), topology: .node, attributes: ["name": "Long Name"])
 
-        let plane = try design.accept(trans)
+        let composite = try design.accept(trans)
 
-        #expect(plane.object(stringReference: "Long Name")?.objectID == 20)
-        #expect(plane.object(stringReference: "long_name")?.objectID == 20)
-        #expect(plane.object(stringReference: "long name")?.objectID == 20)
-        #expect(plane.object(stringReference: "20")?.objectID == 20)
+        #expect(composite.object(stringReference: "Long Name")?.objectID == 20)
+        #expect(composite.object(stringReference: "long_name")?.objectID == 20)
+        #expect(composite.object(stringReference: "long name")?.objectID == 20)
+        #expect(composite.object(stringReference: "20")?.objectID == 20)
 
-        #expect(plane.object(stringReference: "30") == nil)
-        #expect(plane.object(stringReference: "unknown") == nil)
+        #expect(composite.object(stringReference: "30") == nil)
+        #expect(composite.object(stringReference: "unknown") == nil)
     }
 
     

@@ -23,13 +23,13 @@ class _TransientSnapshotBox:  RCTableElement {
         }
     }
 
-    init(_ snapshot: ObjectVersion, isOriginal: Bool) {
+    init(_ object: ObjectVersion, isOriginal: Bool) {
         self.isOriginal = isOriginal
-        self.content = .version(snapshot)
+        self.content = .version(object)
     }
-    init(_ mutable: ObjectDraft, isOriginal: Bool) {
+    init(_ draft: ObjectDraft, isOriginal: Bool) {
         self.isOriginal = isOriginal
-        self.content = .draft(mutable)
+        self.content = .draft(draft)
     }
     
     var isDraft: Bool {
@@ -48,21 +48,21 @@ class _TransientSnapshotBox:  RCTableElement {
     
     var objectID: ObjectID {
         switch content {
-        case let .version(snapshot): snapshot.objectID
+        case let .version(object): object.objectID
         case let .draft(object): object.objectID
         }
     }
 
     var versionID: ObjectVersionID {
         switch content {
-        case let .version(snapshot): snapshot.versionID
+        case let .version(object): object.versionID
         case let .draft(object): object.versionID
         }
     }
     
     var topology: Topology {
         switch content {
-        case let .version(snapshot): snapshot.topology
+        case let .version(object): object.topology
         case let .draft(object): object.topology
         }
     }
@@ -70,8 +70,8 @@ class _TransientSnapshotBox:  RCTableElement {
     func asVersion() -> ObjectVersion {
         switch content {
         case let .version(object): object
-        case let .draft(snapshot):
-            ObjectVersion(versionID: snapshot.versionID, body: snapshot._body)
+        case let .draft(draft):
+            ObjectVersion(versionID: draft.versionID, body: draft._body)
         }
     }
 }

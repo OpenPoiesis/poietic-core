@@ -8,41 +8,41 @@
 import Testing
 @testable import PoieticCore
 
-// TODO: [IMPORTANT] Test reservation release on transient plane
+// TODO: [IMPORTANT] Test reservation release on transient draft
 
 @Suite struct TransientFrameTest {
     let design: Design
-    let plane: TransientPlane
+    let draft: TransientPlane
     
     init() throws {
         design = Design(metamodel: TestDomain.TestMetamodel)
-        plane = design.createVersion()
+        draft = design.createVersion()
     }
    
     @Test func create() throws {
-        let a = plane.create(TestDomain.Types.TestUnstructured)
-        let b = plane.create(TestDomain.Types.TestUnstructured)
+        let a = draft.create(TestDomain.Types.TestUnstructured)
+        let b = draft.create(TestDomain.Types.TestUnstructured)
         
-        #expect(plane.contains(a.objectID))
-        #expect(plane.contains(b.objectID))
-        #expect(plane.hasChanges)
+        #expect(draft.contains(a.objectID))
+        #expect(draft.contains(b.objectID))
+        #expect(draft.hasChanges)
     }
 
     @Test func defaultValueTrait() {
-        let a = plane.create(TestDomain.Types.NoDefaultText)
+        let a = draft.create(TestDomain.Types.NoDefaultText)
         #expect(a["text"] == nil)
 
-        let b = plane.create(TestDomain.Types.DefaultText)
+        let b = draft.create(TestDomain.Types.DefaultText)
         #expect(b["text"] == "default")
     }
     
     @Test func defaultValueTraitError() throws {
         // FIXME: Move to constraint checker tests
-        let a = plane.create(TestDomain.Types.NoDefaultText)
-        let b = plane.create(TestDomain.Types.DefaultText)
+        let a = draft.create(TestDomain.Types.NoDefaultText)
+        let b = draft.create(TestDomain.Types.DefaultText)
 
-        let checker = ConstraintChecker(plane.design.metamodel)
-        let result = checker.diagnose(plane)
+        let checker = ConstraintChecker(draft.design.metamodel)
+        let result = checker.diagnose(draft)
         let objErrors = try #require(result.objectErrors[a.objectID])
         #expect(result.violations.count == 0)
         #expect(result.objectErrors.count == 1)
@@ -53,11 +53,11 @@ import Testing
     }
 
     @Test func derivedStructureIsPreserved() throws {
-        let original = plane.create(TestDomain.Types.TestNode, topology: .node)
-        let originalPlane = try design.accept(plane)
+        let original = draft.create(TestDomain.Types.TestNode, topology: .node)
+        let originalComposite = try design.accept(draft)
         
-        let derivedPlane = design.createVersion(deriving: originalPlane)
-        let derived = derivedPlane.mutate(original.objectID)
+        let derivedDraft = design.createVersion(deriving: originalComposite)
+        let derived = derivedDraft.mutate(original.objectID)
 
         #expect(original.topology == derived.topology)
     }
@@ -65,7 +65,7 @@ import Testing
     // MARK: Basics
     
     @Test func setAttribute() throws {
-        let obj = plane.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
+        let obj = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
         
         obj.setAttribute(value: Variant("after"), forKey: "text")
         
@@ -77,9 +77,9 @@ import Testing
     // Mutate
     
     @Test func mutateBasicBehavior() throws {
-        let obj = plane.create(TestDomain.Types.TestUnstructured)
-        let originalSnap = try #require(plane[obj.objectID])
-        try design.accept(plane)
+        let obj = draft.create(TestDomain.Types.TestUnstructured)
+        let originalSnap = try #require(draft[obj.objectID])
+        try design.accept(draft)
         
         let derived = design.createVersion(deriving: design.currentVersion!)
         let derivedSnap = derived.mutate(obj.objectID)
@@ -92,8 +92,8 @@ import Testing
     }
 
     @Test func mutatePreservesAttributes() throws {
-        let obj = plane.create(TestDomain.Types.TestUnstructured, attributes: ["text": "hello"])
-        try design.accept(plane)
+        let obj = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": "hello"])
+        try design.accept(draft)
         
         let derived = design.createVersion(deriving: design.currentVersion!)
         let derivedSnap = derived.mutate(obj.objectID)
@@ -103,17 +103,17 @@ import Testing
     
 
     @Test func originalValuePreservedOnMutate() throws {
-        let object = plane.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
-        let original = try design.accept(plane)
+        let object = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
+        let original = try design.accept(draft)
         
-        let plane2 = design.createVersion(deriving: original)
-        let changedObject = plane2.mutate(object.objectID)
+        let draft2 = design.createVersion(deriving: original)
+        let changedObject = draft2.mutate(object.objectID)
         changedObject["text"] = "after"
         
-        #expect(plane2.hasChanges)
+        #expect(draft2.hasChanges)
 
-        let changedPlane = try design.accept(plane2)
-        let changedObject2 = try #require(changedPlane[object.objectID])
+        let changedComposite = try design.accept(draft2)
+        let changedObject2 = try #require(changedComposite[object.objectID])
         
         #expect(changedObject2["text"] == "after")
         
@@ -123,23 +123,23 @@ import Testing
     
 
     @Test func removeObjectCascading() throws {
-        let node1 = plane.create(TestDomain.Types.TestNode)
-        let node2 = plane.create(TestDomain.Types.TestNode)
-        let edge = plane.create(TestDomain.Types.TestEdge, topology: .edge(node1.objectID, node2.objectID))
+        let node1 = draft.create(TestDomain.Types.TestNode)
+        let node2 = draft.create(TestDomain.Types.TestNode)
+        let edge = draft.create(TestDomain.Types.TestEdge, topology: .edge(node1.objectID, node2.objectID))
         
-        let removed = plane.removeCascading(node1.objectID)
+        let removed = draft.removeCascading(node1.objectID)
         #expect(removed.count == 2)
         #expect(removed.contains(edge.objectID))
         #expect(removed.contains(node1.objectID))
 
-        #expect(!plane.contains(node1.objectID))
-        #expect(!plane.contains(edge.objectID))
-        #expect(plane.contains(node2.objectID))
+        #expect(!draft.contains(node1.objectID))
+        #expect(!draft.contains(edge.objectID))
+        #expect(draft.contains(node2.objectID))
     }
 
     @Test func onlyOriginalsRemoved() throws {
-        let originalNode = plane.create(TestDomain.Types.TestNode, topology: .node)
-        let original = try design.accept(plane)
+        let originalNode = draft.create(TestDomain.Types.TestNode, topology: .node)
+        let original = try design.accept(draft)
         
         let trans = design.createVersion(deriving: original)
         #expect(trans.contains(versionID: originalNode.versionID))
@@ -158,8 +158,8 @@ import Testing
     }
 
     @Test func replaceObject() throws {
-        let originalNode = plane.create(TestDomain.Types.TestNode, topology: .node)
-        let original = try design.accept(plane)
+        let originalNode = draft.create(TestDomain.Types.TestNode, topology: .node)
+        let original = try design.accept(draft)
 
         let trans = design.createVersion(deriving: original)
 
@@ -195,11 +195,11 @@ import Testing
     // MARK: References and Referential Integrity
     
     @Test func brokenReferences() throws {
-        let object = plane.create(TestDomain.Types.TestEdge,
+        let object = draft.create(TestDomain.Types.TestEdge,
                                   objectID: 5,
                                   topology: .edge(30, 40))
 
-        let refs = StructuralValidator.brokenReferences(object,in: plane)
+        let refs = StructuralValidator.brokenReferences(object,in: draft)
         
         #expect(refs.count == 2)
         #expect(refs.contains(30))
@@ -207,23 +207,23 @@ import Testing
     }
     
     @Test func rejectBrokenEdgeEndpoint() throws {
-        let object = plane.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(900, 901))
-        let refs = StructuralValidator.brokenReferences(object, in: plane)
+        let object = draft.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(900, 901))
+        let refs = StructuralValidator.brokenReferences(object, in: draft)
         #expect(refs.count == 2)
         #expect(refs.contains(ObjectID(900)))
         #expect(refs.contains(ObjectID(901)))
         #expect(throws: StructuralIntegrityError.brokenStructureReference) {
-            try StructuralValidator.validate(objects: plane.objects, in: plane)
+            try StructuralValidator.validate(objects: draft.objects, in: draft)
         }
 
     }
 
     @Test func rejectEdgeEndpointNotANode() throws {
-        plane.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(20, 20))
-        plane.create(TestDomain.Types.TestUnstructured, objectID: 20)
+        draft.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(20, 20))
+        draft.create(TestDomain.Types.TestUnstructured, objectID: 20)
 
         #expect {
-            try StructuralValidator.validate(objects: plane.objects, in: plane)
+            try StructuralValidator.validate(objects: draft.objects, in: draft)
         } throws: {
             guard let error = $0 as? StructuralIntegrityError else {
                 return false
@@ -237,7 +237,7 @@ import Testing
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
         #expect(!design.identityManager.isUsed(ObjectID(20)))
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
+        draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
         #expect(design.identityManager.isReserved(ObjectVersionID(10), type: .objectVersion))
         #expect(design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
@@ -245,8 +245,8 @@ import Testing
     }
 
     @Test func reserveAndAccept() throws {
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
-        try design.accept(plane)
+        draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
+        try design.accept(draft)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(design.identityManager.isUsed(ObjectID(10)))
@@ -254,8 +254,8 @@ import Testing
     }
 
     @Test func reserveAndDiscard() throws {
-        plane.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
-        design.discard(plane)
+        draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
+        design.discard(draft)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
