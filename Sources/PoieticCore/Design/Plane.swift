@@ -5,34 +5,33 @@
 //  Created by Stefan Urbanek on 13/02/2023.
 //
 
-/// Protocol for version planes.
+/// Protocol for composite content.
 ///
-/// Fame Base is a protocol for all version plane types: ``TransientPlane`` and
-/// ``DesignPlane``
+/// Shared read-only content of ``CompositeVersion`` and ``TransientPlane``.
 ///
 public protocol CompositeContent:
     GraphProtocol where NodeKey == ObjectID,
                         EdgeKey == ObjectID,
                         Edge == DesignObjectEdge {
-    /// Design to which the plane belongs.
+    /// Design to which the content belongs.
     var design: Design { get }
     
     var id: CompositeVersionID { get }
     
-    /// Get a list of all snapshots in the plane.
+    /// Get a list of all object versions in the content.
     ///
     var objects: [ObjectVersion] { get }
     
-    /// Get a list of object IDs in the plane.
+    /// Get a list of object IDs in the content.
     var objectIDs: [ObjectID] { get }
 
-    /// Check whether the plane contains an object with given ID.
+    /// Check whether the content contains an object with given ID.
     ///
-    /// - Returns: `true` if the plane contains the object, otherwise `false`.
+    /// - Returns: `true` if the content contains the object, otherwise `false`.
     ///
     func contains(_ objectID: ObjectID) -> Bool
     
-    /// Return an object with given ID from the plane or `nil` if the plane
+    /// Return an object with given ID from the content or `nil` if the content
     /// does not contain such object.
     ///
     func object(_ objectID: ObjectID) -> ObjectVersion?
@@ -54,9 +53,9 @@ public protocol CompositeContent:
     /// Get shared traits of a list of objects.
     func sharedTraits(_ ids: some Collection<ObjectID>) -> [Trait]
     
-    /// Filter IDs and keep only those that are contained in the plane.
+    /// Filter IDs and keep only those that are contained in the content.
     ///
-    /// Use this function to sanitise a selection between plane changes, if you want to preserve
+    /// Use this function to sanitise a selection between version changes, if you want to preserve
     /// the selection between edits.
     ///
     /// - SeeAlso: ``Selection``
@@ -81,7 +80,7 @@ extension CompositeContent {
         return objects.first { $0.type.matches(type) }
     }
     
-    /// Filter snapshots by object type.
+    /// Filter objects by object type.
     ///
     /// - Note: The type is compared my name matching. See ``ObjectType/matches(_:)-(ObjectType)``
     ///
@@ -173,8 +172,8 @@ extension CompositeContent {
 extension CompositeContent {
     /// First object with exact name match or with normalised name match.
     ///
-    /// If the plane contains multiple objects with the same name,
-    /// then one is returned arbitrarily. Plane-level names can not assure uniqueness;
+    /// If the content contains multiple objects with the same name,
+    /// then one is returned arbitrarily. Content-level names can not assure uniqueness;
     /// uniqueness is a domain-level concern.
     ///
     /// - Returns: First object found with given name or `nil` if no object
@@ -208,7 +207,7 @@ extension CompositeContent {
     /// 2. Try exact name match.
     /// 3. Normalise the reference and match to normalising object name.
     ///
-    /// - Note: If the plane contains multiple objects with matching name, then the one is
+    /// - Note: If the content contains multiple objects with matching name, then the one is
     ///   returned arbitrarily. Subsequent calls do not guarantee that the same object is returned.
     ///
     /// - Complexity: O(n)
@@ -240,7 +239,7 @@ extension CompositeContent {
 
     /// Get distinct object types of a list of objects.
     ///
-    /// IDs that do not have corresponding objects in the plane are ignored.
+    /// IDs that do not have corresponding objects in the content are ignored.
     ///
     public func distinctTypes(_ ids: some Collection<ObjectID>) -> [ObjectType] {
         var types: [ObjectType] = []

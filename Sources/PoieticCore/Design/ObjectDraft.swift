@@ -1,5 +1,5 @@
 //
-//  TransientObject.swift
+//  ObjectDraft.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 10/11/2024.
@@ -76,14 +76,14 @@ class _TransientSnapshotBox:  RCTableElement {
     }
 }
 
-/// An object that can be modified before being inserted into a plane.
+/// An object that can be modified before being inserted into a composite version.
 ///
-/// Transient objects have short life time and should exist only for the purpose of constructing
+/// Drafts have short life time and should exist only for the purpose of constructing
 /// a transaction for a change. New objects are created within a ``TransientPlane`` using
-/// ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)``.
-/// Mutable versions of existing stable objects are created with``TransientPlane/mutate(_:)``.
+/// ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``.
+/// Drafts of existing object versions are created with ``TransientPlane/mutate(_:)``.
 ///
-/// Transient objects are converted to stable objects in ``Design/accept(_:appendHistory:)``.
+/// Drafts are converted to object versions in ``Design/accept(_:appendHistory:)``.
 ///
 /// - SeeAlso: ``TransientPlane``, ``Design/accept(_:appendHistory:)``
 ///

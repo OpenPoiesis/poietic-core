@@ -13,6 +13,8 @@ public enum RawDesignWriterError: Error {
 
 /// Utility class.
 ///
+/// - Note: The writer uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+///
 /// - Note: This is just a prototype of a functionality.
 ///
 public class JSONDesignWriter {

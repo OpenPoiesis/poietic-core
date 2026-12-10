@@ -9,6 +9,7 @@
 /// Object that exports a design into a raw design representation for foreign interfaces or for
 /// unsafe structural surgeries.
 ///
+/// - Note: This exporter uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class DesignExtractor {
     public init() {
         // Nothing for now

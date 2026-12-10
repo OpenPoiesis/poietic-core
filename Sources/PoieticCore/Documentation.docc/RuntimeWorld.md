@@ -7,8 +7,8 @@ simulation state, visual representations and other derived data.
 
 The design is a source of truth for the model. The world is the environment where the model becomes
 alive for simulation, experimentation and interaction. It holds an entity for every object in the
-plane, together with any additional entities your application creates. Setting a new plane
-re-populates the world to match it.
+composite version, together with any additional entities your application creates. Setting a new
+version re-populates the world to match it.
 
 Internally the World uses a light-weight Entity-Component-System (ECS) pattern with the
 following concepts:
@@ -36,9 +36,9 @@ dragging a visual object through user interface.
 Entities are representations of things, they are runtime objects in the world. There are two kinds
 of entities: entities representing design objects and application entities.
 
-The entities that represent design objects are spawned automatically by ``World/setPlane(_:)``. They
+The entities that represent design objects are spawned automatically by ``World/setVersion(_:)``. They
 have ``RuntimeEntity/objectID`` associated with them, which links them to their original in the
-design plane. In-reverse, entities for a design object can be looked up with
+composite version. In-reverse, entities for a design object can be looked up with
 ``World/entity(_:)-(ObjectID)``. You can work with design object entities in the same way as with
 any other entity, only difference is that their lifecycle is managed by the world.
 
@@ -60,7 +60,6 @@ struct BirthRate: Component { var perYear: Double }
 struct PredatesOn: Relationship { static var targetRemovalPolicy: RelationshipRemovalPolicy = .remove }
 
 let world = World(design: design)
-world.setPlane(plane)
 
 let rabbits = world.spawn(
     Population(count: 100),
@@ -80,7 +79,7 @@ Runtime entities representing design objects are special. The world manages thei
 keeps an index between object ID and an entity that represent that object. The link through
 object ID from design object entities is the one deliberate convenience over typical pure ECS.
 
-When a first plane is set with ``World/setPlane(_:)``, the world:
+When the first composite version is set with ``World/setVersion(_:)``, the world:
 
 1. Spawns one entity for each design object.
 2. Populates internal mapping between the two representations.
@@ -90,14 +89,14 @@ When a first plane is set with ``World/setPlane(_:)``, the world:
 You can attach/remove components on design object entities, spawn your own entities.
 Use the world as needed.
 
-Setting a new plane re-populates the world:
+Setting a new version re-populates the world:
 
-1. De-spawns entities that represent objects that are no longer in the new plane.
+1. De-spawns entities that represent objects that are no longer in the new version.
 2. Spawns entities for new objects.
 3. Updates internal mapping between entities and design objects.
-4. New objects and existing objects with new snapshot versions (same `objectID`,
-  new `snapshotID`) will be tagged ``ObjectTouched``.
-5. Old objects (same `objectID`, same `snapshotID`) will be left untouched.
+4. New objects and existing objects with new object versions (same `objectID`,
+  new `versionID`) will be tagged ``ObjectTouched``.
+5. Old objects (same `objectID`, same `versionID`) will be left untouched.
 
 You can query for the ``ObjectTouched`` flag to synchronise other, derived information.
 
@@ -109,14 +108,14 @@ Common use patterns:
 
 ```swift
     let design: Design     // Assuming this exists
-    let plane: DesignPlane // Assuming this exists. It can for example be design.currentPlane
+    let composite: CompositeVersion // Assuming this exists. It can for example be design.currentVersion
 
     let world: World = World(design: design)
 
-    // Set the current plane and spawn entities representing the design objects in the plane.
-    world.setPlane(plane)
+    // Set the current version and spawn entities representing the design objects in the version.
+    world.setVersion(composite)
 
-    for object in plane.filter(trait: .Formula) {
+    for object in composite.filter(trait: .Formula) {
         guard let formula: String = object["formula"],
               let expression = try? ExpressionParser.parse(string: formula)
         else { continue }
@@ -258,7 +257,7 @@ schedules with ``World/addSchedule(_:)`` and running them with ``World/run(sched
 - ``IsSelected``
 - ``NumericValueSample``
 - ``NumericValueStats``
-- ``ObjectSnapshotRef``
+- ``ObjectReference``
 - ``ObjectTouched``
 - ``ParsedExpressionComponent``
 

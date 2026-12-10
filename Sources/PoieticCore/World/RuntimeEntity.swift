@@ -16,11 +16,11 @@
 /// Runtime IDs are not persisted within the library and it is not recommended to store them.
 ///
 ///
-/// - SeeAlso: ``DesignEntityID``, ``World/spawn(_:)->RuntimeEntity``
+/// - SeeAlso: ``PersistentID``, ``World/spawn(_:)->RuntimeEntity``
 ///
 /// - Note: The `RuntimeID` type is semantically equivalent to `EntityID` types in other
 ///   Entity-Component-System libraries. We are calling it `RuntimeID` to prevent naming
-///   ambiguity with ``DesignEntityID``.
+///   ambiguity with ``PersistentID``.
 ///   
 public struct RuntimeID:
     Hashable,

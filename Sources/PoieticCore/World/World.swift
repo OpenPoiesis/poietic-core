@@ -5,14 +5,14 @@
 //  Created by Stefan Urbanek on 09/12/2025.
 //
 
-/// Component set to changed or new entities on ``World/setPlane(_:)``
+/// Component set to changed or new entities on ``World/setVersion(_:)``
 public struct ObjectTouched: TagComponent {
     public typealias Storage = TagComponentStorage<Self>
     // TODO: Documentation
     public init() {}
 }
 
-/// References an object snapshot in the design.
+/// References an object version in the design.
 ///
 public struct ObjectReference: Component {
     public let objectID: ObjectID
@@ -31,7 +31,7 @@ public struct ObjectReference: Component {
     }
 }
 
-// TODO: Document that entities represent logical object, not snapshot
+// TODO: Document that entities represent logical object, not object version
 /// A container for storing and working with run-time entities, components and relationships.
 ///
 /// Functionality:
@@ -45,16 +45,16 @@ public struct ObjectReference: Component {
 ///
 /// ## World and Design relationship
 ///
-/// World is primarily a runtime instance of a design, specifically of a design plane.
+/// World is primarily a runtime instance of a design, specifically of a composite version.
 ///
-/// Setting a design plane creates or updates entities that represent logical objects in the plane.
+/// Setting a composite version creates or updates entities that represent logical objects in the version.
 /// Such entities have ``ObjectReference`` component set on them on creation. The component is
-/// updated when there is a new snapshot for given logical object.
+/// updated when there is a new object version for given logical object.
 ///
 /// - SeeAlso: ``RuntimeEntity``, ``Component``, ``Relationship``
 ///
 /// - Note: Entities representing design objects live as long as the logical object
-///   (identified by ``ObjectID``) exists in the planes set by ``setPlane(_:)``. Once
+///   (identified by ``ObjectID``) exists in the versions set by ``setVersion(_:)``. Once
 ///   despawned, new design object representing entities will get new ID, despite having
 ///   the same `ObjectID` as their previous instances.
 ///
@@ -107,7 +107,7 @@ public class World {
 
     /// Creates a new empty world without a composite version associated with it.
     ///
-    /// - SeeAlso: ``setPlane(_:)``
+    /// - SeeAlso: ``setVersion(_:)``
     ///
     public init(design: Design) {
         self.design = design
@@ -121,10 +121,10 @@ public class World {
         self.singletons = ComponentSet()
     }
     
-    /// Creates a new world and sets the plane. The world will be populated with entities
-    /// representing design objects in the plane.
+    /// Creates a new world and sets the composite version. The world will be populated with entities
+    /// representing design objects in the version.
     ///
-    /// - SeeAlso: ``setPlane(_:)``
+    /// - SeeAlso: ``setVersion(_:)``
     ///
     public convenience init(version: CompositeVersion) {
         self.init(design: version.design)
@@ -133,7 +133,7 @@ public class World {
     
     /// Get an entity that represents an object with given ID, if such entity exists.
     ///
-    /// Objects in the ``plane`` are always guaranteed to have an entity that represents them.
+    /// Objects in the ``version`` are always guaranteed to have an entity that represents them.
     ///
     internal func objectToEntity(_ objectID: ObjectID) -> RuntimeID? {
         objectToEntityMap[objectID]
@@ -222,21 +222,21 @@ public class World {
 
     }
 
-    /// Set a design plane to be world's current design plane.
+    /// Set a composite version to be world's current version.
     ///
-    /// When a new plane is set, the following happens:
+    /// When a new version is set, the following happens:
     ///
     /// 1. Despawn removed design object – entities representing objects that are not present in
-    ///    the new plane.
+    ///    the new version.
     ///    See ``despawn(_:)-(RuntimeID)``.
     /// 2. Spawn new entities for new design objects. New design objects are objects with ObjectID
     ///    that are not present in the world.
     /// 3. Set ``ObjectTouched`` tag on changed design object entities – entities that were
-    ///    representing objects (by `ObjectID`) in previous and in the new plane, but their
-    ///    version snapshot (`ObjectSnapshotID`) has changed.
+    ///    representing objects (by `ObjectID`) in the previous and in the new version, but their
+    ///    object version (`ObjectVersionID`) has changed.
     /// 4. Clear ``ObjectTouched`` tag on design object entities that remained the same.
     ///
-    /// - Note: Incoming relationships such as `RepresentationOf` survive plane changes
+    /// - Note: Incoming relationships such as `RepresentationOf` survive version changes
     ///   for unchanged and mutated objects.
     ///
     public func setVersion(_ newVersion: CompositeVersion) {
@@ -256,7 +256,7 @@ public class World {
             if let existing = self.entity(object.objectID) {
                 guard let existingRef = _getComponent(ObjectReference.self, for: existing.runtimeID)
                 else {
-                    preconditionFailure("Object snapshot has no ObjectReference component")
+                    preconditionFailure("Object version has no ObjectReference component")
                 }
                 if existingRef.versionID != object.versionID {
                     _setComponent(ObjectTouched(), for: existing.runtimeID)

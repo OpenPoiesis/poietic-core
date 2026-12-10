@@ -83,7 +83,7 @@ public protocol EdgeProtocol {
 
 /// Protocol for object graphs - nodes connected by edges.
 ///
-/// Graphs are used to view interconnected object structures. When you use design planes
+/// Graphs are used to view interconnected object structures. When you use composite versions
 /// you will benefit from operations that find neighbourhoods or sort objects topologically.
 ///
 public protocol GraphProtocol {

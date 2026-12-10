@@ -43,7 +43,7 @@ public struct StructuralValidator {
     /// Return a list of objects that the provided object refers to and
     /// that do not exist within the composite.
     ///
-    /// composite with broken references can not be made stable and accepted
+    /// composite with broken references can not be accepted
     /// by the design.
     ///
     /// The following references from the snapshot are being considered:
@@ -98,7 +98,7 @@ public struct StructuralValidator {
     /// Get a list of object IDs that are referenced within the composite
     /// but do not exist in the composite.
     ///
-    /// Composite with broken references can not be made stable and accepted
+    /// Composite with broken references can not be accepted
     /// by the design.
     ///
     /// The following references from the snapshot are being considered:

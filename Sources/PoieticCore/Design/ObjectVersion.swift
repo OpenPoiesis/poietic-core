@@ -1,5 +1,5 @@
 //
-//  ObjectSnapshot.swift
+//  ObjectVersion.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 11/11/2024.
@@ -20,10 +20,10 @@ public final class LogicalObject: CustomStringConvertible, RCTableElement {
 ///
 /// Immutable, point-in-time capture of an object's state.
 ///
-/// This is the primary design entity. Stable objects can be shared between
-/// multiple planes.
+/// This is the primary design entity. Object versions can be shared between
+/// multiple composite versions.
 ///
-/// Once created, stable object's design properties (attributes and topology)
+/// Once created, an object version's design properties (attributes and topology)
 /// can not be changed. Only changes that can be made to an object is to
 /// add or remove runtime components.
 ///
@@ -33,7 +33,7 @@ public final class LogicalObject: CustomStringConvertible, RCTableElement {
 /// needs to be assured. It can be either provided by the design, taken
 /// from an external source or created in a custom way.
 ///
-/// To create a new object, use the ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)
+/// To create a new object, use the ``TransientPlane/create(_:objectID:versionID:topology:attributes:)
 /// method:
 ///
 /// ```swift
@@ -44,21 +44,21 @@ public final class LogicalObject: CustomStringConvertible, RCTableElement {
 /// // ... Add more objects...
 /// try design.accept(trans)
 /// ```
-/// - SeeAlso: ``DesignPlane``, ``TransientPlane``, ``Design/accept(_:appendHistory:)``, ``Design/identityManager``
+/// - SeeAlso: ``CompositeVersion``, ``TransientPlane``, ``Design/accept(_:appendHistory:)``, ``Design/identityManager``
 ///
 public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTableElement {
-    /// Unique identifier of the object version snapshot within the design.
+    /// Unique identifier of the object version within the design.
     ///
-    /// The ``snapshotID`` represents a concrete version of an object. An
+    /// The ``versionID`` represents a concrete version of an object. An
     /// object can have multiple versions, which all share the same identity
     /// of object ``objectID``.
     ///
-    /// Typically when working with the design and design planes, one does not
-    /// need to use the ``snapshotID``. It is used only when considering
+    /// Typically when working with the design and composite versions, one does not
+    /// need to use the ``versionID``. It is used only when considering
     /// different versions of objects.
     ///
     /// When an object is mutated with ``TransientPlane/mutate(_:)``, the object
-    /// ``objectID`` is preserved, but a new the ``snapshotID`` is generated.
+    /// ``objectID`` is preserved, but a new ``versionID`` is generated.
     ///
     /// - SeeAlso: ``objectID``,
     ///    ``TransientPlane/mutate(_:)``
@@ -75,16 +75,16 @@ public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTab
     @inlinable public var topology: Topology { _body.topology }
     @inlinable public var attributes: [String:Variant] { _body.attributes }
 
-    /// Create a stable object.
+    /// Create an object version.
     ///
     /// - Parameters:
-    ///     - objectID: Object identity - typical object reference, unique in a plane
-    ///     - snapshotID: ID of this object version snapshot – unique in design
+    ///     - objectID: Object identity - typical object reference, unique in the design
+    ///     - versionID: ID of this object version – unique in design
     ///     - type: Type of the object. Will be used to initialise components, see below.
     ///     - topology: Topological property of the object which might refer to other objects.
     ///     - attributes: Initial attributes of the newly created object.
     ///
-    /// - SeeAlso: ``TransientObject``
+    /// - SeeAlso: ``ObjectDraft``
     /// - Precondition: Attributes must not contain any reserved attribute
     ///   (_name_, _id_, _type_, _snapshot_id_, _topology_, )
     ///

@@ -11,7 +11,7 @@
 /// are responsible for reservations, consuming used or releasing unused reservations.
 ///
 public class IdentityManager {
-    // IMPORTANT Development note: Keep this in sync with DesignEntityID
+    // IMPORTANT Development note: Keep this in sync with PersistentID
     
     @usableFromInline
     var sequence: UInt64 = 1

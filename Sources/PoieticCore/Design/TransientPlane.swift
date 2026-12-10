@@ -5,12 +5,12 @@
 //  Created by Stefan Urbanek on 23/03/2023.
 //
 
-/// Error thrown when validating and accepting a plane.
+/// Error thrown when validating and accepting a draft.
 ///
 /// - SeeAlso: ``StructuralValidator/validate(_:in:)``
 ///
 public enum StructuralIntegrityError: Error {
-    /// The plane contains references to objects that are not present in the plane.
+    /// The draft contains references to objects that are not present in the draft.
     ///
     /// Use ``StructuralValidator/brokenReferences(_:in:)-method`` to investigate.
     ///
@@ -20,48 +20,48 @@ public enum StructuralIntegrityError: Error {
 
 /// Transient plane that represents a change transaction.
 ///
-/// Designated way of creating transient planes is with ``Design/createPlane(deriving:id:)``.
-/// The plane needs to be accepted to the design to be considered valid and to be used
+/// Designated way of creating transient planes is with ``Design/createVersion(deriving:id:)``.
+/// The draft needs to be accepted to the design to be considered valid and to be used
 /// by other parts of the library.
 ///
 /// ```swift
 /// let design: Design
 ///
-/// let plane = design.createPlane()
+/// let draft = design.createVersion()
 ///
-/// let note = plane.create(ObjectType.Note)
+/// let note = draft.create(ObjectType.Note)
 /// note["text"] = "Important note"
 ///
 /// do {
-///     try design.accept(plane)
+///     try design.accept(draft)
 /// }
 /// catch { // Handle error
-///     design.discard(plane)
+///     design.discard(draft)
 /// }
 /// ```
 ///
 /// Multiple changes are applied to a transient plane, which can be then
-/// validated and turned into a stable plane using ``Design/accept(_:appendHistory:)``.
+/// validated and turned into a composite version using ``Design/accept(_:appendHistory:)``.
 /// If the changes can not be validated or for any other reason the changes
-/// are not to be accepted, the plane can be discarded by ``Design/discard(_:)``.
+/// are not to be accepted, the draft can be discarded by ``Design/discard(_:)``.
 ///
 /// Transient planes are not persisted, they exist only during runtime.
 ///
 /// The changes that can be performed with the transient plane:
 ///
-/// - Mutate existing objects in the plane using
+/// - Mutate existing objects in the draft using
 ///   ``TransientPlane/mutate(_:)``.
-/// - Add objects with ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)``
+/// - Add objects with ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``
 ///    or ``TransientPlane/insert(_:)``.
 ///
 /// Once a transient plane is accepted or discarded, it can no longer be modified.
 ///
 public final class TransientPlane: CompositeContent {
-    /// Design with which this plane is associated with.
+    /// Design with which this draft is associated.
     ///
     public unowned let design: Design
     
-    /// ID of the plane.
+    /// ID of the draft.
     ///
     /// The ID is unique within the design.
     ///
@@ -71,20 +71,20 @@ public final class TransientPlane: CompositeContent {
     /// State of the transient plane.
     ///
     public enum State {
-        /// The plane is transient and can be modified.
+        /// The draft is transient and can be modified.
         case transient
-        /// The plane has been accepted and can not be modified any more.
+        /// The draft has been accepted and can not be modified any more.
         case accepted
-        /// The plane has been discarded and can not be modified any more.
+        /// The draft has been discarded and can not be modified any more.
         case discarded
     }
     /// Current state of the transient plane.
     ///
-    /// Plane can be modified if it is in ``State/transient``.
+    /// Draft can be modified if it is in ``State/transient``.
     ///
     var state: State = .transient
     
-    // validate also snapshot IDs
+    // validate also version IDs
     @usableFromInline
     var _objects: RCTable<_TransientSnapshotBox>
     @usableFromInline
@@ -100,16 +100,16 @@ public final class TransientPlane: CompositeContent {
         _objects.map { $0.objectID }
     }
 
-    /// List of snapshots in the plane.
+    /// List of object versions in the draft.
     ///
-    /// - Note: The order of the snapshots is arbitrary. Do not rely on it.
+    /// - Note: The order of the object versions is arbitrary. Do not rely on it.
     ///
     public var objects: [ObjectVersion] {
         // TODO: [DEPRECATE] Review necessity of this, seems like used in tests only.
         _objects.map { $0.asVersion() }
     }
     
-    /// Returns `true` if the plane contains an object with given object ID.
+    /// Returns `true` if the draft contains an object with given object ID.
     ///
     public func contains(_ objectID: ObjectID) -> Bool {
         _objects[objectID] != nil
@@ -125,7 +125,7 @@ public final class TransientPlane: CompositeContent {
     ///
     /// - Returns: Transient object in a state at the time of the call.
     ///
-    /// - Precondition: Plane must contain object with given ID.
+    /// - Precondition: Draft must contain object with given ID.
     ///
     public func object(_ id: ObjectID) -> ObjectVersion? {
         // TODO: [DEPRECATE] Review necessity of this.
@@ -141,25 +141,25 @@ public final class TransientPlane: CompositeContent {
         get { object(id) }
     }
     
-    /// Flag whether the mutable plane has any changes.
+    /// Flag whether the draft has any changes.
     public var hasChanges: Bool {
         return !removedObjects.isEmpty || _objects.contains { $0.hasChanges }
     }
     
     // - MARK: - Initialisation
-    /// Create a new transient plane bond to a design.
+    /// Create a new transient plane bound to a design.
     ///
     /// - Parameters:
-    ///     - design: The design the plane will be associated with.
-    ///     - id: ID of the plane. Must be unique within the design.
-    ///     - snapshots: List of snapshots that are included in the plane.
+    ///     - design: The design the draft will be associated with.
+    ///     - id: ID of the draft. Must be unique within the design.
+    ///     - objects: List of object versions that are included in the draft.
     ///
-    /// - Precondition: Snapshots must have structural integrity and IDs must be unique.
+    /// - Precondition: Object versions must have structural integrity and IDs must be unique.
     ///
     public init(design: Design,
                 id: CompositeVersionID,
                 objects: [ObjectVersion]? = nil) {
-        // TODO: Either validate after init or rename argument snapshots: to unsafeSnapshots:
+        // TODO: Either validate after init or rename argument objects: to unsafeObjects:
         self.design = design
         self.id = id
         self._objects = RCTable()
@@ -177,7 +177,7 @@ public final class TransientPlane: CompositeContent {
     }
     
     // MARK: - Finalisation
-    /// Mark the plane as accepted and use the ID reservations in the design identity manager.
+    /// Mark the draft as accepted and use the ID reservations in the design identity manager.
     ///
     /// You typically do not need to call this method, it is called by
     /// ``Design/accept(_:appendHistory:)``.
@@ -189,7 +189,7 @@ public final class TransientPlane: CompositeContent {
         self.state = .accepted
     }
     
-    /// Mark the plane as accepted and release ID reservations in the design identity manager.
+    /// Mark the draft as accepted and release ID reservations in the design identity manager.
     ///
     /// You typically do not need to call this method, it is called by
     /// ``Design/discard(_:)``.
@@ -202,18 +202,18 @@ public final class TransientPlane: CompositeContent {
     }
    
     // MARK: - Object Creation
-    /// Create a new object within the plane.
+    /// Create a new object within the draft.
     ///
     /// The method creates a new object and assigns default values as defined
     /// in the type.
     ///
-    /// If object ID or snapshot ID are provided, they are used, otherwise
+    /// If object ID or version ID are provided, they are used, otherwise
     /// they are generated.
     ///
     /// - Parameters:
     ///     - type: Object type.
     ///     - objectID: Proposed object ID. If not provided, one will be generated.
-    ///     - snapshotID: Proposed snapshot ID. If not provided, one will be generated.
+    ///     - versionID: Proposed version ID. If not provided, one will be generated.
     ///     - attributes: Attribute dictionary to be used for object
     ///       initialisation.
     ///     - topology: Structural component of the new object. If not provided,
@@ -225,8 +225,8 @@ public final class TransientPlane: CompositeContent {
     ///
     /// - SeeAlso: ``TransientPlane/insert(_:)``
     ///
-    /// - Precondition: If `id` or `snapshotID` is provided, it must not exist
-    ///   in the plane.
+    /// - Precondition: If `id` or `versionID` is provided, it must not exist
+    ///   in the draft.
     ///
     @discardableResult
     public func create(_ type: ObjectType,
@@ -284,22 +284,22 @@ public final class TransientPlane: CompositeContent {
         return draft
     }
     
-    /// Insert an object snapshot to a plane while maintaining referential
+    /// Insert an object version into a draft while maintaining referential
     /// integrity.
     ///
     /// - Parameters:
-    ///     - snapshot: Snapshot to be inserted.
+    ///     - object: Object version to be inserted.
     ///
-    /// Requirements for the snapshot:
+    /// Requirements for the object version:
     ///
-    /// - ID and snapshot ID must not be present in the plane
+    /// - ID and version ID must not be present in the draft
     /// - mutable must be owned, immutable must not be owned
     /// - structural dependencies must be satisfied
     ///
     /// If the requirements are not met, then it is considered a programming
     /// error.
     ///
-    /// - Precondition: References such as edge endpoints must be valid within the plane.
+    /// - Precondition: References such as edge endpoints must be valid within the draft.
     /// - SeeAlso: ``StructuralValidator/validate(_:in:)``,
     ///
     public func insert(_ version: ObjectVersion) {
@@ -314,23 +314,23 @@ public final class TransientPlane: CompositeContent {
         unsafeInsert(version)
     }
 
-    /// Unsafely insert a snapshot to the plane, not checking for structural
+    /// Unsafely insert an object version into the draft, not checking for structural
     /// references.
     ///
     /// This method is intended to be used by batch-loading of objects
-    /// into the plane where the caller adds objects in an order when
+    /// into the draft where the caller adds objects in an order when
     /// referential integrity might not be assured unless the whole
-    /// batch is loaded. Plane with broken referential integrity can not
+    /// batch is loaded. Draft with broken referential integrity can not
     /// be accepted by the object design (``Design/accept(_:appendHistory:)``.
     ///
     /// It is rather rare to use this method. Typically one would
     /// use the ``insert(_:)`` method.
     ///
     /// - Parameters:
-    ///     - snapshot: Snapshot to be inserted.
+    ///     - object: Object version to be inserted.
     ///
-    /// - Precondition: Plane must be transient, must not contain snapshot with
-    ///   the same ID or with the same snapshot ID.
+    /// - Precondition: Draft must be transient, must not contain object version with
+    ///   the same ID or with the same version ID.
     ///
     /// - SeeAlso: ``TransientPlane/insert(_:)``
     ///
@@ -348,7 +348,7 @@ public final class TransientPlane: CompositeContent {
         _versionIDs.insert(version.versionID)
     }
     
-    /// Insert snapshots into the transient plane together with reservations.
+    /// Insert object versions into the transient plane together with reservations.
     ///
     /// This method is used by the loader. It consumes the reservations from the loader and takes
     /// responsibility for using them or releasing them.
@@ -360,15 +360,15 @@ public final class TransientPlane: CompositeContent {
         _reservations.formUnion(reservations)
     }
     
-    /// Remove an object from the plane and all its dependants.
+    /// Remove an object from the draft and all its dependants.
     ///
     /// The method removes the object with given object ID. Then traverses
     /// and removes all the objects that depend on the removed object.
     ///
-    /// - Returns: A list of objects removed from the plane except the object
+    /// - Returns: A list of objects removed from the draft except the object
     ///   asked to be removed.
     /// - Complexity: Worst case O(n^2), typically O(n).
-    /// - Precondition: The plane state must be ``State/transient``.
+    /// - Precondition: The draft state must be ``State/transient``.
     ///
     @discardableResult
     public func removeCascading(_ objectID: ObjectID) -> Set<ObjectID> {
@@ -413,21 +413,21 @@ public final class TransientPlane: CompositeContent {
     }
 
     // MARK: - Object Mutation
-    /// Make a snapshot mutable within the plane.
+    /// Make an object mutable within the draft.
     ///
-    /// If the snapshot is already mutable and is owned by the plane, then it is
-    /// returned as is. If the snapshot is not owned by the plane, then it is
-    /// derived first and the derived snapshot is returned.
+    /// If the object is already a draft and is owned by the draft, then it is
+    /// returned as is. If it is not owned by the draft, then a draft is
+    /// derived first and the derived draft is returned.
     ///
     /// - Parameters:
     ///     - id: Object ID of the object to be derived.
     ///
-    /// The new snapshot will be assigned a new snapshot ID from the shared
+    /// The new draft will be assigned a new version ID from the shared
     /// identity generator of the associated design.
     ///
-    /// - Returns: Newly derived object snapshot.
-    /// - Precondition: The plane must contain an object with given ID.
-    /// - Precondition: The plane state must be ``State/transient``.
+    /// - Returns: Newly derived object draft.
+    /// - Precondition: The draft must contain an object with given ID.
+    /// - Precondition: The draft state must be ``State/transient``.
     ///
     public func mutate(_ id: ObjectID) -> ObjectDraft {
         precondition(state == .transient)

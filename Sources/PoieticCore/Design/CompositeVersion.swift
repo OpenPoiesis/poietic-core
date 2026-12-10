@@ -9,27 +9,28 @@
 ///
 /// Composite versions are created via transactions.
 ///
-/// To create a derivative plane from a stable plane use
-/// ``Design/createPlane(deriving:id:)``.
+/// To create a derivative composite version from an existing composite version use
+/// ``Design/createVersion(deriving:id:)``.
 ///
 /// - SeeAlso: ``TransientPlane``
 ///
 public final class CompositeVersion: CompositeContent, RCTableElement {
     // TODO: [QUESTION] Is it worth to add per-trait and per-type index?
 
-    /// Design to which the plane belongs.
+    /// Design to which the composite version belongs.
+    ///
     public unowned let design: Design
     
-    /// ID of the plane.
+    /// ID of the composite version.
     ///
     /// ID is unique within the design.
     ///
     public let id: CompositeVersionID
     public var storageKey: CompositeVersionID { id }
 
-    /// Version snapshots contained in the plane.
+    /// Object versions contained in the composite version.
     ///
-    /// Snapshots might be shared between planes.
+    /// Object versions might be shared between composite versions.
     ///
     internal let _objects: [ObjectVersion]
     @usableFromInline
@@ -39,12 +40,12 @@ public final class CompositeVersion: CompositeContent, RCTableElement {
    
     public var isEmpty: Bool { _objects.isEmpty }
     
-    /// Create a new stable plane with given ID and with list of snapshots.
+    /// Create a new composite version with given ID and with list of objects.
     ///
-    /// - Precondition: Snapshots must have referential integrity.
+    /// - Precondition: Objects must have referential integrity.
     ///
     init(design: Design, id: CompositeVersionID, objects: [ObjectVersion] = []) {
-        // TODO: [IMPORTANT] Rename to init(design:id:unsafeSnapshots:)
+        // TODO: [IMPORTANT] Rename to init(design:id:unsafeObjects:)
         self.design = design
         self.id = id
         self._objects = objects
@@ -68,7 +69,7 @@ public final class CompositeVersion: CompositeContent, RCTableElement {
         //        try! self.validateStructure()
     }
     
-    /// Get a list of snapshots.
+    /// Get a list of object versions.
     ///
     public var objects: [ObjectVersion] {
         return _objects
@@ -78,21 +79,21 @@ public final class CompositeVersion: CompositeContent, RCTableElement {
         _objects.map { $0.objectID }
     }
     
-    /// Returns `true` if the plane contains an object with given object
+    /// Returns `true` if the composite version contains an object with given object
     /// identity.
     ///
     public func contains(_ id: ObjectID) -> Bool {
         return _lookup[id] != nil
     }
     
-    /// Filters the IDs and returns only those that are contained in the plane.
+    /// Filters the IDs and returns only those that are contained in the composite version.
     public func contained(_ ids: some Collection<ObjectID>) -> [ObjectID] {
         ids.filter { _lookup[$0] != nil }
     }
     
-    /// Return an object snapshots with given object ID.
+    /// Return an object version with given object ID.
     ///
-    /// - Precondition: Plane must contain object with given ID.
+    /// - Precondition: Composite version must contain object with given ID.
     ///
     public func object(_ id: ObjectID) -> ObjectVersion? {
         return _lookup[id]

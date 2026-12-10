@@ -185,6 +185,8 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
 
 /// Object for reading foreign designs represented as JSON.
 ///
+/// - Note: The reader uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+///
 /// - Important: Hand-writing foreign planes in JSON is discouraged, as they might become
 ///   complex very quickly. It is not the purpose of this toolkit to
 ///   process and maintain raw human-written textual representation of designs. Use `poietic`

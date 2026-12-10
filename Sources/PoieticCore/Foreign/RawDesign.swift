@@ -104,6 +104,7 @@ extension PersistentID {
 /// Raw design does not have to conform to metamodel. The structural integrity is not guaranteed
 /// neither checked.
 ///
+/// - Note: The interchange types in this file use the legacy vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class RawDesign {
     /// Name of the metamodel the raw design represents.
     ///

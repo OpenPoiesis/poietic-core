@@ -31,7 +31,7 @@ public enum SelectionChange: Component {
 /// application actions. For example toggling a selected object using `Shift` key can be done
 /// with the ``toggle(_:)`` method.
 ///
-/// Design plane has several methods related to application use of selection for inspection
+/// Composite content has several methods related to application use of selection for inspection
 /// of selected objects, such as ``CompositeContent/distinctAttribute(_:ids:)``, ``CompositeContent/distinctTypes(_:)``,
 /// ``CompositeContent/sharedTraits(_:)``.
 ///

@@ -31,7 +31,7 @@ public enum IdentityKind: Sendable, CustomStringConvertible {
 /// When design entities are included in the ``World``, they are represented by ephemeral
 /// ``RuntimeID``s which are valid only during the runtime.
 ///
-/// - SeeAlso ``RuntimeID``, ``IdentityManager``, ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)``.
+/// - SeeAlso ``RuntimeID``, ``IdentityManager``, ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``.
 ///
 public struct PersistentID:
     Hashable,
@@ -81,9 +81,9 @@ public typealias ObjectID = PersistentID
 ///
 public typealias ObjectVersionID = PersistentID
 
-/// Identity of a composite.
+/// Identity of a composite version.
 ///
-/// Design object snapshot is unique within design and within a design snapshot.
+/// A composite version ID is unique within the design.
 ///
 public typealias CompositeVersionID = PersistentID
 

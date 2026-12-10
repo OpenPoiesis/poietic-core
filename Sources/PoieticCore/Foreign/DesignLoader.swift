@@ -54,6 +54,7 @@ finaliseDesign
 ///
 /// - SeeAlso: ``JSONDesignReader``, ``JSONDesignWriter``
 ///
+/// - Note: The loader uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class DesignLoader {
     /// Metamodel that is used for lookup and validation during loading process.
     ///
