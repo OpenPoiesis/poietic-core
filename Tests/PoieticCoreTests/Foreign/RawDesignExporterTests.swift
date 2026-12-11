@@ -25,14 +25,14 @@ struct RawDesignExpoerterTest {
     @Test func exportSomeDesign() async throws {
         let design = Design(metamodel: TestDomain.TestMetamodel)
 
-        let first = CompositeVersion(design: design, id: 1000, objects: [])
+        let first = CompositeVersion(compositeID: 11, versionID: 1000, objects: [])
         design.unsafeInsert(first)
         let _ = design.createVersion(deriving: first)
         let unstructured = ObjectVersion(type: TestDomain.Types.TestUnstructured, versionID: 100, objectID: 10)
         let node1 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 101, objectID: 11)
         let node2 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 102, objectID: 12)
         let edge = ObjectVersion(type: TestDomain.Types.TestEdge, versionID: 103, objectID: 13, topology: .edge(node1.objectID, node2.objectID))
-        let composite = CompositeVersion(design: design, id: 1001,
+        let composite = CompositeVersion(compositeID: 1, versionID: 1001,
                                 objects: [unstructured, node1, node2, edge ])
         design.unsafeInsert(composite)
         design.currentVersionID = composite.id
@@ -75,7 +75,7 @@ struct RawDesignExpoerterTest {
         let node1 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 102, objectID: 12)
         let node2 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 103, objectID: 13)
         let edge = ObjectVersion(type: TestDomain.Types.TestEdge, versionID: 104, objectID: 14, topology: .edge(node1.objectID, node2.objectID))
-        let composite = CompositeVersion(design: design, id: 1001,
+        let composite = CompositeVersion(compositeID: 1, versionID: 1001,
                                 objects: [parent, child, node1, node2, edge ])
         design.unsafeInsert(composite)
 

@@ -49,13 +49,16 @@ extension DesignLoader {
     /// Gathered and reserved identities that will be used through the loading process.
     ///
     class IdentityResolution {
+        static let MainRootName = "main"
         /// All reserved IDs regardless of their type. This collection is used to accept or release
         /// the reservations.
         ///
         let reserved: [PersistentID]
+        
         /// Mapping between raw model references and their actual identities.
         ///
         let rawIDMap: [RawEntityID:PersistentID]
+        
         /// Reserved identities for raw planes.
         ///
         /// The items correspond to ``ValidatedLoadingContext/rawPlanes``.
@@ -80,12 +83,21 @@ extension DesignLoader {
         ///
         let snapshotIndex: [ObjectVersionID:Int]
 
+        /// Map of named root composites.
+        ///
+        /// Known names:
+        ///
+        /// - `main` – composite containing the main model, content
+        ///
+        let roots: [String:CompositeID]
+
         internal init(reserved: [PersistentID],
                       rawIDMap: [RawEntityID : PersistentID],
                       planeIDs: [CompositeVersionID],
                       snapshotIDs: [ObjectVersionID],
                       objectIDs: [ObjectID],
-                      snapshotIndex: [ObjectVersionID : Int])
+                      snapshotIndex: [ObjectVersionID : Int],
+                      roots: [String:CompositeID])
         {
             self.reserved = reserved
             self.rawIDMap = rawIDMap
@@ -93,6 +105,7 @@ extension DesignLoader {
             self.snapshotIDs = snapshotIDs
             self.objectIDs = objectIDs
             self.snapshotIndex = snapshotIndex
+            self.roots = roots
         }
 
         subscript(foreignID: RawEntityID) -> PersistentID? {
@@ -147,7 +160,8 @@ extension DesignLoader {
     /// Plane with assigned object snapshot IDs, so that the plane can be constructed.
     ///
     struct ResolvedPlane {
-        let planeID: CompositeVersionID
+        let compositeID: CompositeID
+        let versionID: CompositeVersionID
         let snapshots: [ObjectVersionID]
     }
     

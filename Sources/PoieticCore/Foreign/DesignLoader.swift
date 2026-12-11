@@ -194,7 +194,9 @@ public class DesignLoader {
             identities: identityResolution
         )
         
-        try finaliseDesign(design: design, namedReferences: namedReferences)
+        try finaliseDesign(design: design,
+                           roots: identityResolution.roots,
+                           namedReferences: namedReferences)
         
         design.identityManager.use(reserved: identityResolution.reserved)
         
@@ -281,7 +283,7 @@ public class DesignLoader {
 
         let validationResolution = try validate(
             rawDesign: rawDesign,
-            identityManager: plane.design.identityManager
+            identityManager: plane.transaction.design.identityManager
         )
         
         // FIXME: [IMPORTANT] Release reservations from here:
@@ -327,6 +329,10 @@ public class DesignLoader {
                                 identities: IdentityResolution)
     throws (DesignLoaderError) -> PlaneResolution
     {
+        guard let mainCompositeID = identities.roots[IdentityResolution.MainRootName] else {
+            // TODO: This precondition is temporary before we fully migrate to composites.
+            preconditionFailure("Missing root composite named 'main'")
+        }
         precondition(resolution.rawPlanes.count == identities.planeIDs.count)
         
         var resolvedPlanes: [ResolvedPlane] = []
@@ -341,7 +347,9 @@ public class DesignLoader {
             catch {
                 throw .item(.planes, planeIndex, error)
             }
-            let resolved = ResolvedPlane(planeID: planeID, snapshots: ids)
+            let resolved = ResolvedPlane(compositeID: mainCompositeID,
+                                         versionID: planeID,
+                                         snapshots: ids)
             resolvedPlanes.append(resolved)
             planeIndex += 1
         }
@@ -353,10 +361,15 @@ public class DesignLoader {
                                       identities: IdentityResolution)
     throws (DesignLoaderError) -> PlaneResolution
     {
+        guard let mainCompositeID = identities.roots[IdentityResolution.MainRootName] else {
+            // TODO: This precondition is temporary before we fully migrate to composites.
+            preconditionFailure("Missing root composite named 'main'")
+        }
         precondition(resolution.rawPlanes.count == 0) // We have no planes requested ...
         precondition(identities.planeIDs.count == 1) // ... yet we reserved one ID for us here.
 
-        let resolved = ResolvedPlane(planeID: identities.planeIDs[0],
+        let resolved = ResolvedPlane(compositeID: mainCompositeID,
+                                     versionID: identities.planeIDs[0],
                                      snapshots: identities.snapshotIDs)
         
         return PlaneResolution(planes: [resolved])
@@ -401,20 +414,20 @@ public class DesignLoader {
         var planes: [CompositeVersion] = []
         
         for (i, resolvedPlane) in resolvedPlanes.enumerated() {
-            precondition(!design.contains(version: resolvedPlane.planeID))
+            precondition(!design.contains(version: resolvedPlane.versionID))
             let planeSnapshots = resolvedPlane.snapshots.compactMap { snapshotMap[$0] }
             
-            let plane = CompositeVersion(design: design,
-                                    id: resolvedPlane.planeID,
-                                    objects: planeSnapshots)
+            let version = CompositeVersion(compositeID: resolvedPlane.compositeID,
+                                           versionID: resolvedPlane.versionID,
+                                           objects: planeSnapshots)
             
             do {
-                try StructuralValidator.validate(objects: planeSnapshots, in: plane)
+                try StructuralValidator.validate(objects: planeSnapshots, in: version)
             }
             catch {
                 throw .item(.planes, i, .brokenStructuralIntegrity(error))
             }
-            planes.append(plane)
+            planes.append(version)
         }
         for plane in planes {
             design.unsafeInsert(plane)
@@ -534,6 +547,7 @@ public class DesignLoader {
     }
 
     internal func finaliseDesign(design: Design,
+                                 roots: [String:CompositeID],
                                  namedReferences: ResolvedNamedReferences)
     throws (DesignLoaderError)
     {
@@ -562,6 +576,10 @@ public class DesignLoader {
             design.currentVersionID = ref.id
         }
 
+        if let id = roots["main"] {
+            design.mainCompositeID = id
+        }
+        
         // CurrentFrameID must be set when there is history.
         if design.currentVersion == nil
             && (!design.undoList.isEmpty || !design.redoList.isEmpty)

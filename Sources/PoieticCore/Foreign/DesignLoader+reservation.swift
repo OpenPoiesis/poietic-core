@@ -93,13 +93,20 @@ extension DesignLoader { // Reservation of identities
             snapshotIndex[id] = index
         }
 
+        let mainID = resolution.identityManager.reserveNew(type: .composite)
+        reservation.reserved.append(mainID)
+        let roots: [String:CompositeID] = [
+            IdentityResolution.MainRootName: mainID
+        ]
+        
         return IdentityResolution(
             reserved: reservation.reserved,
             rawIDMap: reservation.rawIDMap,
             planeIDs: planeIDs,
             snapshotIDs: snapshotIDs,
             objectIDs: objectIDs,
-            snapshotIndex: snapshotIndex
+            snapshotIndex: snapshotIndex,
+            roots: roots
         )
     }
     

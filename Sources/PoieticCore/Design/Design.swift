@@ -100,16 +100,26 @@ public class Design {
     ///
     public let identityManager: IdentityManager
     
+    var _objects: RCTable<LogicalObject>
     var _objectVersions: RCTable<ObjectVersion>
 
     /// Versions that have been accepted and are in fact validated with the metamodel.
+    // FIXME: [COMPOSITES] Empty for now, placeholder
+    var _composites: RCTable<Composite>
     var _compositeVersions: RCTable<CompositeVersion>
-    var _objects: RCTable<LogicalObject>
-    var _drafts: [CompositeVersionID: TransientPlane]
 
     var _namedComposites: [String: CompositeVersion]
+
+    /// ID of the main composite – a composite that contains the main model.
+    public var mainCompositeID: CompositeID?
+
     public var namedComposites: [String: CompositeVersion] { _namedComposites }
     
+    /// Pending transaction.
+    ///
+    /// Design can have only one pending transaction at a time.
+    ///
+    var _transaction: Transaction? = nil
     
     /// Chronological list of design versions.
     ///
@@ -173,15 +183,32 @@ public class Design {
     /// - SeeAlso: ``createVersion(deriving:id:)``
     ///
     public init(metamodel: Metamodel = Metamodel()) {
-        self._objectVersions = RCTable()
-        self._compositeVersions = RCTable()
         self._objects = RCTable()
-        self._drafts = [:]
+        self._objectVersions = RCTable()
+        self._composites = RCTable()
+        self._compositeVersions = RCTable()
+        
         self._namedComposites = [:]
         self.undoList = []
         self.redoList = []
         self.metamodel = metamodel
         self.identityManager = IdentityManager()
+    }
+    
+    // FIXME: Remove this function when multi-composite design is implemented.
+    /// A workaround function to allocate main composite ID before we get
+    /// multi-composite Designs.
+    ///
+    /// Should be called on first attempt to create composite version, regardless of success.
+    ///
+    /// - Important: Main composite must not be allocated at Design.init()
+    ///
+    func _initialiseMainComposite() -> CompositeID {
+        precondition(mainCompositeID == nil)
+        let id = identityManager.reserveNew(type: .composite)
+        identityManager.use(reserved: id)
+        self.mainCompositeID = id
+        return id
     }
     
     // MARK: - Object Versions
@@ -217,6 +244,7 @@ public class Design {
     
     // MARK: - Composite Versions
     
+    // FIXME: [COMPOSITES] Return only main composite versions or rename to allCompositeVersions
     /// List of all composite versions in the design.
     ///
     public var versions: some Collection<CompositeVersion> {
@@ -268,51 +296,48 @@ public class Design {
     ///
     /// - SeeAlso: ``accept(_:appendHistory:)``, ``discard(_:)``
     ///
+    @available(*, deprecated, message: "Use createTransaction()")
     @discardableResult
     public func createVersion(deriving original: (any CompositeContent)? = nil,
                               id: CompositeVersionID? = nil) -> TransientPlane {
-        // TODO: Throw some identity error here
-        let actualID: CompositeVersionID
-        if let id {
-            let success = identityManager.reserve(id, type: .compositeVersion)
-            precondition(success, "ID already used (\(id)")
-            actualID = id
-        }
-        else {
-            actualID = identityManager.reserveNew(type: .compositeVersion)
-        }
         
-        let derived: TransientPlane
-        if let original {
-            precondition(original.design === self, "Trying to clone a plane from different design")
-            derived = TransientPlane(design: self, id: actualID, objects: original.objects)
-        }
-        else {
-            derived = TransientPlane(design: self, id: actualID)
-        }
-
-        _drafts[actualID] = derived
+        precondition(_transaction == nil)
+        let trans = createTransaction()
+        let derived = trans.create(deriving: original?.id, requiredID: id)
         return derived
     }
 
+    public func createTransaction() -> Transaction {
+        precondition(_transaction == nil)
+        let trans = Transaction(design: self)
+        self._transaction = trans
+        return trans
+    }
+    
     /// Discards the transient plane that is associated with the design.
     ///
+    @available(*, deprecated, message: "Use discardTransaction()")
     public func discard(_ draft: TransientPlane) {
-        precondition(isPending(draft))
-
-        identityManager.freeReservation(draft.id)
-        identityManager.freeReservations(Array(draft._reservations))
-        _drafts[draft.id] = nil
-        draft.discard()
+        precondition(_transaction === draft.transaction)
+        discardTransaction()
+    }
+    
+    public func discardTransaction() {
+        guard let trans = _transaction else {
+            preconditionFailure("No transaction to discard")
+        }
+        identityManager.freeReservations(Array(trans._reservations))
+        trans.discard()
+        self._transaction = nil
     }
     
     /// Return `true` if the transient plane is owned by the design and is in transient state.
     /// 
+    @available(*, deprecated, message: "Use transactionPending")
     public func isPending(_ draft: TransientPlane) -> Bool {
-        return draft.design === self
-                && draft.state == .transient
-                && _drafts[draft.id] != nil
+        return transactionPending
     }
+    public var transactionPending: Bool { self._transaction != nil }
     
     /// Remove a composite version from the design.
     ///
@@ -411,6 +436,8 @@ public class Design {
     @discardableResult
     public func accept(_ draft: TransientPlane, appendHistory: Bool = true)
     throws (CompositeValidationError) -> CompositeVersion {
+        precondition(_transaction === draft.transaction)
+        
         let validated = try validateAndInsert(draft)
 
         if appendHistory {
@@ -423,6 +450,10 @@ public class Design {
             redoList.removeAll()
         }
         currentVersionID = validated.id
+        
+        identityManager.use(reserved: Array(draft.transaction._reservations))
+        draft.transaction.accept()
+        self._transaction = nil
 
         return validated
     }
@@ -454,6 +485,8 @@ public class Design {
     @discardableResult
     public func accept(_ draft: TransientPlane, replacingName name: String)
     throws (CompositeValidationError) -> CompositeVersion {
+        precondition(_transaction === draft.transaction)
+
         let old = _namedComposites[name]
         let stable = try validateAndInsert(draft)
 
@@ -461,6 +494,11 @@ public class Design {
             removeCompositeVersion(old.id)
         }
         _namedComposites[name] = stable
+
+        identityManager.use(reserved: Array(draft.transaction._reservations))
+        draft.transaction.accept()
+        self._transaction = nil
+
         return stable
     }
     
@@ -473,10 +511,9 @@ public class Design {
     }
 
     internal func validateAndInsert(_ composite: TransientPlane) throws (CompositeValidationError) -> CompositeVersion {
-        precondition(composite.design === self)
-        precondition(composite.state == .transient)
+        precondition(composite.transaction.design === self)
+        precondition(composite.state == .open)
         precondition(!_compositeVersions.contains(composite.id), "Duplicate plane ID \(composite.id)")
-        precondition(_drafts[composite.id] != nil, "No transient plane with ID \(composite.id)")
         
         let objects: [ObjectVersion] = composite.objects
         do {
@@ -486,16 +523,14 @@ public class Design {
             throw .brokenStructuralIntegrity(error)
         }
         
-        let stableVersion = CompositeVersion(design: self, id: composite.id, objects: objects)
+        let stableVersion = CompositeVersion(compositeID: composite.compositeID,
+                                             versionID: composite.id,
+                                             objects: objects)
 
         let checker = ConstraintChecker(metamodel)
         try checker.validate(stableVersion)
 
-        _drafts[composite.id] = nil
-
         unsafeInsert(stableVersion)
-        identityManager.use(reserved: composite.id)
-        identityManager.use(reserved: composite._reservations)
         composite.accept()
         return stableVersion
     }
@@ -518,9 +553,7 @@ public class Design {
     /// - Precondition: The design must not contain a version with given ID.
     ///
     public func unsafeInsert(_ composite: CompositeVersion) {
-        precondition(composite.design === self)
         precondition(!_compositeVersions.contains(composite.id), "Duplicate composite version ID \(composite.id)")
-        precondition(_drafts[composite.id] == nil)
 
         for object in composite.objects {
             if _objects.contains(object.objectID) {

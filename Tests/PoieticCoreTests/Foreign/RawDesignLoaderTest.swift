@@ -153,12 +153,14 @@ struct DesignLoaderReservationTests {
         )
         let result = try loader.resolveIdentities(resolution: resolution,
                                                   identityStrategy: .createNew)
-        #expect(result.reserved.isEmpty)
+        #expect(result.reserved.count == 1)
         #expect(result.rawIDMap.isEmpty)
         #expect(result.planeIDs.isEmpty)
         #expect(result.snapshotIDs.isEmpty)
         #expect(result.objectIDs.isEmpty)
         #expect(result.snapshotIndex.isEmpty)
+        #expect(result.roots.count == 1)
+        #expect(result.roots["main"] != nil)
     }
     @Test("Strategy: create new IDs")
     func createNewStrategy() async throws {
@@ -180,7 +182,8 @@ struct DesignLoaderReservationTests {
         // .createNew strategy should never raise
         let result = try loader.resolveIdentities(resolution: resolution,
                                                   identityStrategy: .createNew)
-        #expect(result.reserved.count == 4 + 4 + 4) // planes + snapshots * 2 (for objects)
+        // roots + comp.versions + obj.versions * 2 (for objects)
+        #expect(result.reserved.count == (12 + 1))
 
         #expect(result.rawIDMap.count == 6)
         #expect(result.rawIDMap[.int(10)] != nil)
@@ -214,8 +217,7 @@ struct DesignLoaderReservationTests {
         // .createNew strategy should never raise
         let result = try loader.resolveIdentities(resolution: resolution,
                                                   identityStrategy: .requireProvided)
-        #expect(result.reserved.count == 2 + 3 + 2) // fr + snap + obj
-
+        #expect(result.reserved.count == 8) // fr + snap + obj + roots
         #expect(result.rawIDMap.count == 7)
         #expect(result.rawIDMap[.int(110)] == 110)
         #expect(result.rawIDMap[.int(120)] == 120)
@@ -312,8 +314,7 @@ struct DesignLoaderReservationTests {
         // .createNew strategy should never raise
         let result = try loader.resolveIdentities(resolution: resolution,
                                                   identityStrategy: .preserveOrCreate)
-        #expect(result.reserved.count == 3 + 3 + 3) // fr + snap + obj
-
+        #expect(result.reserved.count == 10) // fr + snap + obj + roots
         #expect(result.rawIDMap.count == 9)
         #expect(result.rawIDMap[.int(110)] == 110)
         #expect(result.rawIDMap[.int(10)] == 10)
@@ -544,6 +545,8 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
+        #expect(design.mainCompositeID != nil)
+        
         let o0 = try #require(design.objectVersion(ObjectVersionID(100)))
         #expect(o0.objectID == ObjectID(10))
         #expect(o0.versionID == ObjectVersionID(100))
@@ -618,7 +621,7 @@ struct DesignLoaderIntegrationTests {
         #expect(design.identityManager.isUsed(frame.id))
         #expect(design.identityManager.isUsed(obj.versionID))
         #expect(design.identityManager.isUsed(obj.objectID))
-        #expect(design.identityManager.used.count == 3)
+        #expect(design.identityManager.used.count == 4)
 
         // NOTE: After loading, all reserved IDs should be moved to used
         // If this fails, it means some IDs remain in reserved state

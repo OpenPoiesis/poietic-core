@@ -6,6 +6,7 @@
 //
 
 public final class LogicalObject: CustomStringConvertible, RCTableElement {
+    // TODO: Consider renaming to Object (clash with Swift, but it is ok)
     public let objectID: ObjectID
     public var storageKey: ObjectID { objectID }
 

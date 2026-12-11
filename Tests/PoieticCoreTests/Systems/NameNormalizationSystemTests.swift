@@ -96,7 +96,7 @@ import Testing
 
     func accept() throws -> World {
         let composite = try design.accept(frame)
-        let world = World(version: composite)
+        let world = World(design: design, version: composite)
         try NameNormalizationSystem.update(world)
         return world
     }

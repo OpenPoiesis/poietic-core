@@ -5,6 +5,17 @@
 //  Created by Stefan Urbanek on 10/11/2024.
 //
 
+public final class Composite: CustomStringConvertible, RCTableElement {
+    public let compositeID: CompositeID
+    public var storageKey: CompositeID { compositeID }
+
+    public init(id: CompositeID) {
+        self.compositeID = id
+    }
+    
+    public var description: String { "composite(\(compositeID))" }
+}
+
 /// Version of a composite – immutable collection of objects.
 ///
 /// Composite versions are created via transactions.
@@ -19,7 +30,9 @@ public final class CompositeVersion: CompositeContent, RCTableElement {
 
     /// Design to which the composite version belongs.
     ///
-    public unowned let design: Design
+// FIXME: [REMOVED]    public unowned let design: Design
+    
+    public let compositeID: CompositeID
     
     /// ID of the composite version.
     ///
@@ -44,10 +57,10 @@ public final class CompositeVersion: CompositeContent, RCTableElement {
     ///
     /// - Precondition: Objects must have referential integrity.
     ///
-    init(design: Design, id: CompositeVersionID, objects: [ObjectVersion] = []) {
+    init(compositeID: CompositeID, versionID: CompositeVersionID, objects: [ObjectVersion] = []) {
         // TODO: [IMPORTANT] Rename to init(design:id:unsafeObjects:)
-        self.design = design
-        self.id = id
+        self.compositeID = compositeID
+        self.id = versionID
         self._objects = objects
         let lookup = Dictionary(uniqueKeysWithValues: objects.map { ($0.objectID, $0 ) })
         let nodeKeys = objects.compactMap {

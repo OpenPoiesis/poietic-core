@@ -67,7 +67,7 @@ import Testing
         #expect(design.identityManager.isUsed(ObjectID(10)))
         #expect(design.identityManager.isUsed(ObjectVersionID(20)))
         #expect(design.identityManager.isUsed(ObjectID(1000)))
-        #expect(design.identityManager.used.count == 3)
+        #expect(design.identityManager.isUsed(design.mainCompositeID!))
         #expect(design.identityManager.reserved.count == 0)
     }
     @Test func discard() throws {

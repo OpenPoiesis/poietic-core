@@ -12,14 +12,13 @@ import Testing
 
 @Suite struct TransientFrameTest {
     let design: Design
-    let draft: TransientPlane
     
     init() throws {
         design = Design(metamodel: TestDomain.TestMetamodel)
-        draft = design.createVersion()
     }
-   
+    
     @Test func create() throws {
+        let draft = design.createVersion()
         let a = draft.create(TestDomain.Types.TestUnstructured)
         let b = draft.create(TestDomain.Types.TestUnstructured)
         
@@ -29,6 +28,7 @@ import Testing
     }
 
     @Test func defaultValueTrait() {
+        let draft = design.createVersion()
         let a = draft.create(TestDomain.Types.NoDefaultText)
         #expect(a["text"] == nil)
 
@@ -38,10 +38,11 @@ import Testing
     
     @Test func defaultValueTraitError() throws {
         // FIXME: Move to constraint checker tests
+        let draft = design.createVersion()
         let a = draft.create(TestDomain.Types.NoDefaultText)
         let b = draft.create(TestDomain.Types.DefaultText)
 
-        let checker = ConstraintChecker(draft.design.metamodel)
+        let checker = ConstraintChecker(design.metamodel)
         let result = checker.diagnose(draft)
         let objErrors = try #require(result.objectErrors[a.objectID])
         #expect(result.violations.count == 0)
@@ -53,6 +54,7 @@ import Testing
     }
 
     @Test func derivedStructureIsPreserved() throws {
+        let draft = design.createVersion()
         let original = draft.create(TestDomain.Types.TestNode, topology: .node)
         let originalComposite = try design.accept(draft)
         
@@ -65,6 +67,7 @@ import Testing
     // MARK: Basics
     
     @Test func setAttribute() throws {
+        let draft = design.createVersion()
         let obj = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
         
         obj.setAttribute(value: Variant("after"), forKey: "text")
@@ -77,6 +80,7 @@ import Testing
     // Mutate
     
     @Test func mutateBasicBehavior() throws {
+        let draft = design.createVersion()
         let obj = draft.create(TestDomain.Types.TestUnstructured)
         let originalSnap = try #require(draft[obj.objectID])
         try design.accept(draft)
@@ -92,6 +96,7 @@ import Testing
     }
 
     @Test func mutatePreservesAttributes() throws {
+        let draft = design.createVersion()
         let obj = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": "hello"])
         try design.accept(draft)
         
@@ -103,6 +108,7 @@ import Testing
     
 
     @Test func originalValuePreservedOnMutate() throws {
+        let draft = design.createVersion()
         let object = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
         let original = try design.accept(draft)
         
@@ -123,6 +129,7 @@ import Testing
     
 
     @Test func removeObjectCascading() throws {
+        let draft = design.createVersion()
         let node1 = draft.create(TestDomain.Types.TestNode)
         let node2 = draft.create(TestDomain.Types.TestNode)
         let edge = draft.create(TestDomain.Types.TestEdge, topology: .edge(node1.objectID, node2.objectID))
@@ -138,6 +145,7 @@ import Testing
     }
 
     @Test func onlyOriginalsRemoved() throws {
+        let draft = design.createVersion()
         let originalNode = draft.create(TestDomain.Types.TestNode, topology: .node)
         let original = try design.accept(draft)
         
@@ -158,6 +166,7 @@ import Testing
     }
 
     @Test func replaceObject() throws {
+        let draft = design.createVersion()
         let originalNode = draft.create(TestDomain.Types.TestNode, topology: .node)
         let original = try design.accept(draft)
 
@@ -195,6 +204,7 @@ import Testing
     // MARK: References and Referential Integrity
     
     @Test func brokenReferences() throws {
+        let draft = design.createVersion()
         let object = draft.create(TestDomain.Types.TestEdge,
                                   objectID: 5,
                                   topology: .edge(30, 40))
@@ -207,6 +217,7 @@ import Testing
     }
     
     @Test func rejectBrokenEdgeEndpoint() throws {
+        let draft = design.createVersion()
         let object = draft.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(900, 901))
         let refs = StructuralValidator.brokenReferences(object, in: draft)
         #expect(refs.count == 2)
@@ -219,6 +230,7 @@ import Testing
     }
 
     @Test func rejectEdgeEndpointNotANode() throws {
+        let draft = design.createVersion()
         draft.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(20, 20))
         draft.create(TestDomain.Types.TestUnstructured, objectID: 20)
 
@@ -233,6 +245,8 @@ import Testing
     }
     
     @Test func reserveIdentities() throws {
+        let draft = design.createVersion()
+
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))
@@ -245,6 +259,7 @@ import Testing
     }
 
     @Test func reserveAndAccept() throws {
+        let draft = design.createVersion()
         draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
         try design.accept(draft)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
@@ -254,6 +269,7 @@ import Testing
     }
 
     @Test func reserveAndDiscard() throws {
+        let draft = design.createVersion()
         draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
         design.discard(draft)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))

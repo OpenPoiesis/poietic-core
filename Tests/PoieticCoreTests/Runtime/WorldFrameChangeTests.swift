@@ -53,7 +53,7 @@ import Testing
     // MARK: - Survival of non-plane entities
 
     @Test func setEmptyToEmptyPreservesNonFrameEntities() throws {
-        let world = World(version: emptyFrame)
+        let world = World(design: design, version: emptyFrame)
         let survivor = world.spawn(TestComponent(text: "alive"))
 
         world.setVersion(emptyFrame)
@@ -62,7 +62,7 @@ import Testing
     }
 
     @Test func setContentToEmptyPreservesNonFrameEntities() throws {
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
         #expect(world.entities.count == 2)
 
         let survivor = world.spawn(TestComponent(text: "i-survive"))
@@ -75,7 +75,7 @@ import Testing
     }
 
     @Test func nonFrameEntitySurvivesAll() throws {
-        let world = World(version: emptyFrame)
+        let world = World(design: design, version: emptyFrame)
         let survivor = world.spawn(TestComponent(text: "persistent"))
 
         // empty → content
@@ -96,7 +96,7 @@ import Testing
     }
 
     @Test func nonFrameEntitiesNeverGetObjectTouched() throws {
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
         let survivor: RuntimeEntity = world.spawn()
 
         world.setVersion(frameWithMutation)
@@ -106,7 +106,7 @@ import Testing
     // MARK: - ObjectID to RuntimeID mapping
 
     @Test func newEntities() throws {
-        let world = World(version: emptyFrame)
+        let world = World(design: design, version: emptyFrame)
         #expect(world.entities.count == 0)
 
         world.setVersion(frameWithTwo)
@@ -129,7 +129,7 @@ import Testing
     }
 
     @Test func sameFramePreservesEntities() throws {
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
 
         let e1Before = try #require(world.entity(firstObjectID))
         let e2Before = try #require(world.entity(secondObjectID))
@@ -149,7 +149,7 @@ import Testing
     // MARK: - Removal
 
     @Test func removedObjectEntityIsDespawned() throws {
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
         let e1 = try #require(world.entity(firstObjectID))
         let e2 = try #require(world.entity(secondObjectID))
 
@@ -166,7 +166,7 @@ import Testing
     // MARK: - Mutation
 
     @Test func mutationPreservesEntities() throws {
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
         let changed = try #require(world.entity(firstObjectID))
         let unchanged = try #require(world.entity(secondObjectID))
 
@@ -180,7 +180,7 @@ import Testing
     }
     
     @Test func mutationTouchesChanged() throws {
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
         let changed = try #require(world.entity(firstObjectID))
         let unchanged = try #require(world.entity(secondObjectID))
 
@@ -191,7 +191,7 @@ import Testing
     }
 
     @Test func mutationIdentityBehaviour() throws {
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
         let changed = try #require(world.entity(firstObjectID))
         let unchanged = try #require(world.entity(secondObjectID))
 
@@ -213,7 +213,7 @@ import Testing
     @Test func preserveRelationships() throws {
         // Current limitation: mutation despawns the old entity, so any
         // `RepresentationOf` relationship pointing to it is cascade-removed.
-        let world = World(version: frameWithTwo)
+        let world = World(design: design, version: frameWithTwo)
         let first = try #require(world.entity(firstObjectID))
         let second = try #require(world.entity(secondObjectID))
 

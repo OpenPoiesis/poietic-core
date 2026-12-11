@@ -126,8 +126,8 @@ public class World {
     ///
     /// - SeeAlso: ``setVersion(_:)``
     ///
-    public convenience init(version: CompositeVersion) {
-        self.init(design: version.design)
+    public convenience init(design: Design, version: CompositeVersion) {
+        self.init(design: design)
         setVersion(version)
     }
     
@@ -240,7 +240,6 @@ public class World {
     ///   for unchanged and mutated objects.
     ///
     public func setVersion(_ newVersion: CompositeVersion) {
-        precondition(newVersion.design === self.design)
         precondition(self.design.contains(version: newVersion.id))
         
         self.removeComponentForAll(ObjectTouched.self)

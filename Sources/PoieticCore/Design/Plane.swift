@@ -13,8 +13,6 @@ public protocol CompositeContent:
     GraphProtocol where NodeKey == ObjectID,
                         EdgeKey == ObjectID,
                         Edge == DesignObjectEdge {
-    /// Design to which the content belongs.
-    var design: Design { get }
     
     var id: CompositeVersionID { get }
     
