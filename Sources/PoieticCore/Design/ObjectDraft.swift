@@ -6,7 +6,7 @@
 //
 
 @usableFromInline
-class _TransientSnapshotBox:  RCTableElement {
+class _ObjectDraftBox: RCTableElement {
     var isOriginal: Bool
 
     enum Content {
@@ -88,6 +88,7 @@ class _TransientSnapshotBox:  RCTableElement {
 /// - SeeAlso: ``TransientPlane``, ``Design/accept(_:appendHistory:)``
 ///
 public class ObjectDraft: ObjectProtocol {
+    // TODO: Allow object type change. Precondition: same topology
     
     @usableFromInline
     package var versionID: ObjectVersionID

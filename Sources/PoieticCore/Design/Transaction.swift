@@ -24,13 +24,18 @@ public final class Transaction {
     
     public internal(set) var state: State
     
-    var _drafts: [CompositeVersionID: TransientPlane]
+    var _drafts: [CompositeVersionID: CompositeDraft]
     var _reservations: Set<PersistentID>
+    var _removedComposites: Set<CompositeVersionID>
+    var removedComposites: [CompositeVersionID] { Array(_removedComposites) }
 
+    var drafts: [CompositeDraft] { Array(_drafts.values) }
+    
     public init(design: Design) {
         self.design = design
         self._drafts = [:]
         self._reservations = Set()
+        self._removedComposites = Set()
         self.state = .open
     }
     
@@ -42,11 +47,10 @@ public final class Transaction {
     func discard() {
         precondition(state == .open)
         self.state = .discarded
-        for draft in _drafts.values {
-            draft.discard()
-        }
     }
 
+    // MARK: - Reservation
+    
     public func reserve(_ id: PersistentID, kind: IdentityKind) -> Bool {
         precondition(state == .open)
 
@@ -79,34 +83,76 @@ public final class Transaction {
     }
     
     public func unsafeInsertReservations(_ reservations: some Collection<PersistentID>) {
+        precondition(state == .open)
         _reservations.formUnion(reservations)
     }
-
-    /// Create a new composite version or derive a version from an existing composite.
+    
+    // MARK: - Composites
+    
+    /// Create a new composite version draft.
     ///
     /// - Parameters:
-    ///     - original: A composite version to derive new version. If not provided,
-    ///       a new version will be created.
     ///     - requiredID: Required version ID of the new composite version.
     ///       Must be unique and must not already exist in the design.
     ///       If not provided, a new unique ID is generated.
     ///
-    /// The newly derived version will not own any of the objects from the
-    /// original version.
-    /// See ``TransientPlane/init(design:id:objects:)`` for more information
-    /// about how the objects from the original version are going to be treated.
-    ///
-    /// - Precondition: The `originalID` version must exist in the design.
-    /// - Precondition: The design must not contain a version with `requiredID`.
+    /// - Precondition: The design must not contain a composite version with `requiredID`.
     ///
     /// - SeeAlso: ``accept(_:appendHistory:)``, ``discard(_:)``
     ///
     @discardableResult
-    public func create(deriving originalID: CompositeVersionID? = nil,
-                       requiredID: CompositeVersionID? = nil) -> TransientPlane
+    public func create(requiredID: CompositeVersionID? = nil) -> CompositeDraft
     {
         precondition(state == .open)
 
+        let newVersionID: CompositeVersionID
+        
+        if let requiredID {
+            let success = reserve(requiredID, kind: .compositeVersion)
+            precondition(success, "ID already used (\(requiredID)")
+            newVersionID = requiredID
+        }
+        else {
+            newVersionID = reserveNew(kind: .compositeVersion)
+        }
+        
+        // FIXME: Remove main composite reference once we moved fully to composites
+            
+        let compositeID = design.mainCompositeID ?? design._initialiseMainComposite()
+
+        let draft = CompositeDraft(transaction: self,
+                                   compositeID: compositeID,
+                                   versionID: newVersionID)
+
+        _drafts[newVersionID] = draft
+        return draft
+    }
+    
+    /// Derive a new composite version draft from another composite version.
+    ///
+    /// The new composite draft will contain all the objects from the original.
+    ///
+    /// - Parameters:
+    ///     - originalID: ID of existing composite version to be derived from.
+    ///     - requiredID: Required version ID of the new composite version.
+    ///       Must be unique and must not already exist in the design.
+    ///       If not provided, a new unique ID is generated.
+    ///
+    /// - Precondition: The design must not contain a composite version with `requiredID`.
+    ///
+    /// - SeeAlso: ``accept(_:appendHistory:)``, ``discard(_:)``
+    ///
+    @discardableResult
+    public func create(deriving originalID: CompositeVersionID,
+                       requiredID: CompositeVersionID? = nil) -> CompositeDraft
+    {
+        precondition(state == .open)
+        
+        guard let original = design.version(originalID) else {
+            preconditionFailure("Unknown composite version ID \(originalID) to derive from")
+        }
+
+        
         let newVersionID: CompositeVersionID
         if let requiredID {
             let success = reserve(requiredID, kind: .compositeVersion)
@@ -117,35 +163,25 @@ public final class Transaction {
             newVersionID = reserveNew(kind: .compositeVersion)
         }
         
-        let derived: TransientPlane
-        if let originalID {
-            guard let original = design.version(originalID) else {
-                preconditionFailure("Unknown composite version ID \(originalID) to derive from")
-            }
+        let draft = CompositeDraft(transaction: self,
+                                   compositeID: original.compositeID,
+                                   versionID: newVersionID,
+                                   objects: original.objects)
 
-            derived = TransientPlane(transaction: self,
-                                     compositeID: original.compositeID,
-                                     versionID: newVersionID,
-                                     objects: original.objects)
-        }
-        else {
-            // FIXME: Remove main composite reference once we moved fully to composites
-            
-            let compositeID: CompositeID
-            if let id = design.mainCompositeID {
-                compositeID = id
-            }
-            else {
-                compositeID = design._initialiseMainComposite()
-            }
-
-            derived = TransientPlane(transaction: self,
-                                     compositeID: compositeID,
-                                     versionID: newVersionID)
-        }
-
-        _drafts[newVersionID] = derived
-        return derived
+        _drafts[newVersionID] = draft
+        return draft
     }
     
+    public func remove(_ versionID: CompositeVersionID) {
+        precondition(state == .open)
+        
+        guard _drafts[versionID] == nil else {
+            _drafts[versionID] = nil
+            return
+        }
+        precondition(design.contains(version: versionID), "Unknown composite version \(versionID)")
+        
+        _removedComposites.insert(versionID)
+    }
+
 }

@@ -41,7 +41,7 @@ final class JSONFileStoreTests: XCTestCase {
         return fileURL
     }
     var db: Design!
-    var frame: TransientPlane!
+    var frame: CompositeDraft!
     
     override func setUp() {
         db = Design(metamodel: TestDomain.TestMetamodel)

@@ -87,7 +87,7 @@ import Testing
 
 @Suite struct NameNormalizationSystemTests {
     let design: Design
-    let frame: TransientPlane
+    let frame: CompositeDraft
 
     init() throws {
         self.design = Design(metamodel: TestDomain.NameTestMetamodel)

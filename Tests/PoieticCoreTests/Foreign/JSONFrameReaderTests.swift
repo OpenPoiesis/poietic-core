@@ -17,7 +17,7 @@ import Testing
 @Suite struct JSONFrameReaderTests {
     
     let design: Design
-    let frame: TransientPlane
+    let frame: CompositeDraft
     let reader: JSONDesignReader
     
     init() throws {

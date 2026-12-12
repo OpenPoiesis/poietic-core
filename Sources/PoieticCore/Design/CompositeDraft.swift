@@ -1,6 +1,6 @@
 //
 //  TransientPlane.swift
-//  
+//
 //
 //  Created by Stefan Urbanek on 23/03/2023.
 //
@@ -56,7 +56,7 @@ public enum StructuralIntegrityError: Error {
 ///
 /// Once a transient plane is accepted or discarded, it can no longer be modified.
 ///
-public final class TransientPlane: CompositeContent {
+public final class CompositeDraft: CompositeContent {
     /// Design with which this draft is associated.
     ///
     public unowned let transaction: Transaction
@@ -69,15 +69,9 @@ public final class TransientPlane: CompositeContent {
     public let compositeID: CompositeID
 
     
-    /// Current state of the transient plane.
-    ///
-    /// Draft can be modified if it is in ``State/transient``.
-    ///
-    var state: Transaction.State = .open
-    
     // validate also version IDs
     @usableFromInline
-    var _objects: RCTable<_TransientSnapshotBox>
+    var _objects: RCTable<_ObjectDraftBox>
     @usableFromInline
     var _versionIDs: Set<ObjectVersionID>
     
@@ -160,36 +154,11 @@ public final class TransientPlane: CompositeContent {
         
         if let objects {
             for object in objects {
-                let box = _TransientSnapshotBox(object, isOriginal: false)
+                let box = _ObjectDraftBox(object, isOriginal: true)
                 _objects.insert(box)
                 _versionIDs.insert(object.versionID)
             }
         }
-    }
-    
-    // MARK: - Finalisation
-    /// Mark the draft as accepted and use the ID reservations in the design identity manager.
-    ///
-    /// You typically do not need to call this method, it is called by
-    /// ``Design/accept(_:appendHistory:)``.
-    ///
-    /// - SeeAlso: ``discard()``
-    ///
-    internal func accept() {
-        precondition(state == .open)
-        self.state = .accepted
-    }
-    
-    /// Mark the draft as accepted and release ID reservations in the design identity manager.
-    ///
-    /// You typically do not need to call this method, it is called by
-    /// ``Design/discard(_:)``.
-    ///
-    /// - SeeAlso: ``accept()``
-    ///
-    internal func discard() {
-        precondition(state == .open)
-        self.state = .discarded
     }
    
     // MARK: - Object Creation
@@ -226,8 +195,6 @@ public final class TransientPlane: CompositeContent {
                        topology: Topology? = nil,
                        attributes: [String:Variant]=[:]) -> ObjectDraft {
         // IMPORTANT: Sync the logic (especially preconditions) as in RawDesignLoader.create(...)
-        // TODO: Consider throwing an exception instead of having runtime errors
-        precondition(state == .open)
        
         let actualVersionID: ObjectVersionID
         if let versionID {
@@ -261,11 +228,11 @@ public final class TransientPlane: CompositeContent {
         }
         
         let draft = ObjectDraft(type: type,
-                                       versionID: actualVersionID,
-                                       objectID: actualID,
-                                       topology: actualTopology,
-                                       attributes: actualAttributes)
-        let box = _TransientSnapshotBox(draft, isOriginal: false)
+                                versionID: actualVersionID,
+                                objectID: actualID,
+                                topology: actualTopology,
+                                attributes: actualAttributes)
+        let box = _ObjectDraftBox(draft, isOriginal: false)
         _objects.insert(box)
         _versionIDs.insert(draft.versionID)
         self._removedObjects.remove(actualID)
@@ -324,7 +291,6 @@ public final class TransientPlane: CompositeContent {
     /// - SeeAlso: ``TransientPlane/insert(_:)``
     ///
     internal func unsafeInsert(_ version: ObjectVersion) {
-        precondition(state == .open)
         precondition(!_objects.contains(version.objectID),
                      "Inserting duplicate object ID \(version.objectID) to plane \(id)")
         precondition(!_versionIDs.contains(version.versionID),
@@ -332,7 +298,7 @@ public final class TransientPlane: CompositeContent {
         precondition(_objects.allSatisfy { $0.versionID != version.versionID },
                      "Inserting duplicate snapshot ID \(version.objectID) to plane \(id)")
         
-        let box = _TransientSnapshotBox(version, isOriginal: false)
+        let box = _ObjectDraftBox(version, isOriginal: false)
         _objects.insert(box)
         _versionIDs.insert(version.versionID)
     }
@@ -357,11 +323,9 @@ public final class TransientPlane: CompositeContent {
     /// - Returns: A list of objects removed from the draft except the object
     ///   asked to be removed.
     /// - Complexity: Worst case O(n^2), typically O(n).
-    /// - Precondition: The draft state must be ``State/transient``.
     ///
     @discardableResult
     public func removeCascading(_ objectID: ObjectID) -> Set<ObjectID> {
-        precondition(state == .open)
         guard contains(objectID) else { return Set() }
         
         var removed: Set<ObjectID> = Set()
@@ -373,12 +337,9 @@ public final class TransientPlane: CompositeContent {
 
             _objects.remove(garbage.objectID)
             _versionIDs.remove(garbage.versionID)
-            _removedObjects.insert(garbage.objectID)
             
             if garbage.isOriginal {
-                // FIXME: [WIP] [IMPORTANT] Implement this
-                fatalError("Should add removed ")
-                // _removedObjects[garbageID] = garbage
+                _removedObjects.insert(garbage.objectID)
             }
             
             removed.insert(garbageID)
@@ -419,8 +380,6 @@ public final class TransientPlane: CompositeContent {
     /// - Precondition: The draft state must be ``State/transient``.
     ///
     public func mutate(_ id: ObjectID) -> ObjectDraft {
-        precondition(state == .open)
-        
         guard let current = _objects[id] else {
             preconditionFailure("No object with ID \(id) in plane ID \(self.id)")
         }
@@ -430,7 +389,7 @@ public final class TransientPlane: CompositeContent {
         case .version(let original):
             let derivedVersionID: ObjectVersionID = transaction.reserveNew(kind: .objectVersion)
             let derived = ObjectDraft(original: original, versionID: derivedVersionID)
-            let box = _TransientSnapshotBox(derived, isOriginal: current.isOriginal)
+            let box = _ObjectDraftBox(derived, isOriginal: current.isOriginal)
             _objects.replace(box)
             _versionIDs.remove(original.versionID)
             _versionIDs.insert(derivedVersionID)

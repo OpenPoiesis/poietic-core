@@ -10,7 +10,7 @@ import Testing
 
 struct FrameAsGraphTests {
     let design: Design
-    let frame: TransientPlane
+    let frame: CompositeDraft
     
     init() {
         design = Design()

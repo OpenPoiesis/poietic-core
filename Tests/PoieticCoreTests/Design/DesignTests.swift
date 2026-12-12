@@ -29,13 +29,14 @@ import Testing
     }
     
     @Test func firstAndOnlyFrameNoHistory() throws {
-        let frame = design.createVersion()
+        let trans = design.beginTransaction()
+        let draft = trans.create()
         
-        try design.accept(frame)
+        try design.commit(trans)
         
-        #expect(frame.state == .accepted)
-        #expect(design.contains(version: frame.id))
-        #expect(design.currentVersionID == frame.id)
+        #expect(trans.state == .accepted)
+        #expect(design.contains(version: draft.id))
+        #expect(design.currentVersionID == draft.id)
         #expect(!design.canUndo)
         #expect(!design.isEmpty)
         #expect(design.undoList.isEmpty)

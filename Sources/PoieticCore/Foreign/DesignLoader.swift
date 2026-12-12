@@ -215,7 +215,7 @@ public class DesignLoader {
     ///
     @discardableResult
     public func load(_ rawDesign: RawDesign,
-                     into plane: TransientPlane,
+                     into plane: CompositeDraft,
                      identityStrategy: IdentityStrategy = .preserveOrCreate)
     throws (DesignLoaderError) -> [ObjectID]
     {
@@ -274,7 +274,7 @@ public class DesignLoader {
     ///
     @discardableResult
     internal func load(_ rawSnapshots: [RawSnapshot],
-                       into plane: TransientPlane,
+                       into plane: CompositeDraft,
                        identityStrategy: IdentityStrategy = .requireProvided)
     throws (DesignLoaderError) -> [ObjectID] {
         let identityResolution: DesignLoader.IdentityResolution
