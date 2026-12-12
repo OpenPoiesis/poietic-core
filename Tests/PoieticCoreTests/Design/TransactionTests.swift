@@ -17,7 +17,7 @@ import Testing
     }
     
     @Test func reserveIfNeeded() async throws {
-        let trans = Transaction(design: design)
+        let trans = design.beginTransaction()
         #expect(trans._reservations.isEmpty)
         #expect(trans.reserveIfNeeded(PersistentID(10), kind: .object))
         #expect(trans._reservations.contains(PersistentID(10)))
@@ -29,5 +29,7 @@ import Testing
 
         #expect(!trans.reserveIfNeeded(PersistentID(10), kind: .composite))
         #expect(trans._reservations.count == 1)
+
+        design.abortTransaction(trans)
     }
 }

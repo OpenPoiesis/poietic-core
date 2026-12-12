@@ -8,27 +8,27 @@
 import Testing
 @testable import PoieticCore
 
-struct FrameAsGraphTests {
+struct DraftAsGraphTests {
     let design: Design
-    let frame: CompositeDraft
+    let draft: CompositeDraft
     
     init() {
         design = Design()
-        frame = design.createVersion()
+        draft = design.beginTransaction().create()
     }
     
     @Test func basic() throws {
-        let n1 = frame.create(TestDomain.Types.TestNode, topology: .node)
-        let n2 = frame.create(TestDomain.Types.TestNode, topology: .node)
-        let _ = frame.create(TestDomain.Types.TestUnstructured, topology: .unstructured)
-        let e1 = frame.create(TestDomain.Types.TestEdge, topology: .edge(n1.objectID, n2.objectID))
+        let n1 = draft.create(TestDomain.Types.TestNode, topology: .node)
+        let n2 = draft.create(TestDomain.Types.TestNode, topology: .node)
+        let _ = draft.create(TestDomain.Types.TestUnstructured, topology: .unstructured)
+        let e1 = draft.create(TestDomain.Types.TestEdge, topology: .edge(n1.objectID, n2.objectID))
 
-        #expect(frame.nodeKeys.count == 2)
-        #expect(frame.nodeKeys.contains(n1.objectID))
-        #expect(frame.nodeKeys.contains(n2.objectID))
+        #expect(draft.nodeKeys.count == 2)
+        #expect(draft.nodeKeys.contains(n1.objectID))
+        #expect(draft.nodeKeys.contains(n2.objectID))
         
-        #expect(frame.edgeKeys.count == 1)
-        #expect(frame.edgeKeys.contains(e1.objectID))
+        #expect(draft.edgeKeys.count == 1)
+        #expect(draft.edgeKeys.contains(e1.objectID))
 
     }
 }

@@ -1,5 +1,5 @@
 //
-//  AugmentedFrameTests.swift
+//  WorldTests.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 30/10/2024.
@@ -27,31 +27,33 @@ struct ManyRelationship: Relationship, Sendable {
 
 @Suite struct WorldTests {
     let design: Design
-    let emptyFrame: CompositeVersion
-    let testFrame: CompositeVersion
+    let emptyVersion: CompositeVersion
+    let testVersion: CompositeVersion
     let objectIDs: [ObjectID]  // IDs of created objects for easy reference
     
     init() throws {
         // Create a test design with a few objects
         self.design = Design(metamodel: TestDomain.TestMetamodel)
-        let trans1 = design.createVersion()
+        let transaction1 = design.beginTransaction()
+        let draft1 = transaction1.create()
         
-        self.emptyFrame = try design.accept(trans1)
+        self.emptyVersion = try design.commit(transaction1)
         
-        let trans2 = design.createVersion()
+        let transaction2 = design.beginTransaction()
+        let draft2 = transaction2.create()
         
         // Create some test objects with proper topology
-        let obj1 = trans2.create(TestDomain.Types.Stock, topology: .node)
-        let obj2 = trans2.create(TestDomain.Types.FlowRate, topology: .node)
-        let obj3 = trans2.create(TestDomain.Types.Stock, topology: .node)
+        let obj1 = draft2.create(TestDomain.Types.Stock, topology: .node)
+        let obj2 = draft2.create(TestDomain.Types.FlowRate, topology: .node)
+        let obj3 = draft2.create(TestDomain.Types.Stock, topology: .node)
         self.objectIDs = [obj1.objectID, obj2.objectID, obj3.objectID]
-        self.testFrame = try design.accept(trans2)
+        self.testVersion = try design.commit(transaction2)
     }
     
     // MARK: - Basics
     
     @Test func createWorld() throws {
-        let world = World(design: design, version: emptyFrame)
+        let world = World(design: design, version: emptyVersion)
         
         #expect(world.entities.count == 0)
         #expect(!world.hasIssues)
@@ -59,7 +61,7 @@ struct ManyRelationship: Relationship, Sendable {
     
     // MARK: - Spawn/Despawn
     @Test func spawn() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent: RuntimeEntity = world.spawn(TestComponent(text: "test"))
         
         #expect(world.entities.count == 1)
@@ -69,7 +71,7 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(component.text == "test")
     }
     @Test func despawn() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent: RuntimeEntity = world.spawn(TestComponent(text: "test"))
         world.despawn(ent)
         
@@ -81,7 +83,7 @@ struct ManyRelationship: Relationship, Sendable {
     
     // MARK: - Components
     @Test func setAndGetComponent() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent: RuntimeEntity = world.spawn()
         
         #expect(!ent.contains(TestComponent.self))
@@ -97,7 +99,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func replaceComponent() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent: RuntimeEntity = world.spawn()
         
         ent.setComponent(TestComponent(text: "first"))
@@ -108,7 +110,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func removeComponent() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent: RuntimeEntity = world.spawn()
         
         ent.setComponent(TestComponent(text: "test"))
@@ -121,7 +123,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func multipleComponentsPerEntity() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent: RuntimeEntity = world.spawn()
         
         ent.setComponent(TestComponent(text: "test"))
@@ -135,7 +137,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func componentsIsolatedPerEntity() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent1: RuntimeEntity = world.spawn()
         let ent2: RuntimeEntity = world.spawn()
         
@@ -152,7 +154,7 @@ struct ManyRelationship: Relationship, Sendable {
     // MARK: - Query
     
     @Test func queryComponent() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let ent1: RuntimeEntity = world.spawn()
         let ent2: RuntimeEntity = world.spawn()
         let ent3: RuntimeEntity = world.spawn()
@@ -172,7 +174,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func querySkipsNonMatchingEntities() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let ent1: RuntimeEntity = world.spawn(TestComponent(text: "first"))
         let ent2: RuntimeEntity = world.spawn(IntegerComponent(value: 10))
@@ -196,7 +198,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func queryDifferentComponents() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         let entT1: RuntimeEntity = world.spawn(TestComponent(text: "test"))
         let entT2: RuntimeEntity = world.spawn(TestComponent(text: "test2"))
         let entI: RuntimeEntity = world.spawn(IntegerComponent(value: 42))
@@ -211,9 +213,9 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(withInt.contains(where: {$0.runtimeID == entI.runtimeID}))
     }
     
-    // MARK: - Plane
-    @Test func frameObjectEntities() throws {
-        let world = World(design: design, version: self.testFrame)
+    // MARK: - Composite version
+    @Test func versionObjectEntities() throws {
+        let world = World(design: design, version: self.testVersion)
         
         let ent0 = try #require(world.entity(objectIDs[0]))
         let ref0: ObjectReference = try #require(ent0.component())
@@ -230,18 +232,18 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(ref2.objectID == objectIDs[2])
         #expect(world.contains(ent0))
     }
-    @Test func frameRemovedObjects() throws {
-        let world = World(design: design, version: self.testFrame)
-        world.setVersion(self.emptyFrame)
+    @Test func versionRemovedObjects() throws {
+        let world = World(design: design, version: self.testVersion)
+        world.setVersion(self.emptyVersion)
         #expect(world.entities.count == 0)
         
         #expect(world.objectToEntity(objectIDs[0]) == nil)
         #expect(world.objectToEntity(objectIDs[1]) == nil)
         #expect(world.objectToEntity(objectIDs[2]) == nil)
     }
-    @Test func frameAddedObjects() throws {
-        let world = World(design: design, version: self.emptyFrame)
-        world.setVersion(self.testFrame)
+    @Test func versionAddedObjects() throws {
+        let world = World(design: design, version: self.emptyVersion)
+        world.setVersion(self.testVersion)
         #expect(world.entities.count == 3)
         
         #expect(world.objectToEntity(objectIDs[0]) != nil)
@@ -250,7 +252,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     // MARK: - Singleton
     @Test func setAndGetSingletonComponent() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let component = TestSingletonComponent(orderedIDs: objectIDs)
         world.setSingleton(component)
@@ -260,14 +262,14 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func getSingletonReturnsNilWhenNotSet() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let component: TestSingletonComponent? = world.singleton()
         #expect(component == nil)
     }
     
     @Test func replaceSingleton() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         world.setSingleton(TestSingletonComponent(orderedIDs: [objectIDs[0]]))
         world.setSingleton(TestSingletonComponent(orderedIDs: objectIDs))
@@ -277,7 +279,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func hasSingleton() throws {
-        let world = World(design: design, version: emptyFrame)
+        let world = World(design: design, version: emptyVersion)
         
         #expect(!world.hasSingleton(TestSingletonComponent.self))
         
@@ -287,9 +289,9 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func removeSingleton() throws {
-        let world = World(design: design, version: emptyFrame)
+        let world = World(design: design, version: emptyVersion)
         
-        // Set plane component
+        // Set version component
         world.setSingleton(TestSingletonComponent(orderedIDs: objectIDs))
         #expect(world.hasSingleton(TestSingletonComponent.self))
         
@@ -302,7 +304,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func multipleSingletons() throws {
-        let world = World(design: design, version: emptyFrame)
+        let world = World(design: design, version: emptyVersion)
         
         world.setSingleton(TestSingletonComponent(orderedIDs: objectIDs))
         world.setSingleton(IntegerComponent(value: 100))
@@ -317,7 +319,7 @@ struct ManyRelationship: Relationship, Sendable {
     // MARK: - Relationships and Dependencies
     
     @Test func removeDependency() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let parent: RuntimeEntity = world.spawn()
         let child: RuntimeEntity = world.spawn()
@@ -333,7 +335,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func removeCycledDependency() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let left: RuntimeEntity = world.spawn()
         let right: RuntimeEntity = world.spawn()
@@ -348,7 +350,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func cascadingEntityRelationshipRemoval() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let grandparent: RuntimeEntity = world.spawn()
         let parent: RuntimeEntity = world.spawn()
@@ -369,7 +371,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func removeWeakRelationshipComponent() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let target: RuntimeEntity = world.spawn()
         let source: RuntimeEntity = world.spawn()
@@ -385,7 +387,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
     
     @Test func keepUnrelatedWeakRelationshipComponent() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let target: RuntimeEntity = world.spawn()
         let source: RuntimeEntity = world.spawn()
@@ -404,7 +406,7 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(unrelated.relates(WeakRelationship.self))
     }
     @Test func relationshipCardinalityOne() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let child: RuntimeEntity = world.spawn()
         let parent: RuntimeEntity = world.spawn()
@@ -419,7 +421,7 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(child.relates(ChildOf.self, to: other.runtimeID))
     }
     @Test func relationshipCardinalityMany() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
         
         let origin: RuntimeEntity = world.spawn()
         let other1: RuntimeEntity = world.spawn()
@@ -437,7 +439,7 @@ struct ManyRelationship: Relationship, Sendable {
     // MARK: - Unrelate
 
     @Test func unrelateAllOfType() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
 
         let origin: RuntimeEntity = world.spawn()
         let target1: RuntimeEntity = world.spawn()
@@ -456,7 +458,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
 
     @Test func unrelateSpecificTarget() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
 
         let origin: RuntimeEntity = world.spawn()
         let target1: RuntimeEntity = world.spawn()
@@ -474,7 +476,7 @@ struct ManyRelationship: Relationship, Sendable {
     }
 
     @Test func unrelateSpecificWhenNoneExist() throws {
-        let world = World(design: design, version: self.emptyFrame)
+        let world = World(design: design, version: self.emptyVersion)
 
         let entity: RuntimeEntity = world.spawn()
         let other: RuntimeEntity = world.spawn()
@@ -486,28 +488,28 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(!entity.relates(ChildOf.self))
     }
     
-    // MARK: - Plane change
+    // MARK: - Composite version change
     
-    @Test func setFrame() throws {
-        let world = World(design: design, version: self.emptyFrame)
+    @Test func setVersion() throws {
+        let world = World(design: design, version: self.emptyVersion)
         #expect(world.entities.count == 0)
         
-        world.setVersion(self.testFrame)
+        world.setVersion(self.testVersion)
         #expect(world.entities.count == 3)
 
         for runtimeID in world.entities {
             let entity = try #require(world.entity(runtimeID))
             let objectID = try #require(entity.objectID)
-            #expect(self.testFrame.contains(objectID))
+            #expect(self.testVersion.contains(objectID))
         }
     }
-    @Test func setEmptyFrame() throws {
-        let world = World(design: design, version: self.testFrame)
+    @Test func setEmptyVersion() throws {
+        let world = World(design: design, version: self.testVersion)
         
         let survivor: RuntimeEntity = world.spawn()
         #expect(world.entities.count == 4)
 
-        world.setVersion(self.emptyFrame)
+        world.setVersion(self.emptyVersion)
 
         #expect(world.entities.count == 1)
         #expect(world.contains(survivor.runtimeID))
@@ -516,7 +518,7 @@ struct ManyRelationship: Relationship, Sendable {
     // MARK: - ObjectReference & design-object entity lifecycle
 
     @Test func queryObjectReference() throws {
-        let world = World(design: design, version: self.testFrame)
+        let world = World(design: design, version: self.testVersion)
 
         let result: QueryResult<(RuntimeEntity, ObjectReference)> = world.query(ObjectReference.self)
         let pairs = Array(result)
@@ -526,8 +528,8 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(ids == Set(objectIDs))
     }
 
-    @Test func removePlaneDespawnsDesignEntities() throws {
-        let world = World(design: design, version: self.testFrame)
+    @Test func removeVersionDespawnsDesignEntities() throws {
+        let world = World(design: design, version: self.testVersion)
         #expect(world.entities.count == 3)
 
         world.removeVersion()
@@ -536,16 +538,16 @@ struct ManyRelationship: Relationship, Sendable {
         #expect(world.entities.count == 0)
     }
 
-    @Test func setPlaneCascadesToRepresentations() throws {
-        let world = World(design: design, version: self.testFrame)
+    @Test func setVersionCascadesToRepresentations() throws {
+        let world = World(design: design, version: self.testVersion)
         let designEntity = try #require(world.entity(objectIDs[0]))
         let visual: RuntimeEntity = world.spawn()
         visual.relate(RepresentationOf(), to: designEntity)
         #expect(world.contains(visual))
 
-        // Removing the plane must also cascade-despawn the visual representation,
+        // Removing the version must also cascade-despawn the visual representation,
         // because RepresentationOf has targetRemovalPolicy == .despawn.
-        world.setVersion(self.emptyFrame)
+        world.setVersion(self.emptyVersion)
 
         #expect(world.entities.count == 0)
         #expect(!world.contains(visual))

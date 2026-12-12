@@ -20,23 +20,25 @@ import Testing
     }
     
     @Test func testAnyConnection() async throws {
-        let frame = design.createVersion()
-        let stock = frame.createNode(TestDomain.Types.Stock)
-        let flow = frame.createNode(TestDomain.Types.FlowRate)
-        let edge = frame.createEdge(TestDomain.Types.Arrow, origin: stock.objectID, target: flow.objectID)
-        let frozen = try design.accept(frame)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        let stock = draft.createNode(TestDomain.Types.Stock)
+        let flow = draft.createNode(TestDomain.Types.FlowRate)
+        let edge = draft.createEdge(TestDomain.Types.Arrow, origin: stock.objectID, target: flow.objectID)
+        let frozen = try design.commit(transaction)
         
         try checker.validate(edge: frozen.edge(edge.objectID)!, in: frozen)
     }
     
     @Test func noRuleForEdge() throws {
-        let frame = design.createVersion()
-        let a = frame.createNode(TestDomain.Types.Stock)
-        let b = frame.createNode(TestDomain.Types.Stock)
-        let e = frame.createEdge(TestDomain.Types.IllegalEdge, origin: a.objectID, target: b.objectID)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        let a = draft.createNode(TestDomain.Types.Stock)
+        let b = draft.createNode(TestDomain.Types.Stock)
+        let e = draft.createEdge(TestDomain.Types.IllegalEdge, origin: a.objectID, target: b.objectID)
         
         #expect {
-            try design.accept(frame)
+            try design.commit(transaction)
             // try checker.validate(edge: frozen.edge(e.objectID)!, in: frozen)
         }
         throws: {
@@ -53,13 +55,14 @@ import Testing
     }
     
     @Test func noRuleSatisfied() throws {
-        let frame = design.createVersion()
-        let a = frame.createNode(TestDomain.Types.Stock)
-        let b = frame.createNode(TestDomain.Types.Stock)
-        let e = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        let a = draft.createNode(TestDomain.Types.Stock)
+        let b = draft.createNode(TestDomain.Types.Stock)
+        let e = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
         
         #expect {
-            try checker.validate(edge: frame.edge(e.objectID)!, in: frame)
+            try checker.validate(edge: draft.edge(e.objectID)!, in: draft)
         }
         throws: {
             guard let error = $0 as? EdgeRuleViolation else {
@@ -74,14 +77,15 @@ import Testing
     }
     
     @Test func incomingCardinalityNotSatisfied() throws {
-        let frame = design.createVersion()
-        let a = frame.createNode(TestDomain.Types.Stock)
-        let b = frame.createNode(TestDomain.Types.FlowRate)
-        let e1 = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
-        let e2 = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        let a = draft.createNode(TestDomain.Types.Stock)
+        let b = draft.createNode(TestDomain.Types.FlowRate)
+        let e1 = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
+        let e2 = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
         
         #expect {
-            try checker.validate(edge: frame.edge(e1.objectID)!, in: frame)
+            try checker.validate(edge: draft.edge(e1.objectID)!, in: draft)
         }
         throws: {
             guard let error = $0 as? EdgeRuleViolation else {
@@ -95,7 +99,7 @@ import Testing
 
         // Both edges should have the same error
         #expect {
-            try checker.validate(edge: frame.edge(e2.objectID)!, in: frame)
+            try checker.validate(edge: draft.edge(e2.objectID)!, in: draft)
         }
         throws: {
             guard let error = $0 as? EdgeRuleViolation else {
@@ -108,14 +112,15 @@ import Testing
         }
     }
     @Test func outgoingCardinalityNotSatisfied() throws {
-        let frame = design.createVersion()
-        let a = frame.createNode(TestDomain.Types.FlowRate)
-        let b = frame.createNode(TestDomain.Types.Stock)
-        let e1 = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
-        let e2 = frame.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        let a = draft.createNode(TestDomain.Types.FlowRate)
+        let b = draft.createNode(TestDomain.Types.Stock)
+        let e1 = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
+        let e2 = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
         
         #expect {
-            try checker.validate(edge: frame.edge(e1.objectID)!, in: frame)
+            try checker.validate(edge: draft.edge(e1.objectID)!, in: draft)
         }
         throws: {
             guard let error = $0 as? EdgeRuleViolation else {
@@ -129,7 +134,7 @@ import Testing
 
         // Both edges should have the same error
         #expect {
-            try checker.validate(edge: frame.edge(e2.objectID)!, in: frame)
+            try checker.validate(edge: draft.edge(e2.objectID)!, in: draft)
         }
         throws: {
             guard let error = $0 as? EdgeRuleViolation else {
@@ -142,11 +147,12 @@ import Testing
         }
     }
     @Test func canConnect() async throws {
-        let frame = design.createVersion()
-        let stock = frame.createNode(TestDomain.Types.Stock)
-        let rate = frame.createNode(TestDomain.Types.FlowRate)
-        let _ = frame.createEdge(TestDomain.Types.Flow, origin: stock.objectID, target: rate.objectID)
-        let frozen = try design.accept(frame)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        let stock = draft.createNode(TestDomain.Types.Stock)
+        let rate = draft.createNode(TestDomain.Types.FlowRate)
+        let _ = draft.createEdge(TestDomain.Types.Flow, origin: stock.objectID, target: rate.objectID)
+        let frozen = try design.commit(transaction)
         
         #expect(checker.canConnect(type: TestDomain.Types.Arrow, from: stock.objectID, to: rate.objectID, in: frozen))
         #expect(!checker.canConnect(type: TestDomain.Types.IllegalEdge, from: stock.objectID, to: rate.objectID, in: frozen))

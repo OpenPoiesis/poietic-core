@@ -152,7 +152,7 @@ enum TestDomain {
 }
 
 
-// Test component for RuntimeFrame tests
+// Test component for runtime tests
 struct TestComponent: Component, Equatable {
     var text: String
 
@@ -161,7 +161,7 @@ struct TestComponent: Component, Equatable {
     }
 }
 
-// Test component for RuntimeFrame tests
+// Test component for runtime tests
 struct IntegerComponent: Component, Equatable {
     var value: Int
 
@@ -175,5 +175,15 @@ extension PersistentID: ExpressibleByIntegerLiteral {
     public typealias IntegerLiteralType = UInt64
     public init(integerLiteral value: Self.IntegerLiteralType) {
         self.init(intValue: value)
+    }
+}
+
+extension Design {
+    /// Test helper: create and commit a transaction with a single empty draft.
+    @discardableResult
+    func commitEmptyVersion() throws -> CompositeVersion {
+        let transaction = beginTransaction()
+        _ = transaction.create()
+        return try commit(transaction)
     }
 }

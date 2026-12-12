@@ -1,5 +1,5 @@
 //
-//  JSONFrameReaderTests.swift
+//  JSONDesignReaderTests.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 10/05/2025.
@@ -14,15 +14,13 @@ import Testing
 // TODO: Test ID=name, attrs no name
 // TODO: Test ID=name, attrs have name -> keep attrs name, not ID name
 
-@Suite struct JSONFrameReaderTests {
+@Suite struct JSONDesignReaderTests {
     
     let design: Design
-    let frame: CompositeDraft
     let reader: JSONDesignReader
     
     init() throws {
         design = Design(metamodel: TestDomain.TestMetamodel)
-        frame = design.createVersion()
 //        reader = JSONDesignReader()
         reader = JSONDesignReader()
     }
@@ -85,7 +83,7 @@ import Testing
             try reader.read(data: data)
         }
     }
-    @Test func readFrames() throws {
+    @Test func readPlanes() throws {
         let data = """
                    {
                    "format_version": "0.1",
@@ -106,9 +104,9 @@ import Testing
         
         #expect(design.snapshots.count == 1)
         #expect(design.planes.count == 1)
-        let plane = try #require(design.planes.first)
-        #expect(plane.id == .id(1000))
-        #expect(plane.snapshots == [.string("first")])
+        let rawPlane = try #require(design.planes.first)
+        #expect(rawPlane.id == .id(1000))
+        #expect(rawPlane.snapshots == [.string("first")])
     }
     @Test func readSnapshotBasic() throws {
         let data = """

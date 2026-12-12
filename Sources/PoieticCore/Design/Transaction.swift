@@ -31,7 +31,7 @@ public final class Transaction {
 
     var drafts: [CompositeDraft] { Array(_drafts.values) }
     
-    public init(design: Design) {
+    internal init(design: Design) {
         self.design = design
         self._drafts = [:]
         self._reservations = Set()
@@ -98,7 +98,7 @@ public final class Transaction {
     ///
     /// - Precondition: The design must not contain a composite version with `requiredID`.
     ///
-    /// - SeeAlso: ``accept(_:appendHistory:)``, ``discard(_:)``
+    /// - SeeAlso: ``Design/commit(_:appendHistory:)``, ``Design/abortTransaction(_:)``
     ///
     @discardableResult
     public func create(requiredID: CompositeVersionID? = nil) -> CompositeDraft
@@ -140,7 +140,7 @@ public final class Transaction {
     ///
     /// - Precondition: The design must not contain a composite version with `requiredID`.
     ///
-    /// - SeeAlso: ``accept(_:appendHistory:)``, ``discard(_:)``
+    /// - SeeAlso: ``Design/commit(_:appendHistory:)``, ``Design/abortTransaction(_:)``
     ///
     @discardableResult
     public func create(deriving originalID: CompositeVersionID,

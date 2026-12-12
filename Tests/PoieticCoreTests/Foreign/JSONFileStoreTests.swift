@@ -41,29 +41,29 @@ final class JSONFileStoreTests: XCTestCase {
         return fileURL
     }
     var db: Design!
-    var frame: CompositeDraft!
     
     override func setUp() {
         db = Design(metamodel: TestDomain.TestMetamodel)
-        frame = db.createVersion()
+        let transaction = db.beginTransaction()
+        let draft = transaction.create()
 
-        let flow = frame.create(TestDomain.TestMetamodel["FlowRate"]!,
+        let flow = draft.create(TestDomain.TestMetamodel["FlowRate"]!,
                                 topology: .node,
                                 attributes: [:])
-        let source = frame.create(TestDomain.TestMetamodel["Stock"]!,
+        let source = draft.create(TestDomain.TestMetamodel["Stock"]!,
                                   topology: .node,
                                   attributes: [:])
-        let sink = frame.create(TestDomain.TestMetamodel["Stock"]!,
+        let sink = draft.create(TestDomain.TestMetamodel["Stock"]!,
                                 topology: .node,
                                 attributes: [:])
         
-        frame.createEdge(TestDomain.TestMetamodel["Arrow"]!, origin: source.objectID, target: flow.objectID)
-        frame.createEdge(TestDomain.TestMetamodel["Arrow"]!, origin: flow.objectID, target: sink.objectID)
+        draft.createEdge(TestDomain.TestMetamodel["Arrow"]!, origin: source.objectID, target: flow.objectID)
+        draft.createEdge(TestDomain.TestMetamodel["Arrow"]!, origin: flow.objectID, target: sink.objectID)
         do {
-            try db.accept(frame)
+            try db.commit(transaction)
         }
         catch {
-            fatalError("Failed to accept plane: \(error)")
+            fatalError("Failed to commit draft: \(error)")
         }
     }
     
@@ -86,7 +86,7 @@ final class JSONFileStoreTests: XCTestCase {
 //        other_frame = restored.plane(self.plane.version)
 //
 //        for snapshot in self.plane.snapshots:
-//            other = other_frame.object(snapshot.id)
+//            other = other_draft.object(snapshot.id)
 //            if snapshot != other:
 //                # import pdb; pdb.set_trace()
 //                pass

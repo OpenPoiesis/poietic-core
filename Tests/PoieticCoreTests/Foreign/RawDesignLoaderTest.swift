@@ -43,7 +43,7 @@ struct DesignLoaderValidationTest {
                                     identityManager: strayIdentityManager)
         }
     }
-    @Test func duplicateFrameID() async throws {
+    @Test func duplicatePlaneID() async throws {
         let rawDesign = RawDesign(planes: [
             RawPlane(id: .int(11)),
             RawPlane(id: .int(21)),
@@ -591,8 +591,8 @@ struct DesignLoaderIntegrationTests {
         let design = try loader.load(raw)
         
         #expect(design.versions.count == 1)
-        let plane = try #require(design.versions.first)
-        #expect(design.currentVersionID == plane.id)
+        let version = try #require(design.versions.first)
+        #expect(design.currentVersionID == version.id)
         
         let o0 = try #require(design.objectVersion(ObjectVersionID(100)))
         #expect(o0.objectID == ObjectID(10))
@@ -615,10 +615,10 @@ struct DesignLoaderIntegrationTests {
             ]
         )
         let design = try loader.load(raw)
-        let frame = try #require(design.versions.first)
+        let version = try #require(design.versions.first)
         let obj = try #require(design.objectVersion(ObjectVersionID(100)))
 
-        #expect(design.identityManager.isUsed(frame.id))
+        #expect(design.identityManager.isUsed(version.id))
         #expect(design.identityManager.isUsed(obj.versionID))
         #expect(design.identityManager.isUsed(obj.objectID))
         #expect(design.identityManager.used.count == 4)
@@ -633,7 +633,7 @@ struct DesignLoaderIntegrationTests {
         let raw = RawDesign(
             snapshots: [],
             planes: [
-                RawPlane(id: .int(100), snapshots: []), // current frame
+                RawPlane(id: .int(100), snapshots: []), // current plane
                 RawPlane(id: .int(101), snapshots: []), // undo 1
                 RawPlane(id: .int(102), snapshots: []), // undo 2
                 RawPlane(id: .int(103), snapshots: []), // redo 1
@@ -655,7 +655,7 @@ struct DesignLoaderIntegrationTests {
 
     @Test("Load design without system references")
     func loadWithoutSystemReferences() async throws {
-        // Valid: no current frame and no history lists
+        // Valid: no current plane and no history lists
         let raw = RawDesign(
             snapshots: [],
             planes: [
@@ -670,7 +670,7 @@ struct DesignLoaderIntegrationTests {
     }
 
     @Test("Load design with user named plane")
-    func loadUserReferenceNamedFrame() async throws {
+    func loadUserReferenceNamedVersion() async throws {
         let raw = RawDesign(
             snapshots: [],
             planes: [
@@ -683,8 +683,8 @@ struct DesignLoaderIntegrationTests {
         )
         let design = try loader.load(raw)
 
-        let namedFrame = design.namedCompositeVersion(name: "my_special_plane")
-        #expect(namedFrame?.id == CompositeVersionID(101))
+        let namedVersion = design.namedCompositeVersion(name: "my_special_plane")
+        #expect(namedVersion?.id == CompositeVersionID(101))
     }
 
     @Test("Load empty design")
@@ -699,7 +699,7 @@ struct DesignLoaderIntegrationTests {
     }
 
     @Test("Load design with snapshots but no planes")
-    func loadSnapshotsWithoutFrames() async throws {
+    func loadSnapshotsWithoutPlanes() async throws {
         let raw = RawDesign(
             snapshots: [
                 RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
@@ -716,7 +716,7 @@ struct DesignLoaderIntegrationTests {
     }
 
     @Test("Error: duplicate object in plane")
-    func errorDuplicateObjectInFrame() async throws {
+    func errorDuplicateObjectInVersion() async throws {
         // Plane contains two snapshots of the same object (ID 10)
         let raw = RawDesign(
             snapshots: [
@@ -734,7 +734,7 @@ struct DesignLoaderIntegrationTests {
     }
 
     @Test("Error: missing current plane when history exists")
-    func errorMissingCurrentFrameWithHistory() async throws {
+    func errorMissingCurrentPlaneWithHistory() async throws {
         // Invalid: has undo list but no current plane
         let raw = RawDesign(
             snapshots: [],

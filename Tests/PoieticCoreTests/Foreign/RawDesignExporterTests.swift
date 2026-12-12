@@ -27,7 +27,7 @@ struct RawDesignExpoerterTest {
 
         let first = CompositeVersion(compositeID: 11, versionID: 1000, objects: [])
         design.unsafeInsert(first)
-        let _ = design.createVersion(deriving: first)
+        let _ = design.beginTransaction().create(deriving: first.id)
         let unstructured = ObjectVersion(type: TestDomain.Types.TestUnstructured, versionID: 100, objectID: 10)
         let node1 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 101, objectID: 11)
         let node2 = ObjectVersion(type: TestDomain.Types.TestNode, versionID: 102, objectID: 12)

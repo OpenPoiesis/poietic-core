@@ -1,5 +1,5 @@
 //
-//  TransientFrameTests.swift
+//  CompositeDraftTests.swift
 //  
 //
 //  Created by Stefan Urbanek on 04/09/2023.
@@ -8,9 +8,9 @@
 import Testing
 @testable import PoieticCore
 
-// TODO: [IMPORTANT] Test reservation release on transient draft
+// TODO: [IMPORTANT] Test reservation release on composite draft
 
-@Suite struct TransientFrameTest {
+@Suite struct CompositeDraftTest {
     let design: Design
     
     init() throws {
@@ -18,7 +18,7 @@ import Testing
     }
     
     @Test func create() throws {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         let a = draft.create(TestDomain.Types.TestUnstructured)
         let b = draft.create(TestDomain.Types.TestUnstructured)
         
@@ -28,7 +28,7 @@ import Testing
     }
 
     @Test func defaultValueTrait() {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         let a = draft.create(TestDomain.Types.NoDefaultText)
         #expect(a["text"] == nil)
 
@@ -38,7 +38,7 @@ import Testing
     
     @Test func defaultValueTraitError() throws {
         // FIXME: Move to constraint checker tests
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         let a = draft.create(TestDomain.Types.NoDefaultText)
         let b = draft.create(TestDomain.Types.DefaultText)
 
@@ -54,11 +54,12 @@ import Testing
     }
 
     @Test func derivedStructureIsPreserved() throws {
-        let draft = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let original = draft.create(TestDomain.Types.TestNode, topology: .node)
-        let originalComposite = try design.accept(draft)
+        let originalComposite = try design.commit(transaction)
         
-        let derivedDraft = design.createVersion(deriving: originalComposite)
+        let derivedDraft = design.beginTransaction().create(deriving: originalComposite.id)
         let derived = derivedDraft.mutate(original.objectID)
 
         #expect(original.topology == derived.topology)
@@ -67,7 +68,7 @@ import Testing
     // MARK: Basics
     
     @Test func setAttribute() throws {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         let obj = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
         
         obj.setAttribute(value: Variant("after"), forKey: "text")
@@ -80,12 +81,13 @@ import Testing
     // Mutate
     
     @Test func mutateBasicBehavior() throws {
-        let draft = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let obj = draft.create(TestDomain.Types.TestUnstructured)
         let originalSnap = try #require(draft[obj.objectID])
-        try design.accept(draft)
+        try design.commit(transaction)
         
-        let derived = design.createVersion(deriving: design.currentVersion!)
+        let derived = design.beginTransaction().create(deriving: design.currentVersion!.id)
         let derivedSnap = derived.mutate(obj.objectID)
         
         #expect(derivedSnap.objectID == originalSnap.objectID)
@@ -96,11 +98,12 @@ import Testing
     }
 
     @Test func mutatePreservesAttributes() throws {
-        let draft = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let obj = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": "hello"])
-        try design.accept(draft)
+        try design.commit(transaction)
         
-        let derived = design.createVersion(deriving: design.currentVersion!)
+        let derived = design.beginTransaction().create(deriving: design.currentVersion!.id)
         let derivedSnap = derived.mutate(obj.objectID)
         
         #expect(derivedSnap["text"] == "hello")
@@ -108,17 +111,19 @@ import Testing
     
 
     @Test func originalValuePreservedOnMutate() throws {
-        let draft = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let object = draft.create(TestDomain.Types.TestUnstructured, attributes: ["text": Variant("before")])
-        let original = try design.accept(draft)
+        let original = try design.commit(transaction)
         
-        let draft2 = design.createVersion(deriving: original)
+        let transaction2 = design.beginTransaction()
+        let draft2 = transaction2.create(deriving: original.id)
         let changedObject = draft2.mutate(object.objectID)
         changedObject["text"] = "after"
         
         #expect(draft2.hasChanges)
 
-        let changedComposite = try design.accept(draft2)
+        let changedComposite = try design.commit(transaction2)
         let changedObject2 = try #require(changedComposite[object.objectID])
         
         #expect(changedObject2["text"] == "after")
@@ -129,7 +134,7 @@ import Testing
     
 
     @Test func removeObjectCascading() throws {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         let node1 = draft.create(TestDomain.Types.TestNode)
         let node2 = draft.create(TestDomain.Types.TestNode)
         let edge = draft.create(TestDomain.Types.TestEdge, topology: .edge(node1.objectID, node2.objectID))
@@ -145,50 +150,53 @@ import Testing
     }
 
     @Test func onlyOriginalsRemoved() throws {
-        let draft = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let originalNode = draft.create(TestDomain.Types.TestNode, topology: .node)
-        let original = try design.accept(draft)
+        let original = try design.commit(transaction)
         
-        let trans = design.createVersion(deriving: original)
-        #expect(trans.contains(versionID: originalNode.versionID))
-        trans.removeCascading(originalNode.objectID)
-        #expect(trans.objects.isEmpty)
-        #expect(!trans.contains(versionID: originalNode.versionID))
+        let draft2 = design.beginTransaction().create(deriving: original.id)
+        #expect(draft2.contains(versionID: originalNode.versionID))
+        draft2.removeCascading(originalNode.objectID)
+        #expect(draft2.objects.isEmpty)
+        #expect(!draft2.contains(versionID: originalNode.versionID))
 
-        let newNode = trans.create(TestDomain.Types.TestNode)
+        let newNode = draft2.create(TestDomain.Types.TestNode)
 
-        #expect(trans.removedObjects.count == 1)
-        #expect(!trans.removedObjects.contains(newNode.objectID))
-        #expect(trans.removedObjects.contains(originalNode.objectID))
+        #expect(draft2.removedObjects.count == 1)
+        #expect(!draft2.removedObjects.contains(newNode.objectID))
+        #expect(draft2.removedObjects.contains(originalNode.objectID))
 
-        #expect(!trans.contains(originalNode.objectID))
-        #expect(trans.contains(newNode.objectID))
+        #expect(!draft2.contains(originalNode.objectID))
+        #expect(draft2.contains(newNode.objectID))
     }
 
     @Test func replaceObject() throws {
-        let draft = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let originalNode = draft.create(TestDomain.Types.TestNode, topology: .node)
-        let original = try design.accept(draft)
+        let original = try design.commit(transaction)
 
-        let trans = design.createVersion(deriving: original)
+        let draft2 = design.beginTransaction().create(deriving: original.id)
 
-        trans.removeCascading(originalNode.objectID)
-        #expect(trans.removedObjects.count == 1)
-        #expect(trans.removedObjects.contains(originalNode.objectID))
+        draft2.removeCascading(originalNode.objectID)
+        #expect(draft2.removedObjects.count == 1)
+        #expect(draft2.removedObjects.contains(originalNode.objectID))
 
-        let newNode = trans.create(TestDomain.Types.TestNode, objectID: originalNode.objectID)
+        let newNode = draft2.create(TestDomain.Types.TestNode, objectID: originalNode.objectID)
 
-        #expect(trans.contains(versionID: newNode.versionID))
-        #expect(trans.removedObjects.count == 0)
-        #expect(trans.contains(newNode.objectID))
+        #expect(draft2.contains(versionID: newNode.versionID))
+        #expect(draft2.removedObjects.count == 0)
+        #expect(draft2.contains(newNode.objectID))
     }
 
     @Test func mutableObjectRemovesPreviousSnapshot() throws {
-        let original = design.createVersion()
+        let transaction = design.beginTransaction()
+        let original = transaction.create()
         let originalSnap = original.create(TestDomain.Types.TestUnstructured)
-        try design.accept(original)
+        try design.commit(transaction)
         
-        let derived = design.createVersion(deriving: design.currentVersion!)
+        let derived = design.beginTransaction().create(deriving: design.currentVersion!.id)
 
         #expect(derived.contains(versionID: originalSnap.versionID))
 
@@ -204,7 +212,7 @@ import Testing
     // MARK: References and Referential Integrity
     
     @Test func brokenReferences() throws {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         let object = draft.create(TestDomain.Types.TestEdge,
                                   objectID: 5,
                                   topology: .edge(30, 40))
@@ -217,7 +225,7 @@ import Testing
     }
     
     @Test func rejectBrokenEdgeEndpoint() throws {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         let object = draft.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(900, 901))
         let refs = StructuralValidator.brokenReferences(object, in: draft)
         #expect(refs.count == 2)
@@ -230,7 +238,7 @@ import Testing
     }
 
     @Test func rejectEdgeEndpointNotANode() throws {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
         draft.create(TestDomain.Types.TestEdge, objectID: 10, topology: .edge(20, 20))
         draft.create(TestDomain.Types.TestUnstructured, objectID: 20)
 
@@ -245,7 +253,7 @@ import Testing
     }
     
     @Test func reserveIdentities() throws {
-        let draft = design.createVersion()
+        let draft = design.beginTransaction().create()
 
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
@@ -258,20 +266,22 @@ import Testing
         #expect(!design.identityManager.isUsed(ObjectID(20)))
     }
 
-    @Test func reserveAndAccept() throws {
-        let draft = design.createVersion()
+    @Test func reserveAndCommit() throws {
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
-        try design.accept(draft)
+        try design.commit(transaction)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(design.identityManager.isUsed(ObjectID(10)))
         #expect(design.identityManager.isUsed(ObjectID(20)))
     }
 
-    @Test func reserveAndDiscard() throws {
-        let draft = design.createVersion()
+    @Test func reserveAndAbort() throws {
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(20), versionID: ObjectVersionID(10))
-        design.discard(draft)
+        design.abortTransaction(transaction)
         #expect(!design.identityManager.isReserved(ObjectID(10), type: .object))
         #expect(!design.identityManager.isReserved(ObjectID(20), type: .object))
         #expect(!design.identityManager.isUsed(ObjectID(10)))

@@ -20,35 +20,38 @@ struct DesignLoaderLoadIntoTests {
 
     // MARK: - Core Functionality Tests
 
-    @Test("Load into transient plane marks it as changed")
+    @Test("Load into composite draft marks it as changed")
     func loadIntoHasChanges() async throws {
-        let trans = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let raw = RawSnapshot(typeName: "TestUnstructured")
-        try loader.load([raw], into: trans)
+        try loader.load([raw], into: draft)
 
-        #expect(trans.objects.count == 1)
-        #expect(trans.hasChanges)
+        #expect(draft.objects.count == 1)
+        #expect(draft.hasChanges)
     }
 
     @Test("Loading same snapshot multiple times creates different objects")
     func loadIntoMultipleTimes() async throws {
-        let trans = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let raw = RawSnapshot(typeName: "TestUnstructured")
 
         // Load the same snapshot twice
-        try loader.load([raw], into: trans)
-        try loader.load([raw], into: trans)
+        try loader.load([raw], into: draft)
+        try loader.load([raw], into: draft)
 
-        #expect(trans.objects.count == 2)
+        #expect(draft.objects.count == 2)
 
         // Each load should create different snapshot and object IDs
-        #expect(trans.objects[0].versionID != trans.objects[1].versionID)
-        #expect(trans.objects[0].objectID != trans.objects[1].objectID)
+        #expect(draft.objects[0].versionID != draft.objects[1].versionID)
+        #expect(draft.objects[0].objectID != draft.objects[1].objectID)
     }
 
     @Test("Edge references are resolved correctly")
     func loadIntoReferences() async throws {
-        let trans = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let node1 = RawSnapshot(typeName: "TestNode", objectID: .int(10))
         let node2 = RawSnapshot(typeName: "TestNode", objectID: .int(20))
         let edge = RawSnapshot(
@@ -57,16 +60,16 @@ struct DesignLoaderLoadIntoTests {
             topology: RawTopology("edge", references: [.int(10), .int(20)])
         )
 
-        try loader.load([node1, node2, edge], into: trans)
+        try loader.load([node1, node2, edge], into: draft)
 
-        #expect(trans.objects.count == 3)
+        #expect(draft.objects.count == 3)
 
-        let createdEdge = try #require(trans.objects.first(where: { $0.topology.type == .edge }))
+        let createdEdge = try #require(draft.objects.first(where: { $0.topology.type == .edge }))
 
         if case let .edge(origin, target) = createdEdge.topology {
             #expect(origin != target)
-            #expect(trans.contains(origin))
-            #expect(trans.contains(target))
+            #expect(draft.contains(origin))
+            #expect(draft.contains(target))
         } else {
             Issue.record("Expected edge topology")
         }
@@ -74,21 +77,23 @@ struct DesignLoaderLoadIntoTests {
 
     @Test("Load RawDesign with no current plane and no planes")
     func importIntoNoCurrentID() async throws {
-        let trans = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let rawDesign = RawDesign(
             snapshots: [
                 RawSnapshot(typeName: "TestUnstructured")
             ]
         )
-        try loader.load(rawDesign, into: trans)
+        try loader.load(rawDesign, into: draft)
 
-        #expect(trans.objects.count == 1)
-        #expect(trans.hasChanges)
+        #expect(draft.objects.count == 1)
+        #expect(draft.hasChanges)
     }
 
     @Test("Load from current plane in multi-plane RawDesign")
-    func importFromCurrentFrame() async throws {
-        let trans = design.createVersion()
+    func importFromCurrentPlane() async throws {
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let rawDesign = RawDesign(
             snapshots: [
                 RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(10)),
@@ -103,17 +108,18 @@ struct DesignLoaderLoadIntoTests {
                 RawNamedReference("current_plane", type: "plane", id: .int(1000))
             ]
         )
-        try loader.load(rawDesign, into: trans)
+        try loader.load(rawDesign, into: draft)
 
-        // Should only load snapshots from current frame (1000), which has only snapshot 10
-        #expect(trans.objects.count == 1)
+        // Should only load snapshots from current plane (1000), which has only snapshot 10
+        #expect(draft.objects.count == 1)
     }
 
     // MARK: - Error Cases
 
     @Test("Error: broken edge reference")
     func loadIntoBrokenReference() async throws {
-        let trans = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let edge = RawSnapshot(
             typeName: "TestEdge",
             objectID: .int(30),
@@ -121,26 +127,28 @@ struct DesignLoaderLoadIntoTests {
         )
 
         #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .unknownID(.int(10)))) {
-            try loader.load([edge], into: trans)
+            try loader.load([edge], into: draft)
         }
     }
 
     @Test("Error: duplicate object ID")
     func loadIntoDuplicateObjectID() async throws {
-        let trans = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let rawSnapshots: [RawSnapshot] = [
             RawSnapshot(typeName: "TestNode", objectID: .string("consumption_inner")),
             RawSnapshot(typeName: "TestNode", objectID: .string("consumption_inner")),
         ]
 
         #expect(throws: DesignLoaderError.item(.objectSnapshots, 1, .duplicateObject(1))) {
-            try loader.load(rawSnapshots, into: trans)
+            try loader.load(rawSnapshots, into: draft)
         }
     }
 
     @Test("Error: invalid current plane ID in RawDesign")
     func importIntoInvalidCurrentID() async throws {
-        let trans = design.createVersion()
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let rawDesign = RawDesign(
             snapshots: [],
             systemReferences: [
@@ -149,13 +157,14 @@ struct DesignLoaderLoadIntoTests {
         )
 
         #expect(throws: DesignLoaderError.design(.unknownPlaneID(.int(99)))) {
-            try loader.load(rawDesign, into: trans)
+            try loader.load(rawDesign, into: draft)
         }
     }
 
     @Test("Error: multiple planes without current plane")
-    func importIntoNoCurrentIDWithMultipleFrames() async throws {
-        let trans = design.createVersion()
+    func importIntoNoCurrentIDWithMultiplePlanes() async throws {
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
         let rawDesign = RawDesign(
             snapshots: [],
             planes: [
@@ -165,7 +174,7 @@ struct DesignLoaderLoadIntoTests {
         )
 
         #expect(throws: DesignLoaderError.design(.missingCurrentPlane)) {
-            try loader.load(rawDesign, into: trans)
+            try loader.load(rawDesign, into: draft)
         }
     }
 
@@ -178,9 +187,10 @@ struct DesignLoaderLoadIntoTests {
                 RawSnapshot(typeName: "TestNode", snapshotID: .int(100), objectID: .int(10)),
             ]
         )
-        let trans = design.createVersion()
-        try loader.load(rawDesign.snapshots, into: trans, identityStrategy: .createNew)
-        try design.accept(trans)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        try loader.load(rawDesign.snapshots, into: draft, identityStrategy: .createNew)
+        try design.commit(transaction)
         #expect(design.identityManager.reserved.isEmpty)
 
         let snapshot = try #require(design.objectVersions.first)
@@ -198,57 +208,62 @@ struct DesignLoaderLoadIntoTests {
                 RawSnapshot(typeName: "TestNode", snapshotID: .int(103), objectID: .int(13), attributes: ["name": "child"]),
             ]
         )
-        let trans = design.createVersion()
-        try loader.load(rawDesign.snapshots, into: trans, identityStrategy: .preserveOrCreate)
-        let frame = try design.accept(trans)
+        let transaction = design.beginTransaction()
+        let draft = transaction.create()
+        try loader.load(rawDesign.snapshots, into: draft, identityStrategy: .preserveOrCreate)
+        let composite = try design.commit(transaction)
         #expect(design.identityManager.reserved.isEmpty)
 
-        let node1 = try #require(frame.first(where: { $0["name"] == "node"}))
-        let edge1 = try #require(frame.first(where: { $0["name"] == "edge"}))
+        let node1 = try #require(composite.first(where: { $0["name"] == "node"}))
+        let edge1 = try #require(composite.first(where: { $0["name"] == "edge"}))
         #expect(edge1.topology == .edge(node1.objectID, node1.objectID))
 
-        // Load same raw snapshots again into a derived plane
-        // The IDs already exist in the target plane, so .preserveOrCreate should create new IDs
-        let trans2 = design.createVersion(deriving: frame)
-        try loader.load(rawDesign.snapshots, into: trans2, identityStrategy: .preserveOrCreate)
+        // Load same raw snapshots again into a derived draft
+        // The IDs already exist in the target draft, so .preserveOrCreate should create new IDs
+        let transaction2 = design.beginTransaction()
+        let draft2 = transaction2.create(deriving: composite.id)
+        try loader.load(rawDesign.snapshots, into: draft2, identityStrategy: .preserveOrCreate)
 
-        let frame2 = try design.accept(trans2)
-        let node2 = try #require(frame2.first(where: { $0["name"] == "node" && $0.objectID != node1.objectID }))
-        let edge2 = try #require(frame2.first(where: { $0["name"] == "edge" && $0.objectID != edge1.objectID }))
+        let composite2 = try design.commit(transaction2)
+        let node2 = try #require(composite2.first(where: { $0["name"] == "node" && $0.objectID != node1.objectID }))
+        let edge2 = try #require(composite2.first(where: { $0["name"] == "edge" && $0.objectID != edge1.objectID }))
 
         #expect(edge2.topology == .edge(node2.objectID, node2.objectID))
     }
 
     @Test("Simulated copy-paste workflow")
     func simulatedPaste() async throws {
-        let trans1 = design.createVersion()
-        let a = trans1.createNode(TestDomain.Types.TestNode, attributes: ["name": "a"])
-        let b = trans1.createNode(TestDomain.Types.TestNode, attributes: ["name": "b"])
-        let edge = trans1.createEdge(TestDomain.Types.TestEdge, origin: a.objectID, target: b.objectID, attributes: ["name": "edge"])
-        let plane1 = try design.accept(trans1)
+        let transaction1 = design.beginTransaction()
+        let draft1 = transaction1.create()
+        let a = draft1.createNode(TestDomain.Types.TestNode, attributes: ["name": "a"])
+        let b = draft1.createNode(TestDomain.Types.TestNode, attributes: ["name": "b"])
+        let edge = draft1.createEdge(TestDomain.Types.TestEdge, origin: a.objectID, target: b.objectID, attributes: ["name": "edge"])
+        let composite1 = try design.commit(transaction1)
 
         // Copy
         let extractor = DesignExtractor()
-        let extract = extractor.extractPruning(objects: [a.objectID, b.objectID, edge.objectID], composite: plane1)
+        let extract = extractor.extractPruning(objects: [a.objectID, b.objectID, edge.objectID], composite: composite1)
         let rawDesign = RawDesign(metamodelName: design.metamodel.name,
                                   metamodelVersion: design.metamodel.version,
                                   snapshots: extract)
         // Paste
-        let trans2 = design.createVersion(deriving: plane1)
+        let transaction2 = design.beginTransaction()
+        let draft2 = transaction2.create(deriving: composite1.id)
         try loader.load(rawDesign.snapshots,
-                        into: trans2,
+                        into: draft2,
                         identityStrategy: .preserveOrCreate)
-        let plane2 = try design.accept(trans2)
+        let composite2 = try design.commit(transaction2)
         // Paste the same thing again
-        let trans3 = design.createVersion(deriving: plane2)
+        let transaction3 = design.beginTransaction()
+        let draft3 = transaction3.create(deriving: composite2.id)
         try loader.load(rawDesign.snapshots,
-                        into: trans3,
+                        into: draft3,
                         identityStrategy: .preserveOrCreate)
 
-        let plane3 = try design.accept(trans3)
+        let composite3 = try design.commit(transaction3)
 
-        #expect(plane3.filter { $0["name"] == "a" }.count == 3)
-        #expect(plane3.filter { $0["name"] == "b" }.count == 3)
-        #expect(plane3.filter { $0["name"] == "edge" }.count == 3)
+        #expect(composite3.filter { $0["name"] == "a" }.count == 3)
+        #expect(composite3.filter { $0["name"] == "b" }.count == 3)
+        #expect(composite3.filter { $0["name"] == "edge" }.count == 3)
     }
 }

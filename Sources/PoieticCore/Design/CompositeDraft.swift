@@ -5,7 +5,7 @@
 //  Created by Stefan Urbanek on 23/03/2023.
 //
 
-/// Error thrown when validating and accepting a draft.
+/// Error thrown when validating and committing a draft.
 ///
 /// - SeeAlso: ``StructuralValidator/validate(_:in:)``
 ///
@@ -18,43 +18,40 @@ public enum StructuralIntegrityError: Error {
     case edgeEndpointNotANode // TODO: Rename to invalidStructureReferenceTargetType (or simpler)
 }
 
-/// Transient plane that represents a change transaction.
+/// Draft of a composite version.
 ///
-/// Designated way of creating transient planes is with ``Design/createVersion(deriving:id:)``.
-/// The draft needs to be accepted to the design to be considered valid and to be used
-/// by other parts of the library.
+/// A draft is created by a transaction with ``Transaction/create(requiredID:)`` or
+/// ``Transaction/create(deriving:requiredID:)``. Multiple changes are applied to the
+/// draft, which is then validated and committed as a composite version using
+/// ``Design/commit(_:appendHistory:)``. If the changes are not to be committed, the
+/// transaction is aborted with ``Design/abortTransaction(_:)``.
 ///
 /// ```swift
 /// let design: Design
 ///
-/// let draft = design.createVersion()
+/// let transaction = design.beginTransaction()
+/// let draft = transaction.create()
 ///
 /// let note = draft.create(ObjectType.Note)
 /// note["text"] = "Important note"
 ///
 /// do {
-///     try design.accept(draft)
+///     try design.commit(transaction)
 /// }
 /// catch { // Handle error
-///     design.discard(draft)
+///     design.abortTransaction(transaction)
 /// }
 /// ```
 ///
-/// Multiple changes are applied to a transient plane, which can be then
-/// validated and turned into a composite version using ``Design/accept(_:appendHistory:)``.
-/// If the changes can not be validated or for any other reason the changes
-/// are not to be accepted, the draft can be discarded by ``Design/discard(_:)``.
+/// Drafts are not persisted, they exist only during runtime.
 ///
-/// Transient planes are not persisted, they exist only during runtime.
+/// The changes that can be performed with the draft:
 ///
-/// The changes that can be performed with the transient plane:
+/// - Mutate existing objects in the draft using ``CompositeDraft/mutate(_:)``.
+/// - Add objects with ``CompositeDraft/create(_:objectID:versionID:topology:attributes:)``
+///    or ``CompositeDraft/insert(_:)``.
 ///
-/// - Mutate existing objects in the draft using
-///   ``TransientPlane/mutate(_:)``.
-/// - Add objects with ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``
-///    or ``TransientPlane/insert(_:)``.
-///
-/// Once a transient plane is accepted or discarded, it can no longer be modified.
+/// Once the transaction is committed or aborted, the draft can no longer be modified.
 ///
 public final class CompositeDraft: CompositeContent {
     /// Design with which this draft is associated.
@@ -403,7 +400,7 @@ public final class CompositeDraft: CompositeContent {
     ///
     public func isDraft(_ id: ObjectID) -> Bool {
         guard let cell = _objects[id] else {
-            preconditionFailure("Plane \(self.id) has no object \(id)")
+            preconditionFailure("Draft \(self.id) has no object \(id)")
         }
         return cell.isDraft
     }

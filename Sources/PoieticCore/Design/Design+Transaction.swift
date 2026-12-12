@@ -6,7 +6,7 @@
 //
 
 extension Design {
-    /// `true` if the transient plane is owned by the design and is in transient state.
+    /// `true` if the design has a pending transaction.
     ///
     public var transactionPending: Bool { self._transaction != nil }
     
@@ -42,7 +42,11 @@ extension Design {
     ///
     /// - Precondition: The version with given ID must exist in the design.
     ///
-    public func _removeCompositeVersion(_ id: CompositeVersionID) {
+    public func removeCompositeVersion(_ id: CompositeVersionID) {
+        _removeCompositeVersion(id)
+    }
+
+    private func _removeCompositeVersion(_ id: CompositeVersionID) {
         guard let composite = _compositeVersions[id] else {
             preconditionFailure("Unknown composite version ID \(id)")
         }
@@ -96,18 +100,18 @@ extension Design {
         }
     }
     
-    /// Accepts a transient plane if valid, making it a composite version.
+    /// Commits a transaction if valid, making its draft a composite version.
     ///
-    /// Accepting a transient plane is analogous to a transaction commit in a database.
+    /// Committing a transaction is analogous to a transaction commit in a database.
     ///
-    /// Before the version is accepted it is validated using
+    /// Before the version is committed it is validated using
     /// ``ConstraintChecker/validate(_:)``.
     /// If the version does not violate any constraints and has referential
     /// integrity, then it is frozen: all owned objects in the version are
     /// frozen.
     ///
-    /// A new ``CompositeVersion`` is created with all objects from the transient
-    /// plane. The new composite version is added to the list of versions.
+    /// A new ``CompositeVersion`` is created with all objects from the draft.
+    /// The new composite version is added to the list of versions.
     ///
     /// If `appendHistory` is `true` then the version is also added at the end
     /// of the undo list. If there are any redo-able versions, they are all
@@ -120,10 +124,8 @@ extension Design {
     /// - SeeAlso: ``ConstraintChecker/validate(_:)``,
     ///     ``StructuralValidator/validate(_:in:)``
     ///
-    /// - Precondition: The draft must belong to the design.
-    /// - Precondition: The draft must be in transient state.
-    /// - Precondition: The version with given ID must not be already accepted and must
-    ///   exist as a transient plane in the design.
+    /// - Precondition: The transaction must be open.
+    /// - Precondition: The transaction must be the pending transaction of the design.
     ///
     @discardableResult
     public func commit(_ transaction: Transaction, appendHistory: Bool = true)
@@ -157,26 +159,31 @@ extension Design {
         return validated
     }
 
-    /// Accept a transient plane as a named composite, replacing the previous named composite with the same name.
+    /// Commit a transaction as a named composite, replacing the previous named composite with the same name.
     ///
     /// Example:
     ///
     /// ```swift
     /// let original = design.namedCompositeVersion(name: "settings")
-    /// let trans = design.createVersion(deriving: original)
+    /// let transaction = design.beginTransaction()
+    /// let draft = if let original {
+    ///     transaction.create(deriving: original.id)
+    /// } else {
+    ///     transaction.create()
+    /// }
     /// let settings: ObjectDraft
     ///
-    /// if let obj = trans.first(type: .DiagramSettings) {
-    ///    settings = trans.mutate(obj.id)
+    /// if let obj = draft.first(type: .DiagramSettings) {
+    ///    settings = draft.mutate(obj.id)
     /// }
     /// else {
-    ///    settings = trans.create(.DiagramSettings)
+    ///    settings = draft.create(.DiagramSettings)
     /// }
     ///
     /// settings["view_position"] = Variant(Point(100, 100))
     /// settings["view_zoom"] = Variant(2.0)
     ///
-    /// try design.accept(trans, replacingName: "settings")
+    /// try design.commit(transaction, replacingName: "settings")
     /// ```
     ///
     /// - SeeAlso: ``namedCompositeVersion(name:)``
