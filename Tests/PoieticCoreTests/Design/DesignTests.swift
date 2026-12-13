@@ -412,7 +412,7 @@ import Testing
     @Test func commitNamedVersion() throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        try design.commit(transaction)
+        try design.commit(transaction, appendHistory: false)
         design.setName("app", for: draft.id)
 
         #expect(design.contains(compositeVersion: draft.id))
@@ -423,12 +423,13 @@ import Testing
     @Test func commitAndReplaceNamedVersion() throws {
         let transaction = design.beginTransaction()
         let oldDraft = transaction.createComposite()
-        try design.commit(transaction)
+        try design.commit(transaction, appendHistory: false)
         design.setName("app", for: oldDraft.id)
 
         let transaction2 = design.beginTransaction()
-        let draft = transaction2.createComposite()
+        let draft = transaction2.create(deriving: oldDraft.id)
         try design.commit(transaction2)
+        design.prune(draft.compositeID, keeping: draft.id)
         design.setName("app", for: draft.id)
 
         #expect(!design.contains(compositeVersion: oldDraft.id))
@@ -439,7 +440,7 @@ import Testing
     @Test func removeNamedVersion() throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        try design.commit(transaction)
+        try design.commit(transaction, appendHistory: false)
         design.setName("app", for: draft.id)
 
         design.removeCompositeVersion(draft.id)

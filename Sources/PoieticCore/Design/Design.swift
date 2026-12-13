@@ -242,7 +242,7 @@ public class Design {
     }
     /// Test whether the design contains a composite version with given ID.
     ///
-    public func contains(compositeVersion id: CompositeID) -> Bool {
+    public func contains(compositeVersion id: CompositeVersionID) -> Bool {
         return _compositeVersions.contains(id)
     }
 

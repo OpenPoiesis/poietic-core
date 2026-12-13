@@ -106,7 +106,14 @@ public final class Transaction {
     {
         precondition(state == .open)
 
-        let compositeID: CompositeID = reserveIfRequiredOrCreate(requiredCompositeID, kind: .composite)
+        let compositeID: CompositeID
+
+        if self.design.mainCompositeID == nil && requiredCompositeID == nil {
+            compositeID = design._initialiseMainComposite()
+        }
+        else {
+            compositeID = reserveIfRequiredOrCreate(requiredCompositeID, kind: .composite)
+        }
         let versionID: CompositeID = reserveIfRequiredOrCreate(requiredVersionID, kind: .compositeVersion)
 
         let draft = CompositeDraft(transaction: self,
