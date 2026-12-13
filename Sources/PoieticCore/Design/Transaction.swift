@@ -26,16 +26,13 @@ public final class Transaction {
     
     var _drafts: [CompositeVersionID: CompositeDraft]
     var _reservations: Set<PersistentID>
-    var _removedComposites: Set<CompositeVersionID>
-    var removedComposites: [CompositeVersionID] { Array(_removedComposites) }
-
+    var composites: [CompositeID] { _drafts.values.map {$0.compositeID} }
     var drafts: [CompositeDraft] { Array(_drafts.values) }
     
     internal init(design: Design) {
         self.design = design
         self._drafts = [:]
         self._reservations = Set()
-        self._removedComposites = Set()
         self.state = .open
     }
     
@@ -82,6 +79,19 @@ public final class Transaction {
         }
     }
     
+    private func reserveIfRequiredOrCreate(_ requiredID: PersistentID?, kind: IdentityKind) -> PersistentID {
+        let resultID: PersistentID
+        if let requiredID {
+            let success = reserve(requiredID, kind: kind)
+            precondition(success, "ID already used (\(requiredID)")
+            resultID = requiredID
+        }
+        else {
+            resultID = reserveNew(kind: kind)
+        }
+        return resultID
+    }
+    
     public func unsafeInsertReservations(_ reservations: some Collection<PersistentID>) {
         precondition(state == .open)
         _reservations.formUnion(reservations)
@@ -89,9 +99,27 @@ public final class Transaction {
     
     // MARK: - Composites
     
+    @discardableResult
+    public func createComposite(requiredCompositeID: CompositeID? = nil,
+                                requiredVersionID: CompositeVersionID? = nil)
+    -> CompositeDraft
+    {
+        precondition(state == .open)
+
+        let compositeID: CompositeID = reserveIfRequiredOrCreate(requiredCompositeID, kind: .composite)
+        let versionID: CompositeID = reserveIfRequiredOrCreate(requiredVersionID, kind: .compositeVersion)
+
+        let draft = CompositeDraft(transaction: self,
+                                   compositeID: compositeID,
+                                   versionID: versionID)
+        _drafts[versionID] = draft
+        return draft
+    }
+    
     /// Create a new composite version draft.
     ///
     /// - Parameters:
+    ///     - compositeID: ID of a composite to create version of. New composite
     ///     - requiredID: Required version ID of the new composite version.
     ///       Must be unique and must not already exist in the design.
     ///       If not provided, a new unique ID is generated.
@@ -101,30 +129,16 @@ public final class Transaction {
     /// - SeeAlso: ``Design/commit(_:appendHistory:)``, ``Design/abortTransaction(_:)``
     ///
     @discardableResult
-    public func create(requiredID: CompositeVersionID? = nil) -> CompositeDraft
+    public func create(versionOf compositeID: CompositeID, requiredID: CompositeVersionID? = nil) -> CompositeDraft
     {
         precondition(state == .open)
 
-        let newVersionID: CompositeVersionID
-        
-        if let requiredID {
-            let success = reserve(requiredID, kind: .compositeVersion)
-            precondition(success, "ID already used (\(requiredID)")
-            newVersionID = requiredID
-        }
-        else {
-            newVersionID = reserveNew(kind: .compositeVersion)
-        }
-        
-        // FIXME: Remove main composite reference once we moved fully to composites
-            
-        let compositeID = design.mainCompositeID ?? design._initialiseMainComposite()
+        let versionID: CompositeID = reserveIfRequiredOrCreate(requiredID, kind: .compositeVersion)
 
         let draft = CompositeDraft(transaction: self,
                                    compositeID: compositeID,
-                                   versionID: newVersionID)
-
-        _drafts[newVersionID] = draft
+                                   versionID: versionID)
+        _drafts[versionID] = draft
         return draft
     }
     
@@ -153,35 +167,14 @@ public final class Transaction {
         }
 
         
-        let newVersionID: CompositeVersionID
-        if let requiredID {
-            let success = reserve(requiredID, kind: .compositeVersion)
-            precondition(success, "ID already used (\(requiredID)")
-            newVersionID = requiredID
-        }
-        else {
-            newVersionID = reserveNew(kind: .compositeVersion)
-        }
+        let versionID: CompositeID = reserveIfRequiredOrCreate(requiredID, kind: .compositeVersion)
         
         let draft = CompositeDraft(transaction: self,
                                    compositeID: original.compositeID,
-                                   versionID: newVersionID,
+                                   versionID: versionID,
                                    objects: original.objects)
 
-        _drafts[newVersionID] = draft
+        _drafts[versionID] = draft
         return draft
     }
-    
-    public func remove(_ versionID: CompositeVersionID) {
-        precondition(state == .open)
-        
-        guard _drafts[versionID] == nil else {
-            _drafts[versionID] = nil
-            return
-        }
-        precondition(design.contains(version: versionID), "Unknown composite version \(versionID)")
-        
-        _removedComposites.insert(versionID)
-    }
-
 }

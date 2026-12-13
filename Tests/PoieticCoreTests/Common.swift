@@ -4,6 +4,7 @@
 //
 //  Created by Stefan Urbanek on 19/06/2023.
 //
+import Testing
 
 @testable import PoieticCore
 
@@ -183,7 +184,8 @@ extension Design {
     @discardableResult
     func commitEmptyVersion() throws -> CompositeVersion {
         let transaction = beginTransaction()
-        _ = transaction.create()
-        return try commit(transaction)
+        let draft = transaction.createComposite()
+        try commit(transaction)
+        return try #require(self.version(draft.id))
     }
 }

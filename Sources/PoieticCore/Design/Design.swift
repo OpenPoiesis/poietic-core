@@ -237,7 +237,15 @@ public class Design {
     public func contains(objectVersion id: ObjectVersionID) -> Bool {
         return _objectVersions.contains(id)
     }
-    
+    public func contains(composite id: CompositeID) -> Bool {
+        return _composites.contains(id)
+    }
+    /// Test whether the design contains a composite version with given ID.
+    ///
+    public func contains(compositeVersion id: CompositeID) -> Bool {
+        return _compositeVersions.contains(id)
+    }
+
     func referenceCount(_ objectVersionID: ObjectVersionID) -> Int? {
         return _objectVersions.referenceCount(objectVersionID)
     }
@@ -259,13 +267,18 @@ public class Design {
         guard let composite = _compositeVersions[id] else { return nil }
         return composite
     }
+    public func versions(of id: CompositeID) -> [CompositeVersion] {
+        // TODO: Move to Composite.versions
+        return versions.filter { $0.compositeID == id }
+    }
 
     /// Test whether the design contains a composite version with given ID.
     ///
+    @available(*, deprecated, renamed: "contains(compositeVersion:)", message: "Spell full parameter name compositeVersion")
     public func contains(version id: CompositeVersionID) -> Bool {
-        return _compositeVersions[id] != nil
+        return _compositeVersions.contains(id)
     }
-    
+
     /// Get a composite version from the list of named composites.
     ///
     /// See the discussion in the ``Design`` about named composites.

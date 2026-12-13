@@ -23,7 +23,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Load into composite draft marks it as changed")
     func loadIntoHasChanges() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let raw = RawSnapshot(typeName: "TestUnstructured")
         try loader.load([raw], into: draft)
 
@@ -34,7 +34,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Loading same snapshot multiple times creates different objects")
     func loadIntoMultipleTimes() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let raw = RawSnapshot(typeName: "TestUnstructured")
 
         // Load the same snapshot twice
@@ -51,7 +51,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Edge references are resolved correctly")
     func loadIntoReferences() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let node1 = RawSnapshot(typeName: "TestNode", objectID: .int(10))
         let node2 = RawSnapshot(typeName: "TestNode", objectID: .int(20))
         let edge = RawSnapshot(
@@ -78,7 +78,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Load RawDesign with no current plane and no planes")
     func importIntoNoCurrentID() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let rawDesign = RawDesign(
             snapshots: [
                 RawSnapshot(typeName: "TestUnstructured")
@@ -93,7 +93,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Load from current plane in multi-plane RawDesign")
     func importFromCurrentPlane() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let rawDesign = RawDesign(
             snapshots: [
                 RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(10)),
@@ -119,7 +119,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Error: broken edge reference")
     func loadIntoBrokenReference() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let edge = RawSnapshot(
             typeName: "TestEdge",
             objectID: .int(30),
@@ -134,7 +134,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Error: duplicate object ID")
     func loadIntoDuplicateObjectID() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let rawSnapshots: [RawSnapshot] = [
             RawSnapshot(typeName: "TestNode", objectID: .string("consumption_inner")),
             RawSnapshot(typeName: "TestNode", objectID: .string("consumption_inner")),
@@ -148,7 +148,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Error: invalid current plane ID in RawDesign")
     func importIntoInvalidCurrentID() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let rawDesign = RawDesign(
             snapshots: [],
             systemReferences: [
@@ -164,7 +164,7 @@ struct DesignLoaderLoadIntoTests {
     @Test("Error: multiple planes without current plane")
     func importIntoNoCurrentIDWithMultiplePlanes() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let rawDesign = RawDesign(
             snapshots: [],
             planes: [
@@ -188,7 +188,7 @@ struct DesignLoaderLoadIntoTests {
             ]
         )
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         try loader.load(rawDesign.snapshots, into: draft, identityStrategy: .createNew)
         try design.commit(transaction)
         #expect(design.identityManager.reserved.isEmpty)
@@ -209,9 +209,10 @@ struct DesignLoaderLoadIntoTests {
             ]
         )
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         try loader.load(rawDesign.snapshots, into: draft, identityStrategy: .preserveOrCreate)
-        let composite = try design.commit(transaction)
+        try design.commit(transaction)
+        let composite = try #require(design.version(draft.id))
         #expect(design.identityManager.reserved.isEmpty)
 
         let node1 = try #require(composite.first(where: { $0["name"] == "node"}))
@@ -224,7 +225,9 @@ struct DesignLoaderLoadIntoTests {
         let draft2 = transaction2.create(deriving: composite.id)
         try loader.load(rawDesign.snapshots, into: draft2, identityStrategy: .preserveOrCreate)
 
-        let composite2 = try design.commit(transaction2)
+        try design.commit(transaction2)
+        let composite2 = try #require(design.version(draft2.id))
+        
         let node2 = try #require(composite2.first(where: { $0["name"] == "node" && $0.objectID != node1.objectID }))
         let edge2 = try #require(composite2.first(where: { $0["name"] == "edge" && $0.objectID != edge1.objectID }))
 
@@ -234,11 +237,12 @@ struct DesignLoaderLoadIntoTests {
     @Test("Simulated copy-paste workflow")
     func simulatedPaste() async throws {
         let transaction1 = design.beginTransaction()
-        let draft1 = transaction1.create()
+        let draft1 = transaction1.createComposite()
         let a = draft1.createNode(TestDomain.Types.TestNode, attributes: ["name": "a"])
         let b = draft1.createNode(TestDomain.Types.TestNode, attributes: ["name": "b"])
         let edge = draft1.createEdge(TestDomain.Types.TestEdge, origin: a.objectID, target: b.objectID, attributes: ["name": "edge"])
-        let composite1 = try design.commit(transaction1)
+        try design.commit(transaction1)
+        let composite1 = try #require(design.version(draft1.id))
 
         // Copy
         let extractor = DesignExtractor()
@@ -252,7 +256,10 @@ struct DesignLoaderLoadIntoTests {
         try loader.load(rawDesign.snapshots,
                         into: draft2,
                         identityStrategy: .preserveOrCreate)
-        let composite2 = try design.commit(transaction2)
+
+        try design.commit(transaction2)
+        let composite2 = try #require(design.version(draft2.id))
+
         // Paste the same thing again
         let transaction3 = design.beginTransaction()
         let draft3 = transaction3.create(deriving: composite2.id)
@@ -260,7 +267,8 @@ struct DesignLoaderLoadIntoTests {
                         into: draft3,
                         identityStrategy: .preserveOrCreate)
 
-        let composite3 = try design.commit(transaction3)
+        try design.commit(transaction3)
+        let composite3 = try #require(design.version(draft3.id))
 
         #expect(composite3.filter { $0["name"] == "a" }.count == 3)
         #expect(composite3.filter { $0["name"] == "b" }.count == 3)

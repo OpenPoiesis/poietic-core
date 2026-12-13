@@ -21,18 +21,20 @@ import Testing
     
     @Test func testAnyConnection() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let stock = draft.createNode(TestDomain.Types.Stock)
         let flow = draft.createNode(TestDomain.Types.FlowRate)
         let edge = draft.createEdge(TestDomain.Types.Arrow, origin: stock.objectID, target: flow.objectID)
-        let frozen = try design.commit(transaction)
+        try design.commit(transaction)
+
+        let result = try #require(design.version(draft.id))
         
-        try checker.validate(edge: frozen.edge(edge.objectID)!, in: frozen)
+        try checker.validate(edge: result.edge(edge.objectID)!, in: result)
     }
     
     @Test func noRuleForEdge() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.createNode(TestDomain.Types.Stock)
         let b = draft.createNode(TestDomain.Types.Stock)
         let e = draft.createEdge(TestDomain.Types.IllegalEdge, origin: a.objectID, target: b.objectID)
@@ -56,7 +58,7 @@ import Testing
     
     @Test func noRuleSatisfied() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.createNode(TestDomain.Types.Stock)
         let b = draft.createNode(TestDomain.Types.Stock)
         let e = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
@@ -78,7 +80,7 @@ import Testing
     
     @Test func incomingCardinalityNotSatisfied() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.createNode(TestDomain.Types.Stock)
         let b = draft.createNode(TestDomain.Types.FlowRate)
         let e1 = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
@@ -113,7 +115,7 @@ import Testing
     }
     @Test func outgoingCardinalityNotSatisfied() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.createNode(TestDomain.Types.FlowRate)
         let b = draft.createNode(TestDomain.Types.Stock)
         let e1 = draft.createEdge(TestDomain.Types.Flow, origin: a.objectID, target: b.objectID)
@@ -148,16 +150,18 @@ import Testing
     }
     @Test func canConnect() async throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let stock = draft.createNode(TestDomain.Types.Stock)
         let rate = draft.createNode(TestDomain.Types.FlowRate)
         let _ = draft.createEdge(TestDomain.Types.Flow, origin: stock.objectID, target: rate.objectID)
-        let frozen = try design.commit(transaction)
+        try design.commit(transaction)
         
-        #expect(checker.canConnect(type: TestDomain.Types.Arrow, from: stock.objectID, to: rate.objectID, in: frozen))
-        #expect(!checker.canConnect(type: TestDomain.Types.IllegalEdge, from: stock.objectID, to: rate.objectID, in: frozen))
+        let result = try #require(design.version(draft.id))
+        
+        #expect(checker.canConnect(type: TestDomain.Types.Arrow, from: stock.objectID, to: rate.objectID, in: result))
+        #expect(!checker.canConnect(type: TestDomain.Types.IllegalEdge, from: stock.objectID, to: rate.objectID, in: result))
         // Cardinality violation
-        #expect(!checker.canConnect(type: TestDomain.Types.Flow, from: stock.objectID, to: rate.objectID, in: frozen))
-        #expect(checker.canConnect(type: TestDomain.Types.Flow, from: rate.objectID, to: stock.objectID, in: frozen))
+        #expect(!checker.canConnect(type: TestDomain.Types.Flow, from: stock.objectID, to: rate.objectID, in: result))
+        #expect(checker.canConnect(type: TestDomain.Types.Flow, from: rate.objectID, to: stock.objectID, in: result))
     }
 }

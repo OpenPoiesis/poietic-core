@@ -30,12 +30,12 @@ import Testing
     
     @Test func firstAndOnlyVersionNoHistory() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         
         try design.commit(transaction)
         
         #expect(transaction.state == .accepted)
-        #expect(design.contains(version: draft.id))
+        #expect(design.contains(compositeVersion: draft.id))
         #expect(design.currentVersionID == draft.id)
         #expect(!design.canUndo)
         #expect(!design.isEmpty)
@@ -45,7 +45,7 @@ import Testing
     
     @Test func simpleCommit() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.create(TestDomain.Types.TestUnstructured)
         let b = draft.create(TestDomain.Types.TestUnstructured)
         
@@ -64,7 +64,7 @@ import Testing
     }
     @Test func commitUseReservations() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create(requiredID: CompositeVersionID(1000))
+        let draft = transaction.createComposite(requiredVersionID: CompositeVersionID(1000))
         draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(10), versionID: ObjectVersionID(20))
         try design.commit(transaction)
         #expect(design.identityManager.isUsed(ObjectID(10)))
@@ -75,7 +75,7 @@ import Testing
     }
     @Test func abortTransaction() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let _ = draft.create(TestDomain.Types.TestUnstructured)
         
         design.abortTransaction(transaction)
@@ -86,38 +86,46 @@ import Testing
     
     @Test func removeVersion() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.create(TestDomain.Types.TestUnstructured)
         
         try design.commit(transaction)
+        
         #expect(design.objectVersion(a.versionID) != nil)
         
         design.removeCompositeVersion(draft.id)
-        #expect(!design.contains(version: draft.id))
+        #expect(!design.contains(compositeVersion: draft.id))
         #expect(design.objectVersion(a.versionID) == nil)
     }
+
     @Test func removeVersionReleaseID() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create(requiredID: CompositeVersionID(1000))
+        let draft = transaction.createComposite(requiredVersionID: CompositeVersionID(1000))
         draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(10), versionID: ObjectVersionID(20))
         try design.commit(transaction)
+        
         #expect(design.identityManager.isUsed(ObjectID(1000)))
+        
         design.removeCompositeVersion(CompositeVersionID(1000))
+
         #expect(!design.identityManager.isUsed(ObjectID(10)))
         #expect(!design.identityManager.isUsed(ObjectID(20)))
         #expect(!design.identityManager.isUsed(ObjectID(1000)))
     }
     @Test func removeVersionRetainNeededIDs() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create(requiredID: CompositeVersionID(1000))
+        let draft = transaction.createComposite(requiredVersionID: CompositeVersionID(1000))
         draft.create(TestDomain.Types.TestUnstructured, objectID: ObjectID(10), versionID: ObjectVersionID(20))
-        let original = try design.commit(transaction)
+        try design.commit(transaction)
+        
         let transaction2 = design.beginTransaction()
-        let draft2 = transaction2.create(deriving: original.id, requiredID: CompositeVersionID(2000))
+        let draft2 = transaction2.create(deriving: draft.id, requiredID: CompositeVersionID(2000))
         let mut = draft2.mutate(ObjectID(10))
         mut["text"] = "text"
         try design.commit(transaction2)
+
         design.removeCompositeVersion(CompositeVersionID(1000))
+
         #expect(!design.identityManager.isUsed(ObjectID(20)))
         #expect(!design.identityManager.isUsed(ObjectID(1000)))
         
@@ -126,6 +134,7 @@ import Testing
         #expect(design.identityManager.isUsed(ObjectID(2000)))
 
         design.removeCompositeVersion(CompositeVersionID(2000))
+        
         #expect(!design.identityManager.isUsed(ObjectID(10)))
         #expect(!design.identityManager.isUsed(mut.versionID))
         #expect(!design.identityManager.isUsed(ObjectID(2000)))
@@ -139,16 +148,18 @@ import Testing
         #expect(design.undoList == [version1.id])
 
         design.removeCompositeVersion(version2.id)
+
         #expect(design.currentVersionID == version1.id)
         #expect(design.undoList == [])
 
         design.removeCompositeVersion(version1.id)
+
         #expect(design.currentVersionID == nil)
     }
 
     @Test func removeObject() throws {
         let transaction = design.beginTransaction()
-        let originalDraft = transaction.create()
+        let originalDraft = transaction.createComposite()
         
         let a = originalDraft.create(TestDomain.Types.TestUnstructured)
         try design.commit(transaction)
@@ -175,27 +186,29 @@ import Testing
 
     @Test func refCountAndGarbageCollect() throws {
         let transaction = design.beginTransaction()
-        let draft1 = transaction.create()
+        let draft1 = transaction.createComposite()
         let a = draft1.create(TestDomain.Types.TestUnstructured)
         
-        let version1 = try design.commit(transaction)
+        try design.commit(transaction)
         #expect(design.contains(objectVersion: a.versionID))
         #expect(design.referenceCount(a.versionID) == 1)
         
         let transaction2 = design.beginTransaction()
-        _ = transaction2.create(deriving: version1.id)
-        let version2 = try design.commit(transaction2)
+        let draft2 = transaction2.create(deriving: draft1.id)
+        try design.commit(transaction2)
+        
         #expect(design.contains(objectVersion: a.versionID))
         #expect(design.referenceCount(a.versionID) == 2)
 
-        design.removeCompositeVersion(version1.id)
-        design.removeCompositeVersion(version2.id)
+        design.removeCompositeVersion(draft1.id)
+        design.removeCompositeVersion(draft2.id)
+
         #expect(!design.contains(objectVersion: a.versionID))
     }
 
     @Test func iterateAllDesignSnapshots() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.create(TestDomain.Types.TestUnstructured)
         let b = draft.create(TestDomain.Types.TestUnstructured)
 
@@ -347,7 +360,7 @@ import Testing
         #expect(design.versionHistory == [v0, draft2.id])
         #expect(design.undoList == [v0])
         #expect(design.redoList == [])
-        #expect(!design.contains(version: discardedDraft.id))
+        #expect(!design.contains(compositeVersion: discardedDraft.id))
         #expect(design.objectVersion(discardedObject.versionID) == nil)
     }
     
@@ -359,7 +372,7 @@ import Testing
         let design = Design(metamodel: metamodel)
         
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         let a = draft.createNode(TestDomain.Types.TestNode)
         let b = draft.createNode(TestDomain.Types.TestNode)
         
@@ -379,7 +392,7 @@ import Testing
     
     @Test func removeVersionRemovesFromHistory() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         try design.commit(transaction)
         try design.commitEmptyVersion()
         try design.commitEmptyVersion()
@@ -389,6 +402,7 @@ import Testing
         #expect(design.undoList.contains(draft.id))
         
         design.removeCompositeVersion(draft.id)
+        
         #expect(design.undoList.count == 1)
         #expect(!design.undoList.contains(draft.id))
     }
@@ -397,31 +411,37 @@ import Testing
     
     @Test func commitNamedVersion() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
-        try design.commit(transaction, replacingName: "app")
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+        design.setName("app", for: draft.id)
 
-        #expect(design.contains(version: draft.id))
+        #expect(design.contains(compositeVersion: draft.id))
         #expect(!design.redoList.contains(draft.id))
         #expect(!design.undoList.contains(draft.id))
         #expect(design.namedCompositeVersion(name: "app")?.id == draft.id)
     }
     @Test func commitAndReplaceNamedVersion() throws {
         let transaction = design.beginTransaction()
-        let oldDraft = transaction.create()
-        try design.commit(transaction, replacingName: "app")
-        let transaction2 = design.beginTransaction()
-        let draft = transaction2.create()
-        try design.commit(transaction2, replacingName: "app")
+        let oldDraft = transaction.createComposite()
+        try design.commit(transaction)
+        design.setName("app", for: oldDraft.id)
 
-        #expect(!design.contains(version: oldDraft.id))
-        #expect(design.contains(version: draft.id))
+        let transaction2 = design.beginTransaction()
+        let draft = transaction2.createComposite()
+        try design.commit(transaction2)
+        design.setName("app", for: draft.id)
+
+        #expect(!design.contains(compositeVersion: oldDraft.id))
+        #expect(design.contains(compositeVersion: draft.id))
         #expect(design.namedCompositeVersion(name: "app")?.id == draft.id)
     }
     
     @Test func removeNamedVersion() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
-        try design.commit(transaction, replacingName: "app")
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+        design.setName("app", for: draft.id)
+
         design.removeCompositeVersion(draft.id)
         
         #expect(design.namedCompositeVersion(name: "app")?.id == nil)
@@ -430,11 +450,12 @@ import Testing
     // MARK: Name Query
     @Test func namedExactBeforeNormalized() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         draft.create(TestDomain.Types.NamedNode, objectID: ObjectID(10), topology: .node, attributes: ["name": "long_name"])
         draft.create(TestDomain.Types.NamedNode, objectID: ObjectID(20), topology: .node, attributes: ["name": "Long Name"])
 
-        let composite = try design.commit(transaction)
+        try design.commit(transaction)
+        let composite = try #require(design.version(draft.id))
 
         let exact = try #require(composite.object(named: "Long Name"))
         #expect(exact.objectID == 20)
@@ -444,10 +465,11 @@ import Testing
     }
     @Test func normalizedNameQuery() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         draft.create(TestDomain.Types.NamedNode, objectID: ObjectID(20), topology: .node, attributes: ["name": "Long Name"])
 
-        let composite = try design.commit(transaction)
+        try design.commit(transaction)
+        let composite = try #require(design.version(draft.id))
 
         #expect(composite.object(named: "Long Name")?.objectID == 20)
         #expect(composite.object(named: "long_name")?.objectID == 20)
@@ -457,10 +479,11 @@ import Testing
     
     @Test func namedReferenceQuery() throws {
         let transaction = design.beginTransaction()
-        let draft = transaction.create()
+        let draft = transaction.createComposite()
         draft.create(TestDomain.Types.NamedNode, objectID: ObjectID(20), topology: .node, attributes: ["name": "Long Name"])
 
-        let composite = try design.commit(transaction)
+        try design.commit(transaction)
+        let composite = try #require(design.version(draft.id))
 
         #expect(composite.object(stringReference: "Long Name")?.objectID == 20)
         #expect(composite.object(stringReference: "long_name")?.objectID == 20)

@@ -93,11 +93,12 @@ import Testing
     init() throws {
         self.design = Design(metamodel: TestDomain.NameTestMetamodel)
         self.transaction = design.beginTransaction()
-        self.draft = transaction.create()
+        self.draft = transaction.createComposite()
     }
 
     func commit() throws -> World {
-        let composite = try design.commit(transaction)
+        try design.commit(transaction)
+        let composite = try #require(design.version(draft.id))
         let world = World(design: design, version: composite)
         try NameNormalizationSystem.update(world)
         return world

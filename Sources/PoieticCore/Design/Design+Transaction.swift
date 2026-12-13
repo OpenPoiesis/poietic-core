@@ -5,6 +5,10 @@
 //  Created by Stefan Urbanek on 12/12/2026.
 //
 
+public struct Commit {
+    /* Placeholder */
+}
+
 extension Design {
     /// `true` if the design has a pending transaction.
     ///
@@ -29,75 +33,6 @@ extension Design {
         identityManager.freeReservations(Array(current._reservations))
         current.discard()
         self._transaction = nil
-    }
-    
-    /// Remove a composite version from the design.
-    ///
-    /// The version will also be removed from named versions, undoable version list and redo-able
-    /// version list. If the version was the current version, then the current version will be the
-    /// last in the undo list, if the list is not empty. Otherwise, the current version will be nil.
-    ///
-    /// - Parameters:
-    ///     - id: ID of a composite version owned by the design.
-    ///
-    /// - Precondition: The version with given ID must exist in the design.
-    ///
-    public func removeCompositeVersion(_ id: CompositeVersionID) {
-        _removeCompositeVersion(id)
-    }
-
-    private func _removeCompositeVersion(_ id: CompositeVersionID) {
-        guard let composite = _compositeVersions[id] else {
-            preconditionFailure("Unknown composite version ID \(id)")
-        }
-        // Currently no one can retain a version.
-        assert(_compositeVersions.referenceCount(id) == 1)
-
-        undoList.removeAll { $0 == id }
-        redoList.removeAll { $0 == id }
-
-        if currentVersionID == id {
-            if undoList.isEmpty {
-                currentVersionID = nil
-            }
-            else {
-                currentVersionID = undoList.removeLast()
-            }
-        }
-
-        let removeKeys = _namedComposites.compactMap {
-            if $0.value.id == id { $0.key }
-            else { nil }
-        }
-        for key in removeKeys {
-            _namedComposites[key] = nil
-        }
-
-        for object in composite.objects {
-            _release(objectVersion: object.versionID)
-        }
-
-        _compositeVersions.remove(id)
-        identityManager.free(id)
-    }
-    
-    /// Release an object version.
-    ///
-    /// This method is called when a composite version containing an object version is removed from the design. If
-    /// there are no composite versions referring to an object version, then the object version is removed from the design.
-    ///
-    /// - SeeAlso: ``removeCompositeVersion(_:)``
-    ///
-    internal func _release(objectVersion id: ObjectVersionID) {
-        guard let object = _objectVersions[id] else {
-            preconditionFailure("Unknown snapshot ID \(id)")
-        }
-        if _objectVersions.release(id) {
-            identityManager.free(id)
-            if _objects.release(object.objectID) {
-                identityManager.free(object.objectID)
-            }
-        }
     }
     
     /// Commits a transaction if valid, making its draft a composite version.
@@ -126,95 +61,63 @@ extension Design {
     ///
     /// - Precondition: The transaction must be open.
     /// - Precondition: The transaction must be the pending transaction of the design.
+    /// - Precondition: The transaction must contain at most one composite version.
+    ///                 This requirement will be lifted once support for multiple composites
+    ///                 is fully implemented.
     ///
     @discardableResult
     public func commit(_ transaction: Transaction, appendHistory: Bool = true)
-    throws (CompositeValidationError) -> CompositeVersion
+    throws (CompositeValidationError) -> Commit
     {
         precondition(_transaction === transaction)
         precondition(transaction.state == .open)
-        
-        let drafts = transaction.drafts
         // FIXME: Remove this precondition once we support multi-composite transactions
-        precondition(drafts.count == 1)
-        let draft = drafts[0]
-        
-        let validated = try validateAndInsert(draft)
+        precondition(transaction.drafts.count <= 1)
 
-        if appendHistory {
-            if let currentVersionID {
-                undoList.append(currentVersionID)
-            }
-            for id in redoList {
-                _removeCompositeVersion(id)
-            }
-            redoList.removeAll()
+        // 1. Validate
+        // --------------------------------
+        for draft in transaction.drafts {
+            try validate(draft)
         }
-        currentVersionID = validated.id
         
+        // 2. Insert new versions
+        // --------------------------------
+
+        var last: CompositeVersion? = nil
+        for draft in transaction.drafts {
+            let version = CompositeVersion(compositeID: draft.compositeID,
+                                           versionID: draft.id,
+                                           objects: draft.objects)
+            unsafeInsert(version)
+            last = version
+        }
+
+        // 3. Append history
+        // --------------------------------
+        if let last {
+            if appendHistory {
+                // TODO: This is for backward compatibility. Remove once we have first-class Commit object
+                if let currentVersionID {
+                    undoList.append(currentVersionID)
+                }
+                for id in redoList {
+                    removeCompositeVersion(id)
+                }
+                redoList.removeAll()
+            }
+
+            currentVersionID = last.id
+        }
+        
+        // 6. Finalise
+        // --------------------------------
         identityManager.use(reserved: Array(transaction._reservations))
         transaction.accept()
         self._transaction = nil
 
-        return validated
+        return Commit()
     }
 
-    /// Commit a transaction as a named composite, replacing the previous named composite with the same name.
-    ///
-    /// Example:
-    ///
-    /// ```swift
-    /// let original = design.namedCompositeVersion(name: "settings")
-    /// let transaction = design.beginTransaction()
-    /// let draft = if let original {
-    ///     transaction.create(deriving: original.id)
-    /// } else {
-    ///     transaction.create()
-    /// }
-    /// let settings: ObjectDraft
-    ///
-    /// if let obj = draft.first(type: .DiagramSettings) {
-    ///    settings = draft.mutate(obj.id)
-    /// }
-    /// else {
-    ///    settings = draft.create(.DiagramSettings)
-    /// }
-    ///
-    /// settings["view_position"] = Variant(Point(100, 100))
-    /// settings["view_zoom"] = Variant(2.0)
-    ///
-    /// try design.commit(transaction, replacingName: "settings")
-    /// ```
-    ///
-    /// - SeeAlso: ``namedCompositeVersion(name:)``
-    ///
-    @discardableResult
-    public func commit(_ transaction: Transaction, replacingName name: String)
-    throws (CompositeValidationError) -> CompositeVersion {
-        precondition(_transaction === transaction)
-        precondition(transaction.state == .open)
-
-        let drafts = transaction.drafts
-        // FIXME: Remove this precondition once we support multi-composite transactions
-        precondition(drafts.count == 1)
-        let draft = drafts[0]
-
-        let old = _namedComposites[name]
-        let stable = try validateAndInsert(draft)
-
-        if let old {
-            _removeCompositeVersion(old.id)
-        }
-        _namedComposites[name] = stable
-
-        identityManager.use(reserved: Array(transaction._reservations))
-
-        transaction.accept()
-        self._transaction = nil
-
-        return stable
-    }
-    
     /// Unsafely create a named composite.
     ///
     /// Used by the design loader when finalising loading.
@@ -222,8 +125,15 @@ extension Design {
     internal func unsafeAssignName(name: String, versionID: CompositeVersionID) {
         _namedComposites[name] = version(versionID)
     }
+    
+    public func setName(_ name: String, for versionID: CompositeVersionID) {
+        guard let version = version(versionID) else {
+            preconditionFailure("Unknown composite version \(versionID)")
+        }
+        _namedComposites[name] = version
+    }
 
-    internal func validateAndInsert(_ draft: CompositeDraft) throws (CompositeValidationError) -> CompositeVersion {
+    internal func validate(_ draft: CompositeDraft) throws (CompositeValidationError) {
         precondition(!_compositeVersions.contains(draft.id), "Duplicate composite version ID \(draft.id)")
         
         let objects: [ObjectVersion] = draft.objects
@@ -233,16 +143,8 @@ extension Design {
         catch {
             throw .brokenStructuralIntegrity(error)
         }
-        
-        let result = CompositeVersion(compositeID: draft.compositeID,
-                                      versionID: draft.id,
-                                      objects: objects)
-
         let checker = ConstraintChecker(metamodel)
-        try checker.validate(result)
-
-        unsafeInsert(result)
-        return result
+        try checker.validate(draft)
     }
 
     /// Insert a composite version without topological or object version reference validation.
@@ -262,10 +164,11 @@ extension Design {
     /// - Precondition: The version ID must be reserved.
     /// - Precondition: The design must not contain a version with given ID.
     ///
-    public func unsafeInsert(_ composite: CompositeVersion) {
-        precondition(!_compositeVersions.contains(composite.id), "Duplicate composite version ID \(composite.id)")
+    public func unsafeInsert(_ compositeVersion: CompositeVersion) {
+        precondition(!_compositeVersions.contains(compositeVersion.id),
+                     "Duplicate composite version ID \(compositeVersion.id)")
 
-        for object in composite.objects {
+        for object in compositeVersion.objects {
             if _objects.contains(object.objectID) {
                 _objects.retain(object.objectID)
             }
@@ -275,7 +178,14 @@ extension Design {
             _objectVersions.insertOrRetain(object)
         }
 
-        _compositeVersions.insert(composite)
+        _compositeVersions.insert(compositeVersion)
+        if _composites.contains(compositeVersion.compositeID) {
+            _composites.retain(compositeVersion.compositeID)
+        }
+        else{
+            let composite = Composite(id:compositeVersion.compositeID)
+            _composites.insert(composite)
+        }
     }
 
 }

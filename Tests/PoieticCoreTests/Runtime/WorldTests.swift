@@ -35,19 +35,21 @@ struct ManyRelationship: Relationship, Sendable {
         // Create a test design with a few objects
         self.design = Design(metamodel: TestDomain.TestMetamodel)
         let transaction1 = design.beginTransaction()
-        let draft1 = transaction1.create()
+        let draft1 = transaction1.createComposite()
         
-        self.emptyVersion = try design.commit(transaction1)
+        try design.commit(transaction1)
+        self.emptyVersion = try #require(design.version(draft1.id))
         
         let transaction2 = design.beginTransaction()
-        let draft2 = transaction2.create()
+        let draft2 = transaction2.createComposite()
         
         // Create some test objects with proper topology
         let obj1 = draft2.create(TestDomain.Types.Stock, topology: .node)
         let obj2 = draft2.create(TestDomain.Types.FlowRate, topology: .node)
         let obj3 = draft2.create(TestDomain.Types.Stock, topology: .node)
         self.objectIDs = [obj1.objectID, obj2.objectID, obj3.objectID]
-        self.testVersion = try design.commit(transaction2)
+        try design.commit(transaction2)
+        self.testVersion = try #require(design.version(draft2.id))
     }
     
     // MARK: - Basics

@@ -28,30 +28,35 @@ import Testing
 
         // --- emptyVersion ---
         let transaction0 = design.beginTransaction()
-        _ = transaction0.create()
-        self.emptyVersion = try design.commit(transaction0)
+        let draft0 = transaction0.createComposite()
+        try design.commit(transaction0)
+        self.emptyVersion = try #require(design.version(draft0.id))
 
         // --- versionWithTwo ---
         let transaction1 = design.beginTransaction()
-        let draft1 = transaction1.create()
+        let draft1 = transaction1.createComposite()
         let obj1 = draft1.create(TestDomain.Types.Stock, topology: .node, attributes: ["text": "A"])
         let obj2 = draft1.create(TestDomain.Types.FlowRate, topology: .node, attributes: ["text": "B"])
         self.firstObjectID = obj1.objectID
         self.secondObjectID = obj2.objectID
-        self.versionWithTwo = try design.commit(transaction1)
+
+        try design.commit(transaction1)
+        self.versionWithTwo = try #require(design.version(draft1.id))
 
         // --- versionWithMutation: first object text changed ---
         let transaction2 = design.beginTransaction()
         let draft2 = transaction2.create(deriving: versionWithTwo.id)
         let mutated = draft2.mutate(firstObjectID)
         mutated["text"] = "Changed"
-        self.versionWithMutation = try design.commit(transaction2)
+        try design.commit(transaction2)
+        self.versionWithMutation = try #require(design.version(draft2.id))
 
         // --- versionWithRemoval: second object removed ---
         let transaction3 = design.beginTransaction()
         let draft3 = transaction3.create(deriving: versionWithTwo.id)
         draft3.removeCascading(secondObjectID)
-        self.versionWithRemoval = try design.commit(transaction3)
+        try design.commit(transaction3)
+        self.versionWithRemoval = try #require(design.version(draft3.id))
     }
 
     // MARK: - Survival of non-composite version entities

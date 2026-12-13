@@ -14,7 +14,7 @@ struct DraftAsGraphTests {
     
     init() {
         design = Design()
-        draft = design.beginTransaction().create()
+        draft = design.beginTransaction().createComposite()
     }
     
     @Test func basic() throws {
