@@ -45,6 +45,13 @@ public final class Transaction {
         precondition(state == .open)
         self.state = .discarded
     }
+    
+    public func draft(_ id: CompositeVersionID) -> CompositeDraft {
+        guard let draft = _drafts[id] else {
+            preconditionFailure("Unknown draft '\(id)'")
+        }
+        return draft
+    }
 
     // MARK: - Reservation
     

@@ -9,6 +9,11 @@ public struct Commit {
     /* Placeholder */
 }
 
+public struct CommitError: Error {
+    public let validation: [CompositeID:CompositeValidationError]
+}
+
+
 extension Design {
     /// `true` if the design has a pending transaction.
     ///
@@ -67,7 +72,7 @@ extension Design {
     ///
     @discardableResult
     public func commit(_ transaction: Transaction, appendHistory: Bool = true)
-    throws (CompositeValidationError) -> Commit
+    throws (CommitError) -> Commit
     {
         precondition(_transaction === transaction)
         precondition(transaction.state == .open)
@@ -76,8 +81,17 @@ extension Design {
 
         // 1. Validate
         // --------------------------------
+        var errors: [CompositeVersionID:CompositeValidationError] = [:]
         for draft in transaction.drafts {
-            try validate(draft)
+            do {
+                try validate(draft)
+            }
+            catch {
+                errors[draft.id] = error
+            }
+        }
+        guard errors.isEmpty else {
+            throw CommitError(validation: errors)
         }
         
         // 2. Insert new versions

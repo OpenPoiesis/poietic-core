@@ -14,17 +14,39 @@ extension Design {
     ///
     /// - Precondition: `compositeID` and `keepID` must exist in the design.
     /// 
-    public func prune(_ compositeID: CompositeID, keeping keepID: CompositeVersionID) {
+    @discardableResult
+    public func prune(_ compositeID: CompositeID, keeping keepID: CompositeVersionID) -> [CompositeVersionID] {
         guard let existingID = version(keepID)?.compositeID else {
             preconditionFailure("No composite \(compositeID)")
         }
         precondition(existingID == compositeID, "Composite and version mismatch for pruning")
 
+        var removed: [CompositeVersionID] = []
         for version in versions(of: compositeID) where version.id != keepID {
+            removeCompositeVersion(version.id)
+            removed.append(version.id)
+        }
+        
+        undoList.removeAll { removed.contains($0) }
+        redoList.removeAll { removed.contains($0) }
+
+        if let currentVersionID, removed.contains(currentVersionID) {
+            self.currentVersionID = keepID
+        }
+        return removed
+    }
+
+    public func removeComposite(_ id: CompositeID) {
+        guard _composites.contains(id) else {
+            preconditionFailure("Unknown composite ID \(id)")
+        }
+
+        let versions = self.versions(of: id)
+        for version in versions {
             removeCompositeVersion(version.id)
         }
     }
-
+    
     internal func removeCompositeVersion(_ id: CompositeVersionID) {
         guard let composite = _compositeVersions[id] else {
             preconditionFailure("Unknown composite version ID \(id)")
