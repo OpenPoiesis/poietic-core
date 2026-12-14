@@ -10,7 +10,7 @@ public struct Commit {
 }
 
 public struct CommitError: Error {
-    public let validation: [CompositeID:CompositeValidationError]
+    public let validation: [CompositeVersionID:CompositeValidationError]
 }
 
 

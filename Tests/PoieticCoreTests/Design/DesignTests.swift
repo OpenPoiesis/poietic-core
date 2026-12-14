@@ -156,6 +156,17 @@ import Testing
 
         #expect(design.currentVersionID == nil)
     }
+    
+    @Test func removeMainComposite() throws {
+        // NOTE: Change this test to removeRoot once we have roots
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+
+        #expect(design.mainCompositeID == draft.compositeID)
+        design.removeComposite(draft.compositeID)
+        #expect(design.mainCompositeID == nil)
+    }
 
     @Test func removeObject() throws {
         let transaction = design.beginTransaction()

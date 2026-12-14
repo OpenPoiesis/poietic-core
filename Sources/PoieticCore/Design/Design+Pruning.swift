@@ -21,6 +21,14 @@ extension Design {
         }
         precondition(existingID == compositeID, "Composite and version mismatch for pruning")
 
+        let replaceCurrent: Bool
+        if let currentVersionID, contains(version: currentVersionID, in: compositeID) {
+            replaceCurrent = true
+        }
+        else {
+            replaceCurrent = false
+        }
+        
         var removed: [CompositeVersionID] = []
         for version in versions(of: compositeID) where version.id != keepID {
             removeCompositeVersion(version.id)
@@ -30,7 +38,7 @@ extension Design {
         undoList.removeAll { removed.contains($0) }
         redoList.removeAll { removed.contains($0) }
 
-        if let currentVersionID, removed.contains(currentVersionID) {
+        if replaceCurrent {
             self.currentVersionID = keepID
         }
         return removed
@@ -44,6 +52,9 @@ extension Design {
         let versions = self.versions(of: id)
         for version in versions {
             removeCompositeVersion(version.id)
+        }
+        if mainCompositeID == id {
+            mainCompositeID = nil
         }
     }
     
