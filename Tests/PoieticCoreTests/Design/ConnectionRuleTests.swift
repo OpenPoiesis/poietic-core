@@ -44,8 +44,9 @@ import Testing
             // try checker.validate(edge: frozen.edge(e.objectID)!, in: frozen)
         }
         throws: {
-            guard let error = $0 as? CompositeValidationError,
-                  case let .edgeRuleViolation(objectID, violation) = error
+            guard let error = $0 as? CommitError,
+                  let validation = error.validation[draft.id],
+                  case let .edgeRuleViolation(objectID, violation) = validation
             else {
                 return false
             }

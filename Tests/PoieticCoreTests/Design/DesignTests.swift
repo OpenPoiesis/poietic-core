@@ -390,9 +390,9 @@ import Testing
         #expect {
             try design.commit(transaction)
         } throws: {
-            let error = try #require($0 as? CompositeValidationError,
-                                     "Error is not a CompositeValidationError")
-            guard case .constraintViolation(let violation) = error else {
+            let error = try #require($0 as? CommitError)
+            let validation = try #require(error.validation[draft.id])
+            guard case .constraintViolation(let violation) = validation else {
                 return false
             }
             return violation.objects.count == 2
