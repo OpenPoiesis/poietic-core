@@ -28,12 +28,21 @@ public final class Transaction {
     var _reservations: Set<PersistentID>
     var composites: [CompositeID] { _drafts.values.map {$0.compositeID} }
     var drafts: [CompositeDraft] { Array(_drafts.values) }
-    
-    internal init(design: Design) {
+    public internal(set) var base: HistoryPoint?
+    var historyState: HistoryPoint.State
+
+    internal init(design: Design, base: HistoryPoint? = nil) {
         self.design = design
         self._drafts = [:]
         self._reservations = Set()
         self.state = .open
+        self.base = base
+        if let base {
+            self.historyState = base.state
+        }
+        else {
+            self.historyState = [:]
+        }
     }
     
     func accept() {
@@ -127,6 +136,7 @@ public final class Transaction {
                                    compositeID: compositeID,
                                    versionID: versionID)
         _drafts[versionID] = draft
+        historyState[compositeID] = versionID
         return draft
     }
     
@@ -153,6 +163,7 @@ public final class Transaction {
                                    compositeID: compositeID,
                                    versionID: versionID)
         _drafts[versionID] = draft
+        historyState[compositeID] = versionID
         return draft
     }
     
@@ -189,6 +200,7 @@ public final class Transaction {
                                    objects: original.objects)
 
         _drafts[versionID] = draft
+        historyState[original.compositeID] = versionID
         return draft
     }
 }

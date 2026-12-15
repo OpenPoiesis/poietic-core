@@ -121,23 +121,20 @@ public class Design {
     ///
     var _transaction: Transaction? = nil
     
-    /// Chronological list of design versions.
-    ///
-    /// - SeeAlso: ``accept(_:appendHistory:)``,``redoList``, ``undo(to:)``, ``redo(to:)``
-    ///
-    public var versionHistory: [CompositeVersionID] {
-        guard let currentVersionID else {
-            return []
-        }
-        return undoList + [currentVersionID] + redoList
-    }
-    
+    var _history: History
+        
     /// ID of the current version from the history perspective.
     ///
     /// - Note: `currentVersionID` is guaranteed not to be `nil` when there is
     ///   a history.
     ///
-    public internal(set) var currentVersionID: CompositeVersionID?
+    public var currentVersionID: CompositeVersionID? {
+        guard let head = _history.head,
+              let main = mainCompositeID
+        else { return nil }
+        
+        return head.state[main]
+    }
 
     /// Get the current version of design composite.
     ///
@@ -149,22 +146,6 @@ public class Design {
               let composite = _compositeVersions[currentVersionID] else { return nil }
         return composite
     }
-
-    /// List of IDs of versions in chronological order of acceptance, that can be removed from
-    /// history.
-    ///
-    /// - SeeAlso: ``redoList``, ``undo(to:)``, ``redo(to:)``
-    ///
-    public internal(set) var undoList: [CompositeVersionID] = []
-
-    /// List of IDs of undone versions can be re-done.
-    ///
-    /// When a new version is appended to the version history, the list
-    /// of re-doable versions is emptied.
-    ///
-    /// - SeeAlso: ``undoList``, ``undo(to:)``, ``redo(to:)``
-    ///
-    public internal(set) var redoList: [CompositeVersionID] = []
 
     // MARK: - Creation
     /// Create a new design that conforms to the given metamodel.
@@ -189,8 +170,7 @@ public class Design {
         self._compositeVersions = RCTable()
         
         self._namedComposites = [:]
-        self.undoList = []
-        self.redoList = []
+        self._history = History()
         self.metamodel = metamodel
         self.identityManager = IdentityManager()
     }
@@ -298,7 +278,7 @@ public class Design {
     /// - SeeAlso: ``undo(to:)``, ``redo(to:)``, ``canRedo``
     ///
     public var canUndo: Bool {
-        return !undoList.isEmpty
+        return _history.canUndo
     }
 
     /// Flag whether the design has any re-doable versions.
@@ -306,9 +286,9 @@ public class Design {
     /// - SeeAlso: ``undo(to:)``, ``redo(to:)``, ``canUndo``
     ///
     public var canRedo: Bool {
-        return !redoList.isEmpty
+        return _history.canRedo
     }
-
+    
     /// Change the current version to `versionID` which is one of the previous
     /// versions in the undo history.
     ///
@@ -320,25 +300,9 @@ public class Design {
     /// - SeeAlso: ``redo(to:)``, ``canUndo``, ``canRedo``
     ///
     @discardableResult
-    public func undo(to versionID: CompositeVersionID? = nil) -> Bool {
-        guard !undoList.isEmpty else {
-            return false
-        }
-        
-        let actualVersionID = versionID ?? undoList.last!
-        guard let index = undoList.firstIndex(of: actualVersionID) else {
-            fatalError("Trying to undo to version \(actualVersionID), which does not exist in the history")
-        }
-
-        var suffix = undoList.suffix(from: index)
-
-        let newCurrentVersionID = suffix.removeFirst()
-
-        undoList = Array(undoList.prefix(upTo: index))
-        redoList = suffix + [currentVersionID!] + redoList
-
-        currentVersionID = newCurrentVersionID
-        return true
+    public func undo(to newHeadID: HistoryPointID? = nil) -> Bool {
+        precondition(_transaction == nil)
+        return _history.undo(to: newHeadID)
     }
     
     /// Change the current version to `versionID` which is one of the previously
@@ -355,25 +319,11 @@ public class Design {
     /// - SeeAlso: ``undo(to:)``, ``canUndo``, ``canRedo``
     ///
     @discardableResult
-    public func redo(to versionID: CompositeVersionID? = nil) -> Bool {
-        guard !redoList.isEmpty else {
-            return false
-        }
-        
-        let actualVersionID = versionID ?? redoList.first!
-
-        guard let index = redoList.firstIndex(of: actualVersionID) else {
-            fatalError("Trying to redo to version \(actualVersionID), which does not exist in the history")
-        }
-        var prefix = redoList.prefix(through: index)
-
-        let newCurrentVersionID = prefix.removeLast()
-        undoList = undoList + [currentVersionID!] + prefix
-        let after = redoList.index(after: index)
-        redoList = Array(redoList.suffix(from: after))
-        currentVersionID = newCurrentVersionID
-        return true
+    public func redo(to newHeadID: HistoryPointID? = nil) -> Bool {
+        precondition(_transaction == nil)
+        return _history.redo(to: newHeadID)
     }
+
     
     /// Check constraints for the given version.
     ///

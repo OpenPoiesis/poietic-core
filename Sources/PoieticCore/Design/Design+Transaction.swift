@@ -5,8 +5,11 @@
 //  Created by Stefan Urbanek on 12/12/2026.
 //
 
-public struct Commit {
-    /* Placeholder */
+
+public enum CommitResult {
+    case historyPoint(HistoryPoint)
+    case contentOnly
+    case noChanges
 }
 
 public struct CommitError: Error {
@@ -22,7 +25,7 @@ extension Design {
     // TODO: Alternative names: begin(), beginTransaction()
     public func beginTransaction() -> Transaction {
         precondition(_transaction == nil)
-        let trans = Transaction(design: self)
+        let trans = Transaction(design: self, base: _history.head)
         self._transaction = trans
         return trans
     }
@@ -72,13 +75,13 @@ extension Design {
     ///
     @discardableResult
     public func commit(_ transaction: Transaction, appendHistory: Bool = true)
-    throws (CommitError) -> Commit
+    throws (CommitError) -> CommitResult
     {
         precondition(_transaction === transaction)
         precondition(transaction.state == .open)
         // FIXME: Remove this precondition once we support multi-composite transactions
         precondition(transaction.drafts.count <= 1)
-
+        
         // 1. Validate
         // --------------------------------
         var errors: [CompositeVersionID:CompositeValidationError] = [:]
@@ -97,30 +100,26 @@ extension Design {
         // 2. Insert new versions
         // --------------------------------
 
-        var last: CompositeVersion? = nil
         for draft in transaction.drafts {
             let version = CompositeVersion(compositeID: draft.compositeID,
                                            versionID: draft.id,
                                            objects: draft.objects)
             unsafeInsert(version)
-            last = version
         }
 
         // 3. Append history
         // --------------------------------
-        if let last {
-            if appendHistory {
-                // TODO: This is for backward compatibility. Remove once we have first-class Commit object
-                if let currentVersionID {
-                    undoList.append(currentVersionID)
-                }
-                for id in redoList {
-                    removeCompositeVersion(id)
-                }
-                redoList.removeAll()
-            }
+        let point: HistoryPoint?
+        if appendHistory {
+            let pointID = identityManager.reserveNew(type: .historyPoint)
 
-            currentVersionID = last.id
+            point = _history.record(id: pointID,
+                                    base: transaction.base,
+                                    state: transaction.historyState)
+            identityManager.use(reserved: pointID)
+        }
+        else {
+            point = nil
         }
         
         // 6. Finalise
@@ -129,7 +128,13 @@ extension Design {
         transaction.accept()
         self._transaction = nil
 
-        return Commit()
+        if let point {
+            return .historyPoint(point)
+        }
+        else {
+            return .contentOnly
+        }
+        // TODO: return .noChanges when drafts is empty
     }
 
     /// Unsafely create a named composite.

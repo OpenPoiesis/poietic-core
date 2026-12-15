@@ -28,10 +28,7 @@ public final class Composite: CustomStringConvertible, RCTableElement {
 public final class CompositeVersion: CompositeContent, RCTableElement {
     // TODO: [QUESTION] Is it worth to add per-trait and per-type index?
 
-    /// Design to which the composite version belongs.
-    ///
-// FIXME: [REMOVED]    public unowned let design: Design
-    
+    // TODO: Add reference original version (from which this one was derived to track changes)
     public let compositeID: CompositeID
     
     /// ID of the composite version.

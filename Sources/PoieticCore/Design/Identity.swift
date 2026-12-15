@@ -10,14 +10,16 @@ public enum IdentityKind: Sendable, CustomStringConvertible {
     case objectVersion
     case composite
     case compositeVersion
+    case historyPoint
     case port
-    
+
     public var description: String {
         switch self {
         case .object: "object"
         case .objectVersion: "objectVersion"
         case .composite: "composite"
         case .compositeVersion: "compositeVersion"
+        case .historyPoint: "historyPoint"
         case .port: "port"
         }
     }
@@ -90,5 +92,5 @@ public typealias CompositeVersionID = PersistentID
 // TODO: New identities (reservation)
 public typealias CompositeID = PersistentID
 public typealias PortID = PersistentID
-public typealias CommitID = PersistentID
+public typealias HistoryPointID = PersistentID
 
