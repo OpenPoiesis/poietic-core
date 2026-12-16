@@ -131,7 +131,7 @@ class RawDesignV0_1: Codable, RawDesignConvertible {
         let planes: [RawComposite] = self.frames.map { $0.asRaw() }
 
         var roots: [String:RawEntityID] = [:]
-        if planes.isEmpty {
+        if !planes.isEmpty {
             roots["main"] = Self.MainCompositeID
         }
         

@@ -152,7 +152,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
     public enum DesignError: Error, Equatable, Sendable, CustomStringConvertible {
         case missingCurrentPlane
         case namedReferenceTypeMismatch(String)
-        case unknownPlaneID(RawEntityID)
+        case unknownCompositeVersion(RawEntityID)
         case unknownHistoryHead(RawEntityID)
         case missingHistoryHead
         case unknownRedoPoint(RawEntityID)
@@ -162,7 +162,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             switch self {
             case .missingCurrentPlane: "Current plane property is not specified in the raw design"
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
-            case .unknownPlaneID(let id): "Unknown plane ID '\(id)'"
+            case .unknownCompositeVersion(let id): "Unknown plane ID '\(id)'"
             case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"
             case .unknownHistoryHead(let id): "Unknown history head \(id)"
             case .missingHistoryHead: "Missing history head"

@@ -158,19 +158,19 @@ extension DesignLoader {
     }
     
     struct CompositeResolution {
-        let planes: [ResolvedComposite]
+        let composites: [ResolvedComposite]
     }
     
     /// All snapshots in the loading batch (from raw design or list of raw snapshots) that have
     /// all references resolved.
     ///
     struct ObjectResolution {
-        let objectSnapshots: [ResolvedObjectVersion]
+        let objects: [ResolvedObjectVersion]
         let identities: IdentityResolution
-        
-        subscript(id: ObjectVersionID) -> ResolvedObjectVersion? {
-            guard let index = identities.versionToObjectMap[id] else { return nil }
-            return objectSnapshots[index]
-        }
+//        
+//        subscript(id: ObjectVersionID) -> ResolvedObjectVersion? {
+//            guard let index = identities.versionToObjectMap[id] else { return nil }
+//            return objects[index]
+//        }
     }
 }

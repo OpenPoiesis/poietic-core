@@ -170,7 +170,7 @@ public class DesignLoader {
             snapshotMap[snapshot.versionID] = snapshot
         }
 
-        try insertComposites(resolvedComposites.planes, objectVersionMap: snapshotMap, into: design)
+        try insertComposites(resolvedComposites.composites, objectVersionMap: snapshotMap, into: design)
 
         design._history = resolvedHistory
         
@@ -192,32 +192,42 @@ public class DesignLoader {
     /// - If the raw design has no planes: All snapshots will be treated as snapshot of a single plane.
     ///
     @discardableResult
-    public func load(_ rawDesign: RawDesign,
+    public func load(_ raw: RawDesign,
                      into plane: CompositeDraft,
                      identityStrategy: IdentityStrategy = .preserveOrCreate)
     throws (DesignLoaderError) -> [ObjectID]
     {
         var snapshots: [RawObject] = []
-        
-        if let currentFrameID = rawDesign.currentPlaneID {
-            guard let planeIndex = rawDesign.planes.firstIndex(where: { $0.id == currentFrameID }) else {
-                throw .design(.unknownPlaneID(currentFrameID))
+       
+        if let mainID = raw.roots["main"],
+           let history = raw.history,
+           let head = history.head
+        {
+            // TODO: This is slightly convoluted way to find "current main composite version"
+            guard let point = history.points.first(where: { $0.id == head }),
+                  let versionID = point.state[mainID]
+            else {
+                // TODO: Throw no head in history
+                throw .design(.missingHistoryHead)
             }
+            guard let compositeIndex = raw.composites.firstIndex(where: { $0.versionID == versionID }) else {
+                throw .design(.unknownHistoryHead(versionID))
+            }
+            let composite = raw.composites[compositeIndex]
             
-            let currentPlane = rawDesign.planes[planeIndex]
-            
-            for snapshotID in currentPlane.members {
-                guard let snapshot = rawDesign.first(snapshotWithID: snapshotID) else {
-                    throw .item(.planes, planeIndex, .unknownID(snapshotID))
+            for objectVersionID in composite.members {
+                guard let index = raw.objects.firstIndex(where: { $0.versionID == objectVersionID}) else {
+                    throw .item(.composites, compositeIndex, .unknownID(objectVersionID))
                 }
-                snapshots.append(snapshot)
+                let object = raw.objects[index]
+                snapshots.append(object)
             }
         }
+        else if raw.composites.isEmpty {
+            snapshots = raw.objects
+        }
         else {
-            guard rawDesign.composites.isEmpty else {
-                throw .design(.missingCurrentPlane)
-            }
-            snapshots = rawDesign.snapshots
+            throw .design(.missingHistoryHead)
         }
         return try load(snapshots, into: plane, identityStrategy: identityStrategy)
     }
@@ -252,53 +262,48 @@ public class DesignLoader {
     ///
     @discardableResult
     internal func load(_ rawObjects: [RawObject],
-                       into plane: CompositeDraft,
+                       into draft: CompositeDraft,
                        identityStrategy: IdentityStrategy = .requireProvided)
     throws (DesignLoaderError) -> [ObjectID] {
-        let identityResolution: DesignLoader.IdentityResolution
-        
         let rawDesign = RawDesign(objects: rawObjects)
-
-        let validationResolution = try validate(
-            rawDesign: rawDesign,
-            identityManager: plane.transaction.design.identityManager
-        )
+        let identityManager = draft.transaction.design.identityManager
+        
+        try validate(rawDesign: rawDesign)
         
         // FIXME: [IMPORTANT] Release reservations from here:
-        identityResolution = try resolveIdentities(
-            resolution: validationResolution,
+        let identities = try resolveIdentities(
+            rawDesign: rawDesign,
+            identityManager: identityManager,
             identityStrategy: identityStrategy,
-            unavailableIDs: Set(plane.objectIDs)
+            unavailableIDs: Set(draft.objectIDs)
         )
-        
-        let objectResolution = try resolveObjectVersions(
-            resolution: validationResolution,
-            identities: identityResolution
-        )
+
+        let resolvedObjects = try resolveObjectVersions(rawDesign: rawDesign, identities: identities)
         
         // Validate duplicates of object ID within all snapshots. Design is considered single-plane
         var seen: Set<ObjectID> = Set()
-        for (i, snapshot) in objectResolution.objectSnapshots.enumerated() {
-            guard !seen.contains(snapshot.objectID) else {
+        for (i, object) in resolvedObjects.objects.enumerated() {
+            guard !seen.contains(object.objectID) else {
                 throw .item(.objects, i, .duplicateObject(i))
             }
-            seen.insert(snapshot.objectID)
+            seen.insert(object.objectID)
         }
 
-        let snapshots = try createObjects(resolution: objectResolution)
-        
+        let objectVersions = try createObjects(resolution: resolvedObjects)
         // FIXME: [IMPORTANT] Release reservations above ^^ to here.
 
-        plane.unsafeInsert(snapshots, reservations: snapshotResolution.identities.reserved)
+        // identities.reserved contains only identities of rawObjects.
+        // See above: we created a new raw design
+        draft.unsafeInsert(objectVersions, reservations: identities.reserved)
         
         do {
             // TODO: [WIP] Is this needed? The caller is validating the plane anyway before accept().
-            try StructuralValidator.validate(objects: snapshots, in: plane)
+            try StructuralValidator.validate(objects: objectVersions, in: draft)
         }
         catch {
-            throw .item(.planes, 0, .brokenStructuralIntegrity(error))
+            throw .item(.composites, 0, .brokenStructuralIntegrity(error))
         }
-        return snapshots.map { $0.objectID }
+        return objectVersions.map { $0.objectID }
     }
     
     // MARK: - Finalise

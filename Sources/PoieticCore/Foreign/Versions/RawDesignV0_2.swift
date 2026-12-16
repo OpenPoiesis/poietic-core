@@ -101,7 +101,7 @@ class RawDesignV0_2: Decodable, RawDesignConvertible {
         let planes: [RawComposite] = self.planes.map { $0.asRaw() }
 
         var roots: [String:RawEntityID] = [:]
-        if planes.isEmpty {
+        if !planes.isEmpty {
             roots["main"] = Self.MainCompositeID
         }
         

@@ -33,7 +33,7 @@ extension DesignLoader { // Object snapshots
             index += 1
         }
 
-        return ObjectResolution(objectSnapshots: snapshots, identities: identities)
+        return ObjectResolution(objects: snapshots, identities: identities)
     }
 
     internal func resolveObjectVersion(
@@ -101,7 +101,7 @@ extension DesignLoader { // Object snapshots
     {
         var result: [ObjectVersion] = []
         
-        for (i, resolvedObject) in resolution.objectSnapshots.enumerated() {
+        for (i, resolvedObject) in resolution.objects.enumerated() {
             do {
                 let version = try createObject(resolvedObject)
                 result.append(version)

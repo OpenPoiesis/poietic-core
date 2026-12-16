@@ -113,12 +113,18 @@ struct _MakeshiftPersistentDesign: Codable, RawDesignConvertible {
         let snapshots = self.snapshots.map { $0.asRawSnapshot() }
         let planes = self.frames.map { $0.asRawFrame() }
 
+        var roots: [String:RawEntityID] = [:]
+        if !planes.isEmpty {
+            roots["main"] = Self.MainCompositeID
+        }
+
         let result = RawDesign(
             metamodelName: self.metamodel,
             metamodelVersion: nil,
             objects: snapshots,
             composites: planes,
-            history: rawHistory()
+            history: rawHistory(),
+            roots: roots
         )
 
         return result
