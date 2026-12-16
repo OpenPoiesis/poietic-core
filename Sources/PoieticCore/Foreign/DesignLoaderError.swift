@@ -63,6 +63,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
 
     // TODO: Do we still need this?
     public enum CollectionError: Error, Equatable, Sendable, CustomStringConvertible {
+        
         public var description: String {
             "unknown error"
         }
@@ -91,7 +92,9 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
 
         // Other
         case duplicateName(String)
-        
+        case duplicateSequence(Int)
+        case unknownBaseHistoryPoint(RawEntityID)
+
         public var description: String {
             switch self {
             case let .unknownEntityType(type): "Unknown design entity type '\(type)'"
@@ -113,6 +116,9 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case let .brokenStructuralIntegrity(error): "Broken structural integrity: \(error)"
 
             case let .duplicateName(name): "Duplicate name '\(name)'"
+                
+            case let .duplicateSequence(seq): "Duplicate sequence number \(seq)"
+            case let .unknownBaseHistoryPoint(id): "Unknown base history point \(id)"
             }
         }
         
@@ -137,6 +143,8 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case .brokenStructuralIntegrity(_): "The loaded batch is either of a different version, different metamodel or it is corrupted"
 
             case .duplicateName(_): nil
+            case .duplicateSequence(_): nil
+            case .unknownBaseHistoryPoint(_): nil
             }
         }
 
@@ -147,16 +155,28 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case missingCurrentPlane
         case namedReferenceTypeMismatch(String)
         case unknownPlaneID(RawEntityID)
-        
+        case unknownHistoryHead(RawEntityID)
+        case missingHistoryHead
+        case unknownRedoPoint(RawEntityID)
+
         public var description: String {
             switch self {
             case .missingCurrentPlane: "Current plane property is not specified in the raw design"
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
             case .unknownPlaneID(let id): "Unknown plane ID '\(id)'"
+            case .unknownHistoryHead(let id): "Unknown history head \(id)"
+            case .missingHistoryHead: "Missing history head"
+            case .unknownRedoPoint(let id): "Unknown redo point \(id)"
             }
         }
         
-        public var hint:String? { nil }
+        public var hint:String? {
+            switch self {
+            case .missingHistoryHead: "Non-empty history requires a head"
+            default: nil
+            }
+            
+        }
 
     }
 }

@@ -6,32 +6,6 @@
 //
 
 extension DesignLoader {
-    /// Stage 1 context: Validated raw design.
-    ///
-    /// Used as input for validation.
-    ///
-    /// Next stage: ``ReservationContext``.
-    ///
-    struct ValidationResolution {
-        // TODO: Include translated object types for named references and lists
-        let identityManager: IdentityManager
-        /// Validated raw snapshots, no duplicate IDs.
-        let objects: [RawObject]
-        /// Validated raw planes, no duplicate IDs.
-        let composites: [RawComposite]
-        let historyPoints: [RawHistoryPoint]
-
-        internal init(identityManager: IdentityManager,
-                      objects: [RawObject] = [],
-                      composites: [RawComposite] = [],
-                      historyPoints: [RawHistoryPoint] = []) {
-            self.identityManager = identityManager
-            self.objects = objects
-            self.composites = composites
-            self.historyPoints = historyPoints
-        }
-    }
-  
     /// Context used during identity reservation.
     ///
     /// Result will be finalised as ``IdentityResolution``.
@@ -87,11 +61,14 @@ extension DesignLoader {
         let objectIdentities: [ObjectIdentity]
         let historyPointIDs: [HistoryPointID]
 
+        // Caches/computed
         /// Mapping between snapshot ID and its index in the list of snapshots.
         ///
         /// This is used for plane content resolution and for error reporting.
         ///
         let versionToObjectMap: [ObjectVersionID:ObjectID]
+        let versionToCompositeMap: [CompositeVersionID:CompositeID]
+        let compositeIDs: Set<CompositeID>
 
         internal init(reserved: [PersistentID],
                       rawIDMap: [RawEntityID : PersistentID],
@@ -104,15 +81,23 @@ extension DesignLoader {
             self.compositeIdentities = compositeIdentities
             self.objectIdentities = objectIdentities
             self.historyPointIDs = historyPointIDs
-//            self.objectVersionIndex = objectVersionIndex
-//            // Create snapshot index – used for resolving planes
-            var map: [ObjectVersionID:ObjectID] = [:]
+
+            var objMap: [ObjectVersionID:ObjectID] = [:]
             for identity in objectIdentities {
-                // Validation failed
-                assert(map[identity.versionID] == nil, "Duplicate object version ID \(identity.versionID)")
-                map[identity.versionID] = identity.objectID
+                assert(objMap[identity.versionID] == nil, "Duplicate object version ID \(identity.versionID)")
+                objMap[identity.versionID] = identity.objectID
             }
-            self.versionToObjectMap = map
+            self.versionToObjectMap = objMap
+
+            var compIDs: Set<CompositeID> = Set()
+            var compMap: [CompositeVersionID:CompositeID] = [:]
+            for identity in compositeIdentities {
+                assert(compMap[identity.versionID] == nil, "Duplicate composite version ID \(identity.versionID)")
+                compMap[identity.versionID] = identity.compositeID
+                compIDs.insert(identity.compositeID)
+            }
+            self.versionToCompositeMap = compMap
+            self.compositeIDs = compIDs
         }
 
         subscript(foreignID: RawEntityID) -> PersistentID? {

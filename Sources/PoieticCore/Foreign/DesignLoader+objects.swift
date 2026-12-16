@@ -7,17 +7,17 @@
 
 extension DesignLoader { // Object snapshots
     internal func resolveObjectVersions(
-        resolution: ValidationResolution,
+        rawDesign: RawDesign,
         identities: IdentityResolution
     ) throws (DesignLoaderError) -> ObjectResolution
     {
         // Sanity check
-        assert(identities.objectIdentities.count == resolution.objects.count)
+        assert(identities.objectIdentities.count == rawDesign.objects.count)
         
         var snapshots: [ResolvedObjectVersion] = []
         
         var index: Int = 0
-        for (identity, rawSnapshot) in zip(identities.objectIdentities, resolution.objects) {
+        for (identity, rawSnapshot) in zip(identities.objectIdentities, rawDesign.objects) {
             let snapshot: ResolvedObjectVersion
             do {
                 snapshot = try resolveObjectVersion(

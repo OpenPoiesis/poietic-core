@@ -10,16 +10,18 @@ extension DesignLoader {
     ///
     /// The method validates:
     ///
-    /// - Whether the object snapshot IDs and plane IDs, if provided, are unique
+    /// - Whether the object version IDs are unique
+    /// - Whether the composite version IDs are unique
+    /// - Whether the history point IDs are unique
     ///
-    /// - Returns: Validated context that is meant to be used as an input for identity resolution.
+    /// - Throws: ``DesignLoaderError`` when validation fails.
     /// - Note: This is just preliminary validation required for identity resolution, it does not
     ///         validate structural integrity. It is not possible to validate structural integrity
     ///         at this stage, because we do not have all necessary information about object
     ///         references.
     ///
     internal func validate(rawDesign: RawDesign, identityManager: IdentityManager)
-        throws (DesignLoaderError) -> ValidationResolution
+        throws (DesignLoaderError)
     {
         // 1. Validate duplicate IDs.
         var seen: Set<RawEntityID> = Set()
@@ -49,12 +51,6 @@ extension DesignLoader {
                 seen.insert(id)
             }
         }
-        
-        return ValidationResolution(identityManager: identityManager,
-                                    objects: rawDesign.objects,
-                                    composites: rawDesign.composites,
-                                    historyPoints: rawDesign.history?.points ?? [])
-        
     }
 
 }

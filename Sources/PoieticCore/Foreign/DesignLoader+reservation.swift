@@ -35,34 +35,37 @@ extension DesignLoader { // Reservation of identities
     /// Orphaned snapshots will be ignored. Objects with orphaned object identity will be preserved.
     ///
     /// - Precondition: The context must be in the initialization phase.
-    internal func resolveIdentities(resolution: ValidationResolution,
+    internal func resolveIdentities(rawDesign: RawDesign,
+                                    identityManager: IdentityManager,
                                     identityStrategy: IdentityStrategy,
                                     unavailableIDs: Set<PersistentID> = Set())
         throws (DesignLoaderError) -> IdentityResolution
     {
         var reservation = ReservationContext(unavailableIDs: unavailableIDs)
         
+        let historyPoints: [RawHistoryPoint] = rawDesign.history?.points ?? []
+        
         let collections = [
             IdentityCollection(kind: .compositeVersion,
                                uniqueness: .unique,
                                collection: .composites,
-                               rawIDs: resolution.composites.map(\.versionID)),
+                               rawIDs: rawDesign.composites.map(\.versionID)),
             IdentityCollection(kind: .composite,
                                uniqueness: .shared,
                                collection: .composites,
-                               rawIDs: resolution.composites.map(\.compositeID)),
+                               rawIDs: rawDesign.composites.map(\.compositeID)),
             IdentityCollection(kind: .objectVersion,
                                uniqueness: .unique,
                                collection: .objects,
-                               rawIDs: resolution.objects.map(\.versionID)),
+                               rawIDs: rawDesign.objects.map(\.versionID)),
             IdentityCollection(kind: .object,
                                uniqueness: .shared,
                                collection: .objects,
-                               rawIDs: resolution.objects.map(\.objectID)),
+                               rawIDs: rawDesign.objects.map(\.objectID)),
             IdentityCollection(kind: .historyPoint,
                                uniqueness: .unique,
                                collection: .history,
-                               rawIDs: resolution.historyPoints.map(\.id)),
+                               rawIDs: historyPoints.map(\.id)),
         ]
         
         // Reservation Phase 1: Reserve those IDs we can
@@ -73,11 +76,11 @@ extension DesignLoader { // Reservation of identities
             case .preserveOrCreate:
                 reserveAvailable(collection,
                                  reservation: &reservation,
-                                 identityManager: resolution.identityManager)
+                                 identityManager: identityManager)
             case .requireProvided:
                 try reserveRequired(collection,
                                     reservation: &reservation,
-                                    identityManager: resolution.identityManager)
+                                    identityManager: identityManager)
             }
         }
         
@@ -88,7 +91,7 @@ extension DesignLoader { // Reservation of identities
                 ids: collection.rawIDs,
                 type: collection.kind,
                 reservation: &reservation,
-                identityManager: resolution.identityManager
+                identityManager: identityManager
             )
             assert(resolved[collection.kind] == nil)
             resolved[collection.kind] = ids

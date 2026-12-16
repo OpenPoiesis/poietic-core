@@ -129,18 +129,39 @@ class RawDesignV0_1: Codable, RawDesignConvertible {
     func asRawDesign() -> RawDesign {
         let snapshots: [RawObject] = snapshots.map { $0.asRaw() }
         let planes: [RawComposite] = self.frames.map { $0.asRaw() }
-        let systemRefs: [RawNamedReference] = self.systemReferences.map { $0.asRaw() }
-        let systemLists: [RawNamedList] = self.systemLists.map { $0.asRaw() }
 
         let result = RawDesign(
             metamodelName: self.metamodelName,
             metamodelVersion: self.metamodelVersion,
             objects: snapshots,
             composites: planes,
-            namedReferences: systemRefs,
-            namedLists: systemLists
+            history: rawHistory()
         )
         return result
+    }
+    
+    func rawHistory() -> RawHistory? {
+        let ref = self.systemReferences.first {
+            $0.name == "current_frame" && $0.type == "frame"
+        }
+        // History can not exist without current composite (ex-plane)
+        guard let ref else { return nil }
+        
+        let currentID = ref.id
+
+        let undoList = self.systemLists.first {
+            $0.name == "undo" && $0.itemType == "frame"
+        }?.ids ?? []
+        
+        let redoList = self.systemLists.first {
+            $0.name == "redo" && $0.itemType == "frame"
+        }?.ids ?? []
+
+        let history = RawHistory(legacyComposite: Self.MainCompositeID,
+                                 current: currentID,
+                                 undo: undoList,
+                                 redo: redoList)
+        return history
     }
     
 }

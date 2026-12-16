@@ -19,8 +19,7 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
     let composites: [RawCompositeV0_3]
     // let changesets: [RawChangesetV0_3]
 
-    let head: RawEntityID?
-    let historyPoints: [RawHistoryPointV0_3]
+    let history: RawHistoryV0_3?
     let roots: [String:RawEntityID]
     
     enum CodingKeys: String, CodingKey {
@@ -30,8 +29,7 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
         case objects
         case composites
         case roots
-        case head
-        case historyPoints = "history"
+        case history
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -51,9 +49,8 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
         }
 
         // History
-        try container.encodeIfPresent(head, forKey: .head)
-        if !historyPoints.isEmpty {
-            try container.encode(historyPoints, forKey: .historyPoints)
+        if let history, !history.points.isEmpty {
+            try container.encode(history, forKey: .history)
         }
     }
     
@@ -76,7 +73,6 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
             self.metamodelVersion = nil
         }
         
-        self.head = try container.decodeIfPresent(RawEntityID.self, forKey: .head)
         if let objects = try container.decodeIfPresent([RawObjectV0_3].self, forKey: .objects) {
             self.objects = objects
         }
@@ -95,12 +91,7 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
         else {
             self.roots = [:]
         }
-        if let history = try container.decodeIfPresent([RawHistoryPointV0_3].self, forKey: .historyPoints) {
-            self.historyPoints = history
-        }
-        else {
-            self.historyPoints = []
-        }
+        self.history = try container.decodeIfPresent(RawHistoryV0_3.self, forKey: .history)
     }
     
     // -- MARK: RawDesignConvertible
@@ -123,15 +114,13 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
         fatalError("Not implemented")
         let objects: [RawObject] = objects.map { $0.asRaw() }
         let composites: [RawComposite] = self.composites.map { $0.asRaw() }
-        let history: [RawHistoryPoint] = self.historyPoints.map { $0.asRaw() }
-        
+       
         let result = RawDesign(
             metamodelName: self.metamodelName,
             metamodelVersion: self.metamodelVersion,
             objects: objects,
             composites: composites,
-            head: self.head,
-            history: history
+            history: self.history?.asRaw()
         )
         return result
     }
@@ -248,17 +237,44 @@ struct RawTopologyV0_3: Equatable {
     }
 }
 
-public struct RawHistoryPointV0_3: Codable {
-    public var id: RawEntityID? = nil
-    public var sequence: Int? = nil
-    public var selection: [RawEntityID:RawEntityID] = [:]
+class RawHistoryV0_3: Codable {
+    let head: RawEntityID
+    let points: [RawHistoryPointV0_3]
+    let redoList: [RawEntityID]
 
-    public init(id: RawEntityID? = nil, sequence: Int? = nil, selection: [RawEntityID : RawEntityID] = [:]) {
+    enum CodingKeys: String, CodingKey {
+        case head
+        case points
+        case redoList = "redo"
+    }
+
+    init(head: RawEntityID, points: [RawHistoryPointV0_3], redoList: [RawEntityID]) {
+        self.head = head
+        self.points = points
+        self.redoList = redoList
+    }
+    
+    func asRaw() -> RawHistory {
+        return RawHistory(
+            points: self.points.map { $0.asRaw() },
+            head: head,
+            redo: redoList
+        )
+    }
+}
+
+struct RawHistoryPointV0_3: Codable {
+    let id: RawEntityID?
+    let sequence: Int?
+    let selection: [RawEntityID:RawEntityID]
+
+    init(id: RawEntityID? = nil, sequence: Int? = nil, selection: [RawEntityID : RawEntityID] = [:]) {
         self.id = id
         self.sequence = sequence
         self.selection = selection
     }
-    public func asRaw() -> RawHistoryPoint {
+    
+    func asRaw() -> RawHistoryPoint {
         return RawHistoryPoint(
             id: id, sequence: sequence, selection: selection
         )

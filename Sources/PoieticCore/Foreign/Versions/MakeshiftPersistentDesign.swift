@@ -113,15 +113,12 @@ struct _MakeshiftPersistentDesign: Codable, RawDesignConvertible {
         let snapshots = self.snapshots.map { $0.asRawSnapshot() }
         let planes = self.frames.map { $0.asRawFrame() }
 
-        let history = rawHistory()
-
         let result = RawDesign(
             metamodelName: self.metamodel,
             metamodelVersion: nil,
             objects: snapshots,
             composites: planes,
-            head: history?.head,
-            history: history?.points ?? []
+            history: rawHistory()
         )
 
         return result

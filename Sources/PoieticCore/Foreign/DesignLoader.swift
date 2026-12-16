@@ -142,16 +142,14 @@ public class DesignLoader {
 
         // 1. Validate
         // -----------
-        let validationResolution = try validate(
-            rawDesign: rawDesign,
-            identityManager: design.identityManager
-        )
+        try validate(rawDesign: rawDesign, identityManager: design.identityManager)
 
         // 2. Resolve identities
         // ---------------------
 
         let identities = try resolveIdentities(
-            resolution: validationResolution,
+            rawDesign: rawDesign,
+            identityManager: design.identityManager,
             identityStrategy: .requireProvided
         )
         
@@ -161,17 +159,17 @@ public class DesignLoader {
         let roots = try resolveRoots(rawDesign: rawDesign, identities: identities)
 
         let resolvedObjects = try resolveObjectVersions(
-            resolution: validationResolution,
+            rawDesign: rawDesign,
             identities: identities,
         )
 
         let resolvedComposites = try resolveComposites(
-            resolution: validationResolution,
+            rawDesign: rawDesign,
             identities: identities,
         )
         
         let resolvedHistory = try resolveHistory(
-            resolution: validationResolution,
+            rawDesign: rawDesign,
             identities: identities
         )
         
@@ -190,9 +188,7 @@ public class DesignLoader {
             into: design
         )
 
-        try appendHistory(resolvedHistory, into: design)
-        
-        // FIXME: [IMPORTANT] We need guarantee that the raw design corresponds to the identity reservations
+        design._history = resolvedHistory
         
         try finaliseDesign(design: design, roots: roots)
         
@@ -323,16 +319,16 @@ public class DesignLoader {
     
     // MARK: - Planes
     
-    internal func resolveComposites(resolution: ValidationResolution,
+    internal func resolveComposites(rawDesign: RawDesign,
                                     identities: IdentityResolution)
     throws (DesignLoaderError) -> CompositeResolution
     {
-        assert(resolution.composites.count == identities.compositeIdentities.count)
+        assert(rawDesign.composites.count == identities.compositeIdentities.count)
         
         var resolvedComposites: [ResolvedComposite] = []
         
         var index = 0
-        for (identity, rawComposite) in zip(identities.compositeIdentities, resolution.composites) {
+        for (identity, rawComposite) in zip(identities.compositeIdentities, rawDesign.composites) {
             let ids: [ObjectVersionID]
             
             do {
@@ -378,10 +374,6 @@ public class DesignLoader {
             ids.append(objectVersionID)
         }
         return ids
-    }
-    
-    func resolveHistory() -> History {
-        fatalError("not implemented")
     }
     
     internal func insertPlanes(resolvedPlanes: [ResolvedComposite],
