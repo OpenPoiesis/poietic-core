@@ -42,6 +42,12 @@ extension DesignLoader { // Reservation of identities
         throws (DesignLoaderError) -> IdentityResolution
     {
         var reservation = ReservationContext(unavailableIDs: unavailableIDs)
+        var completed = false
+        defer {
+            if !completed {
+                identityManager.freeReservations(reservation.reserved)
+            }
+        }
         
         let historyPoints: [RawHistoryPoint] = rawDesign.history?.points ?? []
         
@@ -110,13 +116,15 @@ extension DesignLoader { // Reservation of identities
         let compositeIdentities = zip(compositeVersionIDs, compositeIDs).map { CompositeIdentity(versionID: $0.0, compositeID: $0.1)}
         let objectIdentities = zip(objectVersionIDs, objectIDs).map { ObjectIdentity(versionID: $0.0, objectID: $0.1)}
 
-        return IdentityResolution(
+        let result = IdentityResolution(
             reserved: reservation.reserved,
             rawIDMap: reservation.rawIDMap,
             compositeIdentities: compositeIdentities,
             objectIdentities: objectIdentities,
             historyPointIDs: historyPointIDs
         )
+        completed = true
+        return result
     }
    
     internal func reserveAvailable(

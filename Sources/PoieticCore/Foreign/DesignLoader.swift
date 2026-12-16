@@ -203,21 +203,20 @@ public class DesignLoader {
            let history = raw.history,
            let head = history.head
         {
-            // TODO: This is slightly convoluted way to find "current main composite version"
-            guard let point = history.points.first(where: { $0.id == head }),
-                  let versionID = point.state[mainID]
-            else {
-                // TODO: Throw no head in history
-                throw .design(.missingHistoryHead)
+            guard let point = history.points.first(where: { $0.id == head }) else {
+                throw .design(.unknownHistoryHead(head))
+            }
+            guard let versionID = point.state[mainID] else {
+                throw .design(.missingCurrentMainVersion(mainID))
             }
             guard let compositeIndex = raw.composites.firstIndex(where: { $0.versionID == versionID }) else {
-                throw .design(.unknownHistoryHead(versionID))
+                throw .design(.unknownCompositeVersion(versionID))
             }
             let composite = raw.composites[compositeIndex]
             
             for objectVersionID in composite.members {
                 guard let index = raw.objects.firstIndex(where: { $0.versionID == objectVersionID}) else {
-                    throw .item(.composites, compositeIndex, .unknownID(objectVersionID))
+                    throw .item(.composites, compositeIndex, .unknownObjectVersionID(objectVersionID))
                 }
                 let object = raw.objects[index]
                 snapshots.append(object)
@@ -225,6 +224,12 @@ public class DesignLoader {
         }
         else if raw.composites.isEmpty {
             snapshots = raw.objects
+        }
+        else if raw.roots["main"] == nil {
+            throw .design(.missingMainRoot)
+        }
+        else if raw.history == nil {
+            throw .design(.missingHistory)
         }
         else {
             throw .design(.missingHistoryHead)
@@ -270,13 +275,22 @@ public class DesignLoader {
         
         try validate(rawDesign: rawDesign)
         
-        // FIXME: [IMPORTANT] Release reservations from here:
+        // resolveIdentities cleans up its own reservations if it fails.
         let identities = try resolveIdentities(
             rawDesign: rawDesign,
             identityManager: identityManager,
             identityStrategy: identityStrategy,
             unavailableIDs: Set(draft.objectIDs)
         )
+
+        // The reservations belong to the loader until they are handed to the
+        // transaction. Release them if anything fails before the handoff.
+        var handedOff = false
+        defer {
+            if !handedOff {
+                identityManager.freeReservations(identities.reserved)
+            }
+        }
 
         let resolvedObjects = try resolveObjectVersions(rawDesign: rawDesign, identities: identities)
         
@@ -290,11 +304,11 @@ public class DesignLoader {
         }
 
         let objectVersions = try createObjects(resolution: resolvedObjects)
-        // FIXME: [IMPORTANT] Release reservations above ^^ to here.
 
         // identities.reserved contains only identities of rawObjects.
         // See above: we created a new raw design
         draft.unsafeInsert(objectVersions, reservations: identities.reserved)
+        handedOff = true
         
         do {
             // TODO: [WIP] Is this needed? The caller is validating the plane anyway before accept().
@@ -309,9 +323,9 @@ public class DesignLoader {
     // MARK: - Finalise
     
     func resolveRoots(rawDesign: RawDesign, identities: IdentityResolution)
-    throws (DesignLoaderError) -> [String:PersistentID]
+    throws (DesignLoaderError) -> [String:CompositeID]
     {
-        var roots: [String:PersistentID] = [:]
+        var roots: [String:CompositeID] = [:]
         for (name, rawID) in rawDesign.roots {
             guard let id = identities[rawID],
                   identities.compositeIDs.contains(id)
@@ -327,7 +341,7 @@ public class DesignLoader {
                                  roots: [String:CompositeID])
     throws (DesignLoaderError)
     {
-        // TODO: Are root IDs validated here?
+        // Root values are validated against composite identities in resolveRoots.
         design._roots = roots
     }
 }

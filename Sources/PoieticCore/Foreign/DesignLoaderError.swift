@@ -91,6 +91,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         // Other
         case duplicateName(String)
         case duplicateSequence(Int)
+        case duplicateCompositeSelection(RawEntityID)
         case unknownBaseHistoryPoint(RawEntityID)
 
         public var description: String {
@@ -116,6 +117,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case let .duplicateName(name): "Duplicate name '\(name)'"
                 
             case let .duplicateSequence(seq): "Duplicate sequence number \(seq)"
+            case let .duplicateCompositeSelection(id): "Duplicate composite selection for '\(id)'"
             case let .unknownBaseHistoryPoint(id): "Unknown base history point \(id)"
             }
         }
@@ -142,6 +144,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
 
             case .duplicateName(_): nil
             case .duplicateSequence(_): nil
+            case .duplicateCompositeSelection(_): nil
             case .unknownBaseHistoryPoint(_): nil
             }
         }
@@ -155,6 +158,9 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case unknownCompositeVersion(RawEntityID)
         case unknownHistoryHead(RawEntityID)
         case missingHistoryHead
+        case missingHistory
+        case missingMainRoot
+        case missingCurrentMainVersion(RawEntityID)
         case unknownRedoPoint(RawEntityID)
         case unknownRoot(String, RawEntityID)
 
@@ -162,10 +168,13 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             switch self {
             case .missingCurrentPlane: "Current plane property is not specified in the raw design"
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
-            case .unknownCompositeVersion(let id): "Unknown plane ID '\(id)'"
+            case .unknownCompositeVersion(let id): "Unknown composite version '\(id)'"
             case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"
             case .unknownHistoryHead(let id): "Unknown history head \(id)"
             case .missingHistoryHead: "Missing history head"
+            case .missingHistory: "Missing history"
+            case .missingMainRoot: "Missing main root"
+            case .missingCurrentMainVersion(let id): "History head does not select a current version of main composite '\(id)'"
             case .unknownRedoPoint(let id): "Unknown redo point \(id)"
             }
         }
@@ -173,6 +182,9 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         public var hint:String? {
             switch self {
             case .missingHistoryHead: "Non-empty history requires a head"
+            case .missingHistory: "Provide history with a head that selects the current versions"
+            case .missingMainRoot: "Add a 'main' root or import a fragment without composite versions"
+            case .missingCurrentMainVersion(_): "The state of the head history point must select a version of the main composite"
             default: nil
             }
             

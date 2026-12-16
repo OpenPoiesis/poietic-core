@@ -31,7 +31,7 @@ extension DesignLoader {
             index += 1
         }
         
-        return CompositeResolution(versions: resolvedComposites)
+        return CompositeResolution(composites: resolvedComposites)
     }
 
     /// - Returns: List of indices of object snapshots in the list of all snapshots.

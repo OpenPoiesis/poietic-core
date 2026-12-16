@@ -71,6 +71,9 @@ extension DesignLoader {
                 else {
                     throw .item(.history, seed.index, .unknownID(rawVersionID))
                 }
+                guard state[compositeID] == nil else {
+                    throw .item(.history, seed.index, .duplicateCompositeSelection(rawCompositeID))
+                }
                 state[compositeID] = versionID
             }
 
