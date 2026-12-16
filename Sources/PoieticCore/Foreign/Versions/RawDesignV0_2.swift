@@ -100,12 +100,18 @@ class RawDesignV0_2: Decodable, RawDesignConvertible {
         let snapshots: [RawObject] = snapshots.map { $0.asRaw() }
         let planes: [RawComposite] = self.planes.map { $0.asRaw() }
 
+        var roots: [String:RawEntityID] = [:]
+        if planes.isEmpty {
+            roots["main"] = Self.MainCompositeID
+        }
+        
         let result = RawDesign(
             metamodelName: self.metamodelName,
             metamodelVersion: self.metamodelVersion,
             objects: snapshots,
             composites: planes,
-            history: rawHistory()
+            history: rawHistory(),
+            roots: roots
         )
         return result
     }

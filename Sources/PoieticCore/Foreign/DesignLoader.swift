@@ -142,7 +142,7 @@ public class DesignLoader {
 
         // 1. Validate
         // -----------
-        try validate(rawDesign: rawDesign, identityManager: design.identityManager)
+        try validate(rawDesign: rawDesign)
 
         // 2. Resolve identities
         // ---------------------
@@ -157,21 +157,9 @@ public class DesignLoader {
         // -------------------
 
         let roots = try resolveRoots(rawDesign: rawDesign, identities: identities)
-
-        let resolvedObjects = try resolveObjectVersions(
-            rawDesign: rawDesign,
-            identities: identities,
-        )
-
-        let resolvedComposites = try resolveComposites(
-            rawDesign: rawDesign,
-            identities: identities,
-        )
-        
-        let resolvedHistory = try resolveHistory(
-            rawDesign: rawDesign,
-            identities: identities
-        )
+        let resolvedObjects = try resolveObjectVersions(rawDesign: rawDesign, identities: identities)
+        let resolvedComposites = try resolveComposites(rawDesign: rawDesign, identities: identities)
+        let resolvedHistory = try resolveHistory(rawDesign: rawDesign, identities: identities)
         
         // 4. Create entities
         // ------------------
@@ -182,11 +170,7 @@ public class DesignLoader {
             snapshotMap[snapshot.versionID] = snapshot
         }
 
-        try insertPlanes(
-            resolvedPlanes: resolvedComposites.planes,
-            snapshotMap: snapshotMap,
-            into: design
-        )
+        try insertComposites(resolvedComposites.planes, objectVersionMap: snapshotMap, into: design)
 
         design._history = resolvedHistory
         
@@ -317,94 +301,6 @@ public class DesignLoader {
         return snapshots.map { $0.objectID }
     }
     
-    // MARK: - Planes
-    
-    internal func resolveComposites(rawDesign: RawDesign,
-                                    identities: IdentityResolution)
-    throws (DesignLoaderError) -> CompositeResolution
-    {
-        assert(rawDesign.composites.count == identities.compositeIdentities.count)
-        
-        var resolvedComposites: [ResolvedComposite] = []
-        
-        var index = 0
-        for (identity, rawComposite) in zip(identities.compositeIdentities, rawDesign.composites) {
-            let ids: [ObjectVersionID]
-            
-            do {
-                ids = try resolveComposite(rawComposite, identities: identities)
-            }
-            catch {
-                throw .item(.composites, index, error)
-            }
-            let resolved = ResolvedComposite(compositeID: identity.compositeID,
-                                             versionID: identity.versionID,
-                                             members: ids)
-            resolvedComposites.append(resolved)
-            index += 1
-        }
-        
-        return CompositeResolution(planes: resolvedComposites)
-    }
-
-    /// - Returns: List of indices of object snapshots in the list of all snapshots.
-    ///
-    internal func resolveComposite(_ raw: RawComposite, identities: IdentityResolution)
-    throws (DesignLoaderError.ItemError) -> [ObjectVersionID]
-    {
-        var ids: [ObjectVersionID] = []
-        var seenObjects: Set<ObjectID> = []
-
-        for (objectIndex, rawObjectVersionID) in raw.members.enumerated() {
-            guard let objectVersionID: ObjectVersionID = identities[rawObjectVersionID] else {
-                throw .unknownObjectVersionID(rawObjectVersionID)
-            }
-
-            // Check for duplicate objects (same object with different snapshots in one plane)
-            // Get objectID using the snapshot index
-            guard let objectID = identities.versionToObjectMap[objectVersionID] else {
-                assertionFailure("Identity resolution failed")
-            }
-
-            if seenObjects.contains(objectID) {
-                throw .duplicateObject(objectIndex)
-            }
-            seenObjects.insert(objectID)
-
-            ids.append(objectVersionID)
-        }
-        return ids
-    }
-    
-    internal func insertPlanes(resolvedPlanes: [ResolvedComposite],
-                               snapshotMap: [ObjectVersionID:ObjectVersion],
-                               into design: Design)
-    throws (DesignLoaderError)
-    {
-        var planes: [CompositeVersion] = []
-        
-        for (i, resolvedPlane) in resolvedPlanes.enumerated() {
-            precondition(!design.contains(version: resolvedPlane.versionID))
-            let planeSnapshots = resolvedPlane.members.compactMap { snapshotMap[$0] }
-            
-            let version = CompositeVersion(compositeID: resolvedPlane.compositeID,
-                                           versionID: resolvedPlane.versionID,
-                                           objects: planeSnapshots)
-            
-            do {
-                try StructuralValidator.validate(objects: planeSnapshots, in: version)
-            }
-            catch {
-                throw .item(.composites, i, .brokenStructuralIntegrity(error))
-            }
-            planes.append(version)
-        }
-        for plane in planes {
-            design.unsafeInsert(plane)
-        }
-    }
-    
-    
     // MARK: - Finalise
     
     func resolveRoots(rawDesign: RawDesign, identities: IdentityResolution)
@@ -412,12 +308,14 @@ public class DesignLoader {
     {
         var roots: [String:PersistentID] = [:]
         for (name, rawID) in rawDesign.roots {
-            guard let id = identities[rawID] else {
-                // TODO: Update error to support a string not just index
-                throw .item(.roots, 0, .unknownID(rawID))
+            guard let id = identities[rawID],
+                  identities.compositeIDs.contains(id)
+            else {
+                throw .design(.unknownRoot(name, rawID))
             }
             roots[name] = id
         }
+        return roots
     }
 
     internal func finaliseDesign(design: Design,

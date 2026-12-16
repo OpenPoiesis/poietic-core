@@ -10,7 +10,7 @@
 //       We also do not want to introduce additional library dependencies (yet).
 
 class RawDesignV0_1: Codable, RawDesignConvertible {
-    static let MainCompositeID = RawEntityID.string("main")
+    static let MainCompositeID = RawEntityID.string("%main")
     let metamodelName: String?
     let metamodelVersion: SemanticVersion?
     let snapshots: [RawSnapshotV0_1]
@@ -130,12 +130,18 @@ class RawDesignV0_1: Codable, RawDesignConvertible {
         let snapshots: [RawObject] = snapshots.map { $0.asRaw() }
         let planes: [RawComposite] = self.frames.map { $0.asRaw() }
 
+        var roots: [String:RawEntityID] = [:]
+        if planes.isEmpty {
+            roots["main"] = Self.MainCompositeID
+        }
+        
         let result = RawDesign(
             metamodelName: self.metamodelName,
             metamodelVersion: self.metamodelVersion,
             objects: snapshots,
             composites: planes,
-            history: rawHistory()
+            history: rawHistory(),
+            roots: roots
         )
         return result
     }

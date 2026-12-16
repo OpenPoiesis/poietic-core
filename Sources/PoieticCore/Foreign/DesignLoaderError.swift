@@ -49,14 +49,12 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case objects
         case composites
         case history
-        case roots
         
         public var description: String {
              switch self {
              case .objects: "object versions"
              case .composites: "composite versions"
              case .history: "history points"
-             case .roots: "roots"
              }
         }
     }
@@ -158,12 +156,14 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case unknownHistoryHead(RawEntityID)
         case missingHistoryHead
         case unknownRedoPoint(RawEntityID)
+        case unknownRoot(String, RawEntityID)
 
         public var description: String {
             switch self {
             case .missingCurrentPlane: "Current plane property is not specified in the raw design"
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
             case .unknownPlaneID(let id): "Unknown plane ID '\(id)'"
+            case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"
             case .unknownHistoryHead(let id): "Unknown history head \(id)"
             case .missingHistoryHead: "Missing history head"
             case .unknownRedoPoint(let id): "Unknown redo point \(id)"

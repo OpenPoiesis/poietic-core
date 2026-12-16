@@ -141,7 +141,7 @@ public class RawDesign {
     ///
     public let composites: [RawComposite]
     public let history: RawHistory?
-    public var roots: [String:RawEntityID]
+    public let roots: [String:RawEntityID]
 
     /// Create a new raw design.
     public init(metamodelName: String? = nil,
@@ -345,32 +345,44 @@ public struct RawHistory: Equatable {
         var sequence: Int = 1
         var points: [RawHistoryPoint] = []
         var historyRedo: [RawEntityID] = []
+        var previousPointID: RawEntityID? = nil
 
         for id in undo {
             let selection = [compositeID:id]
             let pointID = RawEntityID.string(Self.LegacyIDPrefix + String(sequence))
-            let point = RawHistoryPoint(id: pointID, sequence: sequence, selection: selection)
+            let point = RawHistoryPoint(id: pointID,
+                                        sequence: sequence,
+                                        base: previousPointID,
+                                        selection: selection)
             points.append(point)
+            previousPointID = pointID
             sequence += 1
         }
+        
         let selection = [compositeID:current]
-        let point = RawHistoryPoint(id: Self.LegacyHeadID, sequence: sequence, selection: selection)
+        let point = RawHistoryPoint(id: Self.LegacyHeadID,
+                                    sequence: sequence,
+                                    base: previousPointID,
+                                    selection: selection)
         points.append(point)
+        previousPointID = Self.LegacyHeadID
         sequence += 1
         for id in redo {
             let selection = [compositeID:id]
             let pointID = RawEntityID.string(Self.LegacyIDPrefix + String(sequence))
-            let point = RawHistoryPoint(id: pointID, sequence: sequence, selection: selection)
+            let point = RawHistoryPoint(id: pointID,
+                                        sequence: sequence,
+                                        base: previousPointID,
+                                        selection: selection)
             points.append(point)
-            
             historyRedo.append(pointID)
-            
+            previousPointID = pointID
             sequence += 1
         }
 
         self.points = points
         self.head = Self.LegacyHeadID
-        self.redo = redo
+        self.redo = historyRedo
         
     }
     public init(points: [RawHistoryPoint] = [], head: RawEntityID? = nil, redo: [RawEntityID]) {

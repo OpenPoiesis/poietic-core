@@ -20,7 +20,7 @@ extension DesignLoader {
     ///         at this stage, because we do not have all necessary information about object
     ///         references.
     ///
-    internal func validate(rawDesign: RawDesign, identityManager: IdentityManager)
+    internal func validate(rawDesign: RawDesign)
         throws (DesignLoaderError)
     {
         // 1. Validate duplicate IDs.

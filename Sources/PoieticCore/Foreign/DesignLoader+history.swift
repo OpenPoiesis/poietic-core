@@ -107,7 +107,7 @@ extension DesignLoader {
         }
         
         if !points.isEmpty && headID == nil {
-            // points exist, so I6 requires a head
+            throw .design(.missingHistoryHead)
         }
 
         var redoIDs: [HistoryPointID] = []
