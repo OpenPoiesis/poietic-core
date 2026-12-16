@@ -24,7 +24,7 @@ struct DesignLoaderLoadIntoTests {
     func loadIntoHasChanges() async throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        let raw = RawSnapshot(typeName: "TestUnstructured")
+        let raw = RawObject(typeName: "TestUnstructured")
         try loader.load([raw], into: draft)
 
         #expect(draft.objects.count == 1)
@@ -35,7 +35,7 @@ struct DesignLoaderLoadIntoTests {
     func loadIntoMultipleTimes() async throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        let raw = RawSnapshot(typeName: "TestUnstructured")
+        let raw = RawObject(typeName: "TestUnstructured")
 
         // Load the same snapshot twice
         try loader.load([raw], into: draft)
@@ -52,9 +52,9 @@ struct DesignLoaderLoadIntoTests {
     func loadIntoReferences() async throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        let node1 = RawSnapshot(typeName: "TestNode", objectID: .int(10))
-        let node2 = RawSnapshot(typeName: "TestNode", objectID: .int(20))
-        let edge = RawSnapshot(
+        let node1 = RawObject(typeName: "TestNode", objectID: .int(10))
+        let node2 = RawObject(typeName: "TestNode", objectID: .int(20))
+        let edge = RawObject(
             typeName: "TestEdge",
             objectID: .int(30),
             topology: RawTopology("edge", references: [.int(10), .int(20)])
@@ -81,7 +81,7 @@ struct DesignLoaderLoadIntoTests {
         let draft = transaction.createComposite()
         let rawDesign = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestUnstructured")
+                RawObject(typeName: "TestUnstructured")
             ]
         )
         try loader.load(rawDesign, into: draft)
@@ -96,13 +96,13 @@ struct DesignLoaderLoadIntoTests {
         let draft = transaction.createComposite()
         let rawDesign = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(10)),
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(20)),
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(30)),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(10)),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(20)),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(30)),
             ],
             planes: [
-                RawPlane(id: .int(1000), snapshots: [.int(10)]),
-                RawPlane(id: .int(1001), snapshots: [.int(10), .int(20)]),
+                RawComposite(id: .int(1000), snapshots: [.int(10)]),
+                RawComposite(id: .int(1001), snapshots: [.int(10), .int(20)]),
             ],
             systemReferences: [
                 RawNamedReference("current_plane", type: "plane", id: .int(1000))
@@ -120,13 +120,13 @@ struct DesignLoaderLoadIntoTests {
     func loadIntoBrokenReference() async throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        let edge = RawSnapshot(
+        let edge = RawObject(
             typeName: "TestEdge",
             objectID: .int(30),
             topology: RawTopology("edge", references: [.int(10), .int(20)])
         )
 
-        #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .unknownID(.int(10)))) {
+        #expect(throws: DesignLoaderError.item(.objects, 0, .unknownID(.int(10)))) {
             try loader.load([edge], into: draft)
         }
     }
@@ -135,12 +135,12 @@ struct DesignLoaderLoadIntoTests {
     func loadIntoDuplicateObjectID() async throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        let rawSnapshots: [RawSnapshot] = [
-            RawSnapshot(typeName: "TestNode", objectID: .string("consumption_inner")),
-            RawSnapshot(typeName: "TestNode", objectID: .string("consumption_inner")),
+        let rawSnapshots: [RawObject] = [
+            RawObject(typeName: "TestNode", objectID: .string("consumption_inner")),
+            RawObject(typeName: "TestNode", objectID: .string("consumption_inner")),
         ]
 
-        #expect(throws: DesignLoaderError.item(.objectSnapshots, 1, .duplicateObject(1))) {
+        #expect(throws: DesignLoaderError.item(.objects, 1, .duplicateObject(1))) {
             try loader.load(rawSnapshots, into: draft)
         }
     }
@@ -168,8 +168,8 @@ struct DesignLoaderLoadIntoTests {
         let rawDesign = RawDesign(
             snapshots: [],
             planes: [
-                RawPlane(id: .int(1000), snapshots: []),
-                RawPlane(id: .int(1001), snapshots: [])
+                RawComposite(id: .int(1000), snapshots: []),
+                RawComposite(id: .int(1001), snapshots: [])
             ]
         )
 
@@ -184,7 +184,7 @@ struct DesignLoaderLoadIntoTests {
     func loadCreateIdentity() async throws {
         let rawDesign = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestNode", snapshotID: .int(100), objectID: .int(10)),
+                RawObject(typeName: "TestNode", versionID: .int(100), objectID: .int(10)),
             ]
         )
         let transaction = design.beginTransaction()
@@ -202,10 +202,10 @@ struct DesignLoaderLoadIntoTests {
     func loadTwiceWithPreserveOrCreate() async throws {
         let rawDesign = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestNode", snapshotID: .int(101), objectID: .int(11), attributes: ["name": "node"]),
-                RawSnapshot(typeName: "TestEdge", snapshotID: .int(102), objectID: .int(12),
+                RawObject(typeName: "TestNode", versionID: .int(101), objectID: .int(11), attributes: ["name": "node"]),
+                RawObject(typeName: "TestEdge", versionID: .int(102), objectID: .int(12),
                             topology: RawTopology(origin: .int(11), target: .int(11)), attributes: ["name": "edge"]),
-                RawSnapshot(typeName: "TestNode", snapshotID: .int(103), objectID: .int(13), attributes: ["name": "child"]),
+                RawObject(typeName: "TestNode", versionID: .int(103), objectID: .int(13), attributes: ["name": "child"]),
             ]
         )
         let transaction = design.beginTransaction()

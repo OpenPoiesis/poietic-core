@@ -86,6 +86,7 @@
 /// that version and no other are removed from the design as well.
 ///
 public class Design {
+    public static let MainCompositeName = "main"
     /// Meta-model that the design conforms to.
     ///
     /// The metamodel is used for validation of the model contained within the
@@ -108,13 +109,20 @@ public class Design {
     var _composites: RCTable<Composite>
     var _compositeVersions: RCTable<CompositeVersion>
 
-    var _namedComposites: [String: CompositeVersion]
+    var _roots: [String: CompositeID]
+    public var roots: [String: Composite] {
+        var result: [String: Composite] = [:]
+        for (name, id) in _roots {
+            guard let composite = _composites[id] else { continue }
+            result[name] = composite
+        }
+        return result
+    }
 
     /// ID of the main composite – a composite that contains the main model.
-    public var mainCompositeID: CompositeID?
+    // TODO: Make this top-level, not a roots entry
+    public var mainCompositeID: CompositeID? { _roots[Self.MainCompositeName] }
 
-    public var namedComposites: [String: CompositeVersion] { _namedComposites }
-    
     /// Pending transaction.
     ///
     /// Design can have only one pending transaction at a time.
@@ -169,7 +177,7 @@ public class Design {
         self._composites = RCTable()
         self._compositeVersions = RCTable()
         
-        self._namedComposites = [:]
+        self._roots = [:]
         self._history = History()
         self.metamodel = metamodel
         self.identityManager = IdentityManager()
@@ -187,7 +195,7 @@ public class Design {
         precondition(mainCompositeID == nil)
         let id = identityManager.reserveNew(type: .composite)
         identityManager.use(reserved: id)
-        self.mainCompositeID = id
+        self._roots[Self.MainCompositeName] = id
         return id
     }
     
@@ -260,17 +268,6 @@ public class Design {
     @available(*, deprecated, renamed: "contains(compositeVersion:)", message: "Spell full parameter name compositeVersion")
     public func contains(version id: CompositeVersionID) -> Bool {
         return _compositeVersions.contains(id)
-    }
-
-    /// Get a composite version from the list of named composites.
-    ///
-    /// See the discussion in the ``Design`` about named composites.
-    ///
-    /// - SeeAlso: ``accept(_:replacingName:)``
-    ///
-    public func namedCompositeVersion(name: String) -> CompositeVersion? {
-        guard let composite = _namedComposites[name] else { return nil }
-        return composite
     }
 
     /// Flag whether the design has any un-doable versions.

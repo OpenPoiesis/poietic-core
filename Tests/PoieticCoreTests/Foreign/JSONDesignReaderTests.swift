@@ -103,8 +103,8 @@ import Testing
         let design = try reader.read(data: data)
         
         #expect(design.snapshots.count == 1)
-        #expect(design.planes.count == 1)
-        let rawPlane = try #require(design.planes.first)
+        #expect(design.composites.count == 1)
+        let rawPlane = try #require(design.composites.first)
         #expect(rawPlane.id == .id(1000))
         #expect(rawPlane.snapshots == [.string("first")])
     }

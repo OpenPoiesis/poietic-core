@@ -15,8 +15,8 @@ struct RawDesignExpoerterTest {
         let raw = exporter.extract(design)
         #expect(raw.metamodelName == nil)
         #expect(raw.metamodelVersion == nil)
-        #expect(raw.snapshots.isEmpty)
-        #expect(raw.planes.isEmpty)
+        #expect(raw.objects.isEmpty)
+        #expect(raw.composites.isEmpty)
         #expect(raw.userReferences.isEmpty)
         #expect(raw.userLists.isEmpty)
         #expect(raw.systemReferences.isEmpty)
@@ -44,8 +44,8 @@ struct RawDesignExpoerterTest {
 
         #expect(raw.metamodelName == TestDomain.TestMetamodel.name)
         #expect(raw.metamodelVersion == nil)
-        #expect(raw.snapshots.count == 4)
-        #expect(raw.planes.count == 2)
+        #expect(raw.objects.count == 4)
+        #expect(raw.composites.count == 2)
         #expect(raw.userReferences.isEmpty)
         #expect(raw.userLists.isEmpty)
 
@@ -60,9 +60,9 @@ struct RawDesignExpoerterTest {
         #expect(undoRefList.itemType == "plane")
         #expect(undoRefList.ids == [.id(first.id)])
         
-        let rawPlane: RawPlane = try #require(raw.planes.first {$0.id == .id(composite.id)})
-        #expect(rawPlane.snapshots.count == 4)
-        #expect(rawPlane.snapshots == [.id(unstructured.versionID),
+        let rawPlane: RawComposite = try #require(raw.planes.first {$0.id == .id(composite.id)})
+        #expect(rawPlane.members.count == 4)
+        #expect(rawPlane.members == [.id(unstructured.versionID),
                                        .id(node1.versionID),
                                        .id(node2.versionID),
                                        .id(edge.versionID)])
@@ -81,16 +81,16 @@ struct RawDesignExpoerterTest {
 
         let extractor = DesignExtractor()
 
-        let extract1: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID, node2.objectID, edge.objectID], composite: composite)
+        let extract1: [RawObject] = extractor.extractPruning(objects: [node1.objectID, node2.objectID, edge.objectID], composite: composite)
         #expect(extract1.map { $0.objectID } == [.id(node1.objectID),
                                                  .id(node2.objectID),
                                                  .id(edge.objectID)])
 
-        let extract2: [RawSnapshot] = extractor.extractPruning(objects: [node1.objectID,
+        let extract2: [RawObject] = extractor.extractPruning(objects: [node1.objectID,
                                                           edge.objectID], composite: composite)
         #expect(extract2.map { $0.objectID } == [.id(node1.objectID)])
 
-        let extract3: [RawSnapshot] = extractor.extractPruning(objects: [edge.objectID], composite: composite)
+        let extract3: [RawObject] = extractor.extractPruning(objects: [edge.objectID], composite: composite)
         #expect(extract3.map { $0.objectID } == [])
     }
 

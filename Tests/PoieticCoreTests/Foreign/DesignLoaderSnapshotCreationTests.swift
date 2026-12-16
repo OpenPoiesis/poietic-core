@@ -20,7 +20,7 @@ struct DesignLoaderSnapshotCreationTests {
 
     @Test("Default structural types")
     func defaultStructuralTypeUnstructured() async throws {
-        let resolvedUnstr = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedUnstr = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured", // has .unstructured structural type
@@ -34,7 +34,7 @@ struct DesignLoaderSnapshotCreationTests {
         #expect(snapshotUnstr.objectID == ObjectID(10))
         #expect(snapshotUnstr.type.name == "TestUnstructured")
 
-        let resolvedNode = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedNode = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(200),
             objectID: ObjectID(20),
             typeName: "TestNode", // has .node structural type
@@ -49,14 +49,14 @@ struct DesignLoaderSnapshotCreationTests {
     @Test("Default structural type - edge not allowed")
     func defaultStructuralTypeEdgeNotAllowed() async throws {
         // Edge type CANNOT use default - must be explicitly specified
-        let resolved = DesignLoader.ResolvedObjectSnapshot(
+        let resolved = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge", // has .edge structural type
             structuralType: nil // not specified
         )
 
-        #expect(throws: DesignLoaderError.ItemError.structuralTypeMismatch(.edge)) {
+        #expect(throws: DesignLoaderError.ItemError.topologyTypeMismatch(.edge)) {
             _ = try loader.createSnapshot(resolved)
         }
     }
@@ -65,7 +65,7 @@ struct DesignLoaderSnapshotCreationTests {
 
     @Test("Explicit topology type match")
     func explicitUnstructuredMatches() async throws {
-        let resolvedUnstr = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedUnstr = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured",
@@ -76,7 +76,7 @@ struct DesignLoaderSnapshotCreationTests {
 
         #expect(snapshotUnstr.topology == .unstructured)
 
-        let resolvedNode = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedNode = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(200),
             objectID: ObjectID(20),
             typeName: "TestNode",
@@ -87,7 +87,7 @@ struct DesignLoaderSnapshotCreationTests {
 
         #expect(snapshotNode.topology == .node)
 
-        let resolvedEdge = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedEdge = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
@@ -104,36 +104,36 @@ struct DesignLoaderSnapshotCreationTests {
 
     @Test("Structural type mismatch")
     func mismatchUnstructuredAsNode() async throws {
-        let resolvedNode = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedNode = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured", // .unstructured type
             structuralType: .node // trying to use as node
         )
 
-        #expect(throws: DesignLoaderError.ItemError.structuralTypeMismatch(.unstructured)) {
+        #expect(throws: DesignLoaderError.ItemError.topologyTypeMismatch(.unstructured)) {
             _ = try loader.createSnapshot(resolvedNode)
         }
 
-        let resolvedUnstr = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedUnstr = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(200),
             objectID: ObjectID(20),
             typeName: "TestNode", // .node type
             structuralType: .unstructured // trying to use as unstructured
         )
 
-        #expect(throws: DesignLoaderError.ItemError.structuralTypeMismatch(.node)) {
+        #expect(throws: DesignLoaderError.ItemError.topologyTypeMismatch(.node)) {
             _ = try loader.createSnapshot(resolvedUnstr)
         }
 
-        let resolvedEdgeType = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedEdgeType = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge", // .edge type
             structuralType: .node // trying to use as node
         )
 
-        #expect(throws: DesignLoaderError.ItemError.structuralTypeMismatch(.edge)) {
+        #expect(throws: DesignLoaderError.ItemError.topologyTypeMismatch(.edge)) {
             _ = try loader.createSnapshot(resolvedEdgeType)
         }
     }
@@ -142,7 +142,7 @@ struct DesignLoaderSnapshotCreationTests {
 
     @Test("Invalid edge references")
     func invalidEdgeNoReferences() async throws {
-        let resolvedEmpty = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedEmpty = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
@@ -150,11 +150,11 @@ struct DesignLoaderSnapshotCreationTests {
             structureReferences: [] // should have exactly 2
         )
 
-        #expect(throws: DesignLoaderError.ItemError.invalidStructuralType) {
+        #expect(throws: DesignLoaderError.ItemError.invalidTopologyType) {
             _ = try loader.createSnapshot(resolvedEmpty)
         }
 
-        let resolvedOne = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedOne = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
@@ -162,11 +162,11 @@ struct DesignLoaderSnapshotCreationTests {
             structureReferences: [ObjectID(10)] // should have exactly 2
         )
 
-        #expect(throws: DesignLoaderError.ItemError.invalidStructuralType) {
+        #expect(throws: DesignLoaderError.ItemError.invalidTopologyType) {
             _ = try loader.createSnapshot(resolvedOne)
         }
 
-        let resolvedTooMany = DesignLoader.ResolvedObjectSnapshot(
+        let resolvedTooMany = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(300),
             objectID: ObjectID(30),
             typeName: "TestEdge",
@@ -174,7 +174,7 @@ struct DesignLoaderSnapshotCreationTests {
             structureReferences: [ObjectID(10), ObjectID(20), ObjectID(30)] // should have exactly 2
         )
 
-        #expect(throws: DesignLoaderError.ItemError.invalidStructuralType) {
+        #expect(throws: DesignLoaderError.ItemError.invalidTopologyType) {
             _ = try loader.createSnapshot(resolvedTooMany)
         }
     }
@@ -183,7 +183,7 @@ struct DesignLoaderSnapshotCreationTests {
 
     @Test("Unknown object type")
     func unknownObjectType() async throws {
-        let resolved = DesignLoader.ResolvedObjectSnapshot(
+        let resolved = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(999),
             objectID: ObjectID(99),
             typeName: "NonExistentType", // doesn't exist in metamodel
@@ -199,7 +199,7 @@ struct DesignLoaderSnapshotCreationTests {
 
     @Test("Snapshot with attributes")
     func snapshotWithAttributes() async throws {
-        let resolved = DesignLoader.ResolvedObjectSnapshot(
+        let resolved = DesignLoader.ResolvedObjectVersion(
             snapshotID: ObjectVersionID(100),
             objectID: ObjectID(10),
             typeName: "TestUnstructured",

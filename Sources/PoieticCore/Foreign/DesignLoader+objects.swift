@@ -6,73 +6,74 @@
 //
 
 extension DesignLoader { // Object snapshots
-    internal func resolveObjectSnapshots(
+    internal func resolveObjectVersions(
         resolution: ValidationResolution,
         identities: IdentityResolution
-    ) throws (DesignLoaderError) -> SnapshotResolution
+    ) throws (DesignLoaderError) -> ObjectResolution
     {
         // Sanity check
-        assert(identities.snapshotIDs.count == resolution.rawSnapshots.count)
-        assert(identities.objectIDs.count == resolution.rawSnapshots.count)
+        assert(identities.objectIdentities.count == resolution.objects.count)
         
-        var snapshots: [ResolvedObjectSnapshot] = []
+        var snapshots: [ResolvedObjectVersion] = []
         
-        for (i, rawSnapshot) in resolution.rawSnapshots.enumerated() {
-            let snapshot: ResolvedObjectSnapshot
+        var index: Int = 0
+        for (identity, rawSnapshot) in zip(identities.objectIdentities, resolution.objects) {
+            let snapshot: ResolvedObjectVersion
             do {
-                snapshot = try resolveObjectSnapshot(
-                    snapshotID: identities.snapshotIDs[i],
-                    objectID: identities.objectIDs[i],
-                    rawSnapshot: rawSnapshot,
+                snapshot = try resolveObjectVersion(
+                    versionID: identity.versionID,
+                    objectID: identity.objectID,
+                    rawObject: rawSnapshot,
                     identities: identities)
             }
             catch {
-                throw .item(.objectSnapshots, i, error)
+                throw .item(.objects, index, error)
             }
             snapshots.append(snapshot)
+            index += 1
         }
 
-        return SnapshotResolution(objectSnapshots: snapshots, identities: identities)
+        return ObjectResolution(objectSnapshots: snapshots, identities: identities)
     }
 
-    internal func resolveObjectSnapshot(
-        snapshotID: ObjectVersionID,
+    internal func resolveObjectVersion(
+        versionID: ObjectVersionID,
         objectID: ObjectID,
-        rawSnapshot: RawSnapshot,
+        rawObject: RawObject,
         identities: IdentityResolution)
-    throws (DesignLoaderError.ItemError) -> ResolvedObjectSnapshot
+    throws (DesignLoaderError.ItemError) -> ResolvedObjectVersion
     {
         var refs: [ObjectID] = []
         
-        for foreignRef in rawSnapshot.topology.references {
+        for foreignRef in rawObject.topology.references {
             guard let id: ObjectID = identities[foreignRef] else {
                 throw .unknownID(foreignRef)
             }
             refs.append(id)
         }
 
-        guard let typeName = rawSnapshot.typeName else {
+        guard let typeName = rawObject.typeName else {
             throw .missingObjectType
         }
         
-        let structuralType: TopologyType?
-        switch rawSnapshot.topology.type {
-        case .none: structuralType = nil
-        case "unstructured": structuralType = .unstructured
-        case "node": structuralType = .node
-        case "edge": structuralType = .edge
+        let topologyType: TopologyType?
+        switch rawObject.topology.type {
+        case .none: topologyType = nil
+        case "unstructured": topologyType = .unstructured
+        case "node": topologyType = .node
+        case "edge": topologyType = .edge
         default:
-            throw .invalidStructuralType
+            throw .invalidTopologyType
         }
         
-        var attributes: [String:Variant] = rawSnapshot.attributes
+        var attributes: [String:Variant] = rawObject.attributes
 
         // Version 0.0.1
         // TODO: Move this somewhere earlier, maybe even to reader. This is here only historically.
         if compatibilityVersion == SemanticVersion(0, 0, 1)
                 || (options.contains(.useIDAsNameAttribute))
         {
-            if let id = rawSnapshot.objectID,
+            if let id = rawObject.objectID,
                case let .string(name) = id,
                attributes["name"] == nil
             {
@@ -80,12 +81,12 @@ extension DesignLoader { // Object snapshots
             }
         }
 
-        let snapshot = ResolvedObjectSnapshot(
-            snapshotID: snapshotID,
+        let snapshot = ResolvedObjectVersion(
+            snapshotID: versionID,
             objectID: objectID,
             typeName: typeName,
-            structuralType: structuralType,
-            structureReferences: refs,
+            topologyType: topologyType,
+            topologyReferences: refs,
             attributes: attributes
         )
         return snapshot
@@ -95,22 +96,19 @@ extension DesignLoader { // Object snapshots
     ///
     /// Reservation is created using ``reserveIdentities(snapshots:with:)``.
     ///
-    internal func createSnapshots(resolution: SnapshotResolution)
+    internal func createObjects(resolution: ObjectResolution)
     throws (DesignLoaderError) -> [ObjectVersion]
     {
         var result: [ObjectVersion] = []
         
-        for (i, resolvedSnapshot) in resolution.objectSnapshots.enumerated() {
-            let snapshot: ObjectVersion
-
+        for (i, resolvedObject) in resolution.objectSnapshots.enumerated() {
             do {
-                snapshot = try createSnapshot(resolvedSnapshot)
+                let version = try createObject(resolvedObject)
+                result.append(version)
             }
             catch {
-                throw .item(.objectSnapshots, i, error)
+                throw .item(.objects, i, error)
             }
-            
-            result.append(snapshot)
         }
         return result
     }
@@ -124,49 +122,46 @@ extension DesignLoader { // Object snapshots
     ///
     /// Reservation is created using ``reserveIdentities(snapshots:with:)``.
     ///
-    internal func createSnapshot(_ resolvedSnapshot: ResolvedObjectSnapshot)
+    internal func createObject(_ resolvedObject: ResolvedObjectVersion)
     throws (DesignLoaderError.ItemError) -> ObjectVersion
     {
         // IMPORTANT: Sync the logic (especially preconditions) as in TransientPlane.create(...)
         // TODO: Consider moving this to Design (as well as its TransientPlane counterpart)
-        guard let type = metamodel.objectType(name: resolvedSnapshot.typeName) else {
-            throw .unknownObjectType(resolvedSnapshot.typeName)
+        guard let type = metamodel.objectType(name: resolvedObject.typeName) else {
+            throw .unknownObjectType(resolvedObject.typeName)
         }
         
         let topology: Topology
-        let references = resolvedSnapshot.structureReferences
-        switch resolvedSnapshot.structureType {
+        let references = resolvedObject.topologyReferences
+        switch resolvedObject.topologyType {
         case .none:
             switch type.topologyType {
             case .unstructured: topology = .unstructured
             case .node: topology = .node
-            default: throw .structuralTypeMismatch(type.topologyType)
+            default: throw .topologyTypeMismatch(type.topologyType)
             }
         case .unstructured:
             guard type.topologyType == .unstructured else {
-                throw .structuralTypeMismatch(type.topologyType)
+                throw .topologyTypeMismatch(type.topologyType)
             }
             topology = .unstructured
         case .node:
             guard type.topologyType == .node else {
-                throw .structuralTypeMismatch(type.topologyType)
+                throw .topologyTypeMismatch(type.topologyType)
             }
             topology = .node
         case .edge:
             guard type.topologyType == .edge else {
-                throw .structuralTypeMismatch(type.topologyType)
+                throw .topologyTypeMismatch(type.topologyType)
             }
             guard references.count == 2 else {
-                throw .invalidStructuralType
+                throw .invalidTopologyType
             }
             topology = .edge(references[0], references[1])
-        default:
-            // Not supported type at this moment
-            throw .invalidStructuralType
         }
         
 
-        var attributes: [String:Variant] = resolvedSnapshot.attributes ?? [:]
+        var attributes: [String:Variant] = resolvedObject.attributes ?? [:]
         
         // Set default attributes according to the type
         // TODO: Should this be here?
@@ -176,8 +171,8 @@ extension DesignLoader { // Object snapshots
         }
         
         let snapshot = ObjectVersion(type: type,
-                                      versionID: resolvedSnapshot.snapshotID,
-                                      objectID: resolvedSnapshot.objectID,
+                                      versionID: resolvedObject.versionID,
+                                      objectID: resolvedObject.objectID,
                                       topology: topology,
                                       attributes: attributes)
         return snapshot

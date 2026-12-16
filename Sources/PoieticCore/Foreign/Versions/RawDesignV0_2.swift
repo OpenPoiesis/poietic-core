@@ -11,7 +11,11 @@
 
 // QUESTION: should we keep origin/target as edge topology top-level for convenience?
 
-class RawDesignV0_2: Codable, RawDesignConvertible {
+class RawDesignV0_2: Decodable, RawDesignConvertible {
+    static let MainCompositeID = RawEntityID.string("%main")
+    static let HistoryPointIDPrefix = "%history_point_"
+    static let HistoryHeadID = RawEntityID.string("%history_head")
+
     let metamodelName: String?
     let metamodelVersion: SemanticVersion?
     let snapshots: [RawSnapshotV0_2]
@@ -33,31 +37,6 @@ class RawDesignV0_2: Codable, RawDesignConvertible {
         case systemLists = "system_lists"
     }
 
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: Self.CodingKeys.self)
-        try container.encode(JSONDesignReader.CurrentFormatVersion.description, forKey: .formatVersion)
-        try container.encodeIfPresent(metamodelName, forKey: .metamodelName)
-        try container.encodeIfPresent(metamodelVersion?.description, forKey: .metamodelVersion)
-        if !snapshots.isEmpty {
-            try container.encode(snapshots, forKey: .snapshots)
-        }
-        if !planes.isEmpty {
-            try container.encode(planes, forKey: .planes)
-        }
-        if !userReferences.isEmpty {
-            try container.encode(userReferences, forKey: .userReferences)
-        }
-        if !systemReferences.isEmpty {
-            try container.encode(systemReferences, forKey: .systemReferences)
-        }
-        if !userLists.isEmpty {
-            try container.encode(userLists, forKey: .userLists)
-        }
-        if !systemLists.isEmpty {
-            try container.encode(systemLists, forKey: .systemLists)
-        }
-    }
-    
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Self.CodingKeys.self)
         let versionString = try container.decode(String.self, forKey: .formatVersion)
@@ -117,54 +96,60 @@ class RawDesignV0_2: Codable, RawDesignConvertible {
     
     // -- MARK: RawDesignConvertible
     
-    required init(rawDesign: RawDesign) {
-        self.metamodelName = rawDesign.metamodelName
-        self.metamodelVersion = rawDesign.metamodelVersion
-        
-        self.snapshots = rawDesign.snapshots.map { RawSnapshotV0_2(fromRaw: $0) }
-        self.planes = rawDesign.planes.map { RawPlaneV0_2(fromRaw: $0) }
-
-        self.userReferences = rawDesign.userReferences.map { RawNamedReferenceV0_2(fromRaw: $0)}
-        self.userLists = rawDesign.userLists.map { RawNamedListV0_2(fromRaw: $0)}
-        self.systemReferences = rawDesign.systemReferences.map { RawNamedReferenceV0_2(fromRaw: $0)}
-        self.systemLists = rawDesign.systemLists.map { RawNamedListV0_2(fromRaw: $0)}
-    }
-    
     func asRawDesign() -> RawDesign {
-        let snapshots: [RawSnapshot] = snapshots.map { $0.asRaw() }
-        let planes: [RawPlane] = self.planes.map { $0.asRaw() }
-        let userRefs: [RawNamedReference] = self.userReferences.map { $0.asRaw() }
-        let userLists: [RawNamedList] = self.userLists.map { $0.asRaw() }
-        let systemRefs: [RawNamedReference] = self.systemReferences.map { $0.asRaw() }
-        let systemLists: [RawNamedList] = self.systemLists.map { $0.asRaw() }
+        let snapshots: [RawObject] = snapshots.map { $0.asRaw() }
+        let planes: [RawComposite] = self.planes.map { $0.asRaw() }
 
+        let history = rawHistory()
+        
         let result = RawDesign(
             metamodelName: self.metamodelName,
             metamodelVersion: self.metamodelVersion,
-            snapshots: snapshots,
-            planes: planes,
-            userReferences: userRefs,
-            userLists: userLists,
-            systemReferences: systemRefs,
-            systemLists: systemLists
+            objects: snapshots,
+            composites: planes,
+            head: history?.head,
+            history: history?.points ?? []
         )
         return result
+    }
+    
+    func rawHistory() -> RawHistory? {
+        let ref = self.systemReferences.first {
+            $0.name == "current_plane" && $0.type == "plane"
+        }
+        // History can not exist without current composite (ex-plane)
+        guard let ref else { return nil }
+        
+        let currentID = ref.id
+
+        let undoList = self.systemLists.first {
+            $0.name == "undo" && $0.itemType == "plane"
+        }?.ids ?? []
+        
+        let redoList = self.systemLists.first {
+            $0.name == "redo" && $0.itemType == "plane"
+        }?.ids ?? []
+
+        let history = RawHistory(legacyComposite: Self.MainCompositeID,
+                                 current: currentID,
+                                 undo: undoList,
+                                 redo: redoList)
+        return history
     }
 }
 
 class RawPlaneV0_2: Codable {
     let id: RawEntityID?
     let snapshots: [RawEntityID]
-    init(fromRaw rawPlane: RawPlane) {
-        self.id = rawPlane.id
-        self.snapshots = rawPlane.snapshots
-    }
-    func asRaw() -> RawPlane {
-        return RawPlane(id: id, snapshots: snapshots)
+    
+    func asRaw() -> RawComposite {
+        return RawComposite(versionID: id,
+                            compositeID: RawDesignV0_2.MainCompositeID,
+                            members: snapshots)
     }
 }
 
-class RawSnapshotV0_2: Codable, CustomDebugStringConvertible {
+class RawSnapshotV0_2: Decodable, CustomDebugStringConvertible {
     let typeName: String?
     let snapshotID: RawEntityID?
     let objectID: RawEntityID?
@@ -187,14 +172,6 @@ class RawSnapshotV0_2: Codable, CustomDebugStringConvertible {
         return "RawSnapshot(typeName: \(typeName), snapshotID: \(snapshotID), objectID: \(objectID), topology: \(topology), attributes: \(attributes)"
     }
     
-    init(fromRaw snapshot: RawSnapshot) {
-        self.typeName = snapshot.typeName
-        self.snapshotID = snapshot.snapshotID
-        self.objectID = snapshot.objectID
-        self.attributes = snapshot.attributes
-        self.topology = RawTopologyV0_2(fromRaw: snapshot.topology)
-    }
-
     required init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Self.CodingKeys.self)
         
@@ -209,22 +186,10 @@ class RawSnapshotV0_2: Codable, CustomDebugStringConvertible {
         self.attributes = attributes ?? [:]
     }
     
-    func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: Self.CodingKeys.self)
-        try container.encodeIfPresent(typeName, forKey: .typeName)
-        try container.encodeIfPresent(objectID, forKey: .objectID)
-        try container.encodeIfPresent(snapshotID, forKey: .snapshotID)
-        try container.encodeIfPresent(attributes, forKey: .attributes)
-        try container.encodeIfPresent(topology.type, forKey: .topology)
-        if !topology.references.isEmpty {
-            try container.encode(topology.references, forKey: .references)
-        }
-    }
-
-    func asRaw() -> RawSnapshot {
-        return RawSnapshot(
+    func asRaw() -> RawObject {
+        return RawObject(
             typeName: typeName,
-            snapshotID: snapshotID,
+            versionID: snapshotID,
             objectID: objectID,
             topology: topology.asRaw(),
             attributes: attributes
@@ -241,33 +206,23 @@ struct RawTopologyV0_2: Equatable {
         self.references = references
     }
     
-    init(fromRaw raw: RawTopology) {
-        self.type = raw.type
-        self.references = raw.references
-    }
-    
     func asRaw() -> RawTopology {
         return RawTopology(self.type, references: references)
     }
 }
 
 
-struct RawNamedReferenceV0_2: Equatable, Codable {
+struct RawNamedReferenceV0_2: Equatable, Decodable {
     let name: String
     let type: String
     let id: RawEntityID
 
-    init(fromRaw ref: RawNamedReference) {
-        self.name = ref.name
-        self.type = ref.type
-        self.id = ref.id
-    }
     func asRaw() -> RawNamedReference {
         return RawNamedReference(name, type: type, id: id)
     }
 }
 
-struct RawNamedListV0_2: Equatable, Codable {
+struct RawNamedListV0_2: Equatable, Decodable {
     let name: String
     let itemType: String
     let ids: [RawEntityID]

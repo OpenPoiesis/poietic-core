@@ -11,6 +11,7 @@
 ///
 /// - Note: This exporter uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class DesignExtractor {
+    // TODO: Make this a Design extension
     public init() {
         // Nothing for now
     }
@@ -20,57 +21,30 @@ public class DesignExtractor {
     /// - SeeAlso: ``extract(_:)``, ``RawDesign``, ``RawSnapshot``
     ///
     public func extract(_ design: Design) -> RawDesign {
-        var snapshots: [RawSnapshot] = []
-        var planes: [RawPlane] = []
-        var sysLists: [RawNamedList] = []
-        let sysReferences: [RawNamedReference]
-        var userReferences: [RawNamedReference] = []
+        var objects: [RawObject] = []
+        var composites: [RawComposite] = []
+        var roots: [String:RawEntityID] = [:]
 
-        // 1. Snapshots and planes
         for object in design.objectVersions {
             let raw = extract(object)
-            snapshots.append(raw)
+            objects.append(raw)
         }
         for composite in design.versions {
             let raw = extract(composite)
-            planes.append(raw)
+            composites.append(raw)
         }
         
-        // 2. System named lists and system named references
-        // Write only non-empty ones and non-nil ones (can't write nil ref anyway).
-        if !design.undoList.isEmpty {
-            let undoList: [RawEntityID] = design.undoList.map { .id($0) }
-            sysLists.append(RawNamedList("undo", itemType: "plane", ids: undoList))
-        }
-        if !design.redoList.isEmpty {
-            let redoList: [RawEntityID] = design.redoList.map { .id($0) }
-            sysLists.append(RawNamedList("redo", itemType: "plane", ids: redoList))
-        }
-        
-        if let id = design.currentVersionID {
-            sysReferences = [
-                RawNamedReference("current_plane", type: "plane", id: .id(id))
-            ]
-        }
-        else {
-            sysReferences = []
-        }
-
-        // 3. User references
-        // Write all, including empty ones.
-        for (name, composite) in design.namedComposites {
-            let ref = RawNamedReference(name, type: "plane", id: .id(composite.id))
-            userReferences.append(ref)
+        for (name, composite) in design.roots {
+            roots[name] = .id(composite.compositeID)
         }
         
         let rawDesign = RawDesign(
             metamodelName: design.metamodel.name,
             metamodelVersion: design.metamodel.version,
-            snapshots: snapshots,
-            planes: planes,
-            userReferences: userReferences,
-            systemReferences: sysReferences,
-            systemLists: sysLists
+            objects: objects,
+            composites: composites,
+            history: RawHistory(design._history),
+            roots: roots
         )
         
         return rawDesign
@@ -94,10 +68,10 @@ public class DesignExtractor {
     ///
     /// - SeeAlso: ``extract(_:)``
     ///
-    public func extract(_ object: ObjectVersion) -> RawSnapshot {
-        let raw = RawSnapshot(
+    public func extract(_ object: ObjectVersion) -> RawObject {
+        let raw = RawObject(
             typeName: object.type.name,
-            snapshotID: .id(object.versionID),
+            versionID: .id(object.versionID),
             objectID: .id(object.objectID),
             topology: RawTopology(object.topology),
             attributes: object.attributes
@@ -107,10 +81,11 @@ public class DesignExtractor {
     
     /// Create a raw plane from a design plane.
     ///
-    public func extract(_ composite: some CompositeContent) -> RawPlane {
-        return RawPlane(
-            id: .id(composite.id),
-            snapshots: composite.objects.map { .id($0.versionID) }
+    public func extract(_ composite: CompositeVersion) -> RawComposite {
+        return RawComposite(
+            versionID: .id(composite.id),
+            compositeID: .id(composite.compositeID),
+            members: composite.objects.map { .id($0.versionID) }
         )
     }
     
@@ -128,13 +103,13 @@ public class DesignExtractor {
     /// - Invalid references in the ordered set topology type are removed, but the ordered set is kept.
     /// - Snapshots not present in the plane are ignored.
     ///
-    public func extractPruning(objects objectIDs: [ObjectID], composite: some CompositeContent) -> [RawSnapshot] {
+    public func extractPruning(objects objectIDs: [ObjectID], composite: some CompositeContent) -> [RawObject] {
         let knownIDs: Set<ObjectID> = Set(objectIDs)
-        var result: [RawSnapshot] = []
+        var result: [RawObject] = []
         
         for id in objectIDs {
             guard let object = composite[id] else { continue }
-            let raw: RawSnapshot
+            let raw: RawObject
             
             switch object.topology {
             case .unstructured, .node:

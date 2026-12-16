@@ -30,7 +30,7 @@ struct _MakeshiftPersistentSnapshot: Codable {
         case attributes
     }
     
-    func asRawSnapshot() -> RawSnapshot {
+    func asRawSnapshot() -> RawObject {
         var structure: RawTopology
         switch structuralType {
         case "unstructured": structure = RawTopology("unstructured")
@@ -47,9 +47,9 @@ struct _MakeshiftPersistentSnapshot: Codable {
             structure = RawTopology("edge", references: [.id(origin), .id(target)])
         default: structure = RawTopology(structuralType)
         }
-        let snapshot = RawSnapshot(
+        let snapshot = RawObject(
             typeName: type,
-            snapshotID: .id(snapshotID),
+            versionID: .id(snapshotID),
             objectID: .id(id),
             topology: structure,
             attributes: attributes
@@ -64,10 +64,10 @@ struct _MakeshiftPersistentFrame: Codable {
     let id: ObjectID
     let snapshots: [ObjectID]
     
-    func asRawFrame() -> RawPlane {
-        return RawPlane(
-            id: .id(id),
-            snapshots: snapshots.map { .id($0) }
+    func asRawFrame() -> RawComposite {
+        return RawComposite(
+            versionID: .id(id),
+            members: snapshots.map { .id($0) }
         )
     }
 }
@@ -88,6 +88,8 @@ struct _MakeshiftPersistentDesignState: Codable {
 /// Root structure for makeshift persistent store.
 ///
 struct _MakeshiftPersistentDesign: Codable, RawDesignConvertible {
+    static let MainCompositeID = RawEntityID.string("%main")
+
     let storeFormatVersion: String?
     let metamodel: String
     let snapshots: [_MakeshiftPersistentSnapshot]
@@ -108,40 +110,37 @@ struct _MakeshiftPersistentDesign: Codable, RawDesignConvertible {
     }
     
     func asRawDesign() -> RawDesign {
-        let design = RawDesign()
+        let snapshots = self.snapshots.map { $0.asRawSnapshot() }
+        let planes = self.frames.map { $0.asRawFrame() }
+
+        let history = rawHistory()
+
+        let result = RawDesign(
+            metamodelName: self.metamodel,
+            metamodelVersion: nil,
+            objects: snapshots,
+            composites: planes,
+            head: history?.head,
+            history: history?.points ?? []
+        )
+
+        return result
+    }
+
+    func rawHistory() -> RawHistory? {
+        let ref = self.state.currentFrame
+        // History can not exist without current composite (ex-plane)
+        guard let ref else { return nil }
         
-        design.metamodelName = self.metamodel
-        design.snapshots = self.snapshots.map { $0.asRawSnapshot() }
-        design.planes = self.frames.map { $0.asRawFrame() }
-        if let currentFrame = state.currentFrame {
-            design.systemReferences = [
-                RawNamedReference("current_plane", type: "plane", id: .id(currentFrame))
-            ]
-        }
-        var systemLists: [RawNamedList] = []
-        if !state.undoableFrames.isEmpty {
-            let list = RawNamedList("undo",
-                                    itemType: "plane",
-                                    ids: state.undoableFrames.map {.id($0)})
-            systemLists.append(list)
-        }
-        if !state.redoableFrames.isEmpty {
-            let list = RawNamedList("redo",
-                                    itemType: "plane",
-                                    ids: state.redoableFrames.map {.id($0)})
-            systemLists.append(list)
-        }
-        design.systemLists = systemLists
+        let currentID = RawEntityID.id(ref)
 
-        var userReferences: [RawNamedReference] = []
-        if let namedFrames {
-            for (name, frameID) in namedFrames {
-                let ref = RawNamedReference(name, type: "plane", id: .id(frameID))
-                userReferences.append(ref)
-            }
-        }
-        design.userReferences = userReferences
+        let undoList = self.state.undoableFrames.map { RawEntityID.id($0) }
+        let redoList = self.state.redoableFrames.map { RawEntityID.id($0) }
 
-        return design
+        let history = RawHistory(legacyComposite: Self.MainCompositeID,
+                                 current: currentID,
+                                 undo: undoList,
+                                 redo: redoList)
+        return history
     }
 }

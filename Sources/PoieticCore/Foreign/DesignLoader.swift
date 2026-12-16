@@ -114,12 +114,6 @@ public class DesignLoader {
         
         /// When snapshot ID is a string, use it as a name attribute, if not present.
         public static let useIDAsNameAttribute = Options(rawValue: 1 << 0)
-        /// Collect orphaned snapshots into a single plane. The orphaned snapshots must satisfy
-        /// structural integrity requirements.
-        ///
-        /// This option is used only when loading whole design. Has no effect on loading into a
-        /// plane.
-        public static let collectOrphans = Options(rawValue: 2 << 0)
     }
     
     /// Create a design loader for design that conform to given metamodel.
@@ -145,37 +139,45 @@ public class DesignLoader {
         // The loader uses something similar to a pipeline pattern.
         // Stages are separate steps that use only relevant processing context and produce value for the next step.
         let design: Design = Design(metamodel: metamodel)
+
+        // 1. Validate
+        // -----------
         let validationResolution = try validate(
             rawDesign: rawDesign,
             identityManager: design.identityManager
         )
 
-        let identityResolution = try resolveIdentities(
+        // 2. Resolve identities
+        // ---------------------
+
+        let identities = try resolveIdentities(
             resolution: validationResolution,
             identityStrategy: .requireProvided
         )
+        
+        // 3. Resolve entities
+        // -------------------
 
-        let snapshotResolution = try resolveObjectSnapshots(
+        let roots = try resolveRoots(rawDesign: rawDesign, identities: identities)
+
+        let resolvedObjects = try resolveObjectVersions(
             resolution: validationResolution,
-            identities: identityResolution,
+            identities: identities,
+        )
+
+        let resolvedComposites = try resolveComposites(
+            resolution: validationResolution,
+            identities: identities,
         )
         
-
-        let frameResolution: PlaneResolution
-        if options == .collectOrphans && validationResolution.rawPlanes.count == 0 {
-            frameResolution = try resolveOrphansPlane(
-                resolution: validationResolution,
-                identities: identityResolution,
-            )
-        }
-        else {
-            frameResolution = try resolvePlanes(
-                resolution: validationResolution,
-                identities: identityResolution,
-            )
-        }
+        let resolvedHistory = try resolveHistory(
+            resolution: validationResolution,
+            identities: identities
+        )
         
-        let snapshots = try createSnapshots(resolution: snapshotResolution)
+        // 4. Create entities
+        // ------------------
+        let snapshots = try createObjects(resolution: resolvedObjects)
 
         var snapshotMap: [ObjectVersionID:ObjectVersion] = [:]
         for snapshot in snapshots {
@@ -183,22 +185,18 @@ public class DesignLoader {
         }
 
         try insertPlanes(
-            resolvedPlanes: frameResolution.planes,
+            resolvedPlanes: resolvedComposites.planes,
             snapshotMap: snapshotMap,
             into: design
         )
 
+        try appendHistory(resolvedHistory, into: design)
+        
         // FIXME: [IMPORTANT] We need guarantee that the raw design corresponds to the identity reservations
-        let namedReferences = try resolveNamedReferences(
-            rawDesign: rawDesign,
-            identities: identityResolution
-        )
         
-        try finaliseDesign(design: design,
-                           roots: identityResolution.roots,
-                           namedReferences: namedReferences)
+        try finaliseDesign(design: design, roots: roots)
         
-        design.identityManager.use(reserved: identityResolution.reserved)
+        design.identityManager.use(reserved: identities.reserved)
         
         return design
     }
@@ -219,7 +217,7 @@ public class DesignLoader {
                      identityStrategy: IdentityStrategy = .preserveOrCreate)
     throws (DesignLoaderError) -> [ObjectID]
     {
-        var snapshots: [RawSnapshot] = []
+        var snapshots: [RawObject] = []
         
         if let currentFrameID = rawDesign.currentPlaneID {
             guard let planeIndex = rawDesign.planes.firstIndex(where: { $0.id == currentFrameID }) else {
@@ -228,7 +226,7 @@ public class DesignLoader {
             
             let currentPlane = rawDesign.planes[planeIndex]
             
-            for snapshotID in currentPlane.snapshots {
+            for snapshotID in currentPlane.members {
                 guard let snapshot = rawDesign.first(snapshotWithID: snapshotID) else {
                     throw .item(.planes, planeIndex, .unknownID(snapshotID))
                 }
@@ -236,7 +234,7 @@ public class DesignLoader {
             }
         }
         else {
-            guard rawDesign.planes.isEmpty else {
+            guard rawDesign.composites.isEmpty else {
                 throw .design(.missingCurrentPlane)
             }
             snapshots = rawDesign.snapshots
@@ -273,13 +271,13 @@ public class DesignLoader {
     ///  objects in the ``plane``.
     ///
     @discardableResult
-    internal func load(_ rawSnapshots: [RawSnapshot],
+    internal func load(_ rawObjects: [RawObject],
                        into plane: CompositeDraft,
                        identityStrategy: IdentityStrategy = .requireProvided)
     throws (DesignLoaderError) -> [ObjectID] {
         let identityResolution: DesignLoader.IdentityResolution
         
-        let rawDesign = RawDesign(snapshots: rawSnapshots)
+        let rawDesign = RawDesign(objects: rawObjects)
 
         let validationResolution = try validate(
             rawDesign: rawDesign,
@@ -293,21 +291,21 @@ public class DesignLoader {
             unavailableIDs: Set(plane.objectIDs)
         )
         
-        let snapshotResolution = try resolveObjectSnapshots(
+        let objectResolution = try resolveObjectVersions(
             resolution: validationResolution,
             identities: identityResolution
         )
         
         // Validate duplicates of object ID within all snapshots. Design is considered single-plane
         var seen: Set<ObjectID> = Set()
-        for (i, snapshot) in snapshotResolution.objectSnapshots.enumerated() {
+        for (i, snapshot) in objectResolution.objectSnapshots.enumerated() {
             guard !seen.contains(snapshot.objectID) else {
-                throw .item(.objectSnapshots, i, .duplicateObject(i))
+                throw .item(.objects, i, .duplicateObject(i))
             }
             seen.insert(snapshot.objectID)
         }
 
-        let snapshots = try createSnapshots(resolution: snapshotResolution)
+        let snapshots = try createObjects(resolution: objectResolution)
         
         // FIXME: [IMPORTANT] Release reservations above ^^ to here.
 
@@ -325,88 +323,68 @@ public class DesignLoader {
     
     // MARK: - Planes
     
-    internal func resolvePlanes(resolution: ValidationResolution,
-                                identities: IdentityResolution)
-    throws (DesignLoaderError) -> PlaneResolution
+    internal func resolveComposites(resolution: ValidationResolution,
+                                    identities: IdentityResolution)
+    throws (DesignLoaderError) -> CompositeResolution
     {
-        guard let mainCompositeID = identities.roots[IdentityResolution.MainRootName] else {
-            // TODO: This precondition is temporary before we fully migrate to composites.
-            preconditionFailure("Missing root composite named 'main'")
-        }
-        precondition(resolution.rawPlanes.count == identities.planeIDs.count)
+        assert(resolution.composites.count == identities.compositeIdentities.count)
         
-        var resolvedPlanes: [ResolvedPlane] = []
+        var resolvedComposites: [ResolvedComposite] = []
         
-        var planeIndex = 0
-        for (planeID, rawFrame) in zip(identities.planeIDs, resolution.rawPlanes) {
+        var index = 0
+        for (identity, rawComposite) in zip(identities.compositeIdentities, resolution.composites) {
             let ids: [ObjectVersionID]
             
             do {
-                ids = try resolvePlane(rawFrame, identities: identities)
+                ids = try resolveComposite(rawComposite, identities: identities)
             }
             catch {
-                throw .item(.planes, planeIndex, error)
+                throw .item(.composites, index, error)
             }
-            let resolved = ResolvedPlane(compositeID: mainCompositeID,
-                                         versionID: planeID,
-                                         snapshots: ids)
-            resolvedPlanes.append(resolved)
-            planeIndex += 1
+            let resolved = ResolvedComposite(compositeID: identity.compositeID,
+                                             versionID: identity.versionID,
+                                             members: ids)
+            resolvedComposites.append(resolved)
+            index += 1
         }
         
-        return PlaneResolution(planes: resolvedPlanes)
+        return CompositeResolution(planes: resolvedComposites)
     }
 
-    internal func resolveOrphansPlane(resolution: ValidationResolution,
-                                      identities: IdentityResolution)
-    throws (DesignLoaderError) -> PlaneResolution
-    {
-        guard let mainCompositeID = identities.roots[IdentityResolution.MainRootName] else {
-            // TODO: This precondition is temporary before we fully migrate to composites.
-            preconditionFailure("Missing root composite named 'main'")
-        }
-        precondition(resolution.rawPlanes.count == 0) // We have no planes requested ...
-        precondition(identities.planeIDs.count == 1) // ... yet we reserved one ID for us here.
-
-        let resolved = ResolvedPlane(compositeID: mainCompositeID,
-                                     versionID: identities.planeIDs[0],
-                                     snapshots: identities.snapshotIDs)
-        
-        return PlaneResolution(planes: [resolved])
-    }
-
-    
     /// - Returns: List of indices of object snapshots in the list of all snapshots.
     ///
-    internal func resolvePlane(_ plane: RawPlane, identities: IdentityResolution)
+    internal func resolveComposite(_ raw: RawComposite, identities: IdentityResolution)
     throws (DesignLoaderError.ItemError) -> [ObjectVersionID]
     {
         var ids: [ObjectVersionID] = []
         var seenObjects: Set<ObjectID> = []
 
-        for (objectIndex, foreignSnapshotID) in plane.snapshots.enumerated() {
-            guard let snapshotID: ObjectVersionID = identities[foreignSnapshotID] else {
-                throw .unknownSnapshotID(foreignSnapshotID)
+        for (objectIndex, rawObjectVersionID) in raw.members.enumerated() {
+            guard let objectVersionID: ObjectVersionID = identities[rawObjectVersionID] else {
+                throw .unknownObjectVersionID(rawObjectVersionID)
             }
 
             // Check for duplicate objects (same object with different snapshots in one plane)
             // Get objectID using the snapshot index
-            guard let snapshotIndex = identities.snapshotIndex[snapshotID] else {
-                preconditionFailure("Snapshot ID must be in index")
+            guard let objectID = identities.versionToObjectMap[objectVersionID] else {
+                assertionFailure("Identity resolution failed")
             }
-            let objectID = identities.objectIDs[snapshotIndex]
 
             if seenObjects.contains(objectID) {
                 throw .duplicateObject(objectIndex)
             }
             seenObjects.insert(objectID)
 
-            ids.append(snapshotID)
+            ids.append(objectVersionID)
         }
         return ids
     }
     
-    internal func insertPlanes(resolvedPlanes: [ResolvedPlane],
+    func resolveHistory() -> History {
+        fatalError("not implemented")
+    }
+    
+    internal func insertPlanes(resolvedPlanes: [ResolvedComposite],
                                snapshotMap: [ObjectVersionID:ObjectVersion],
                                into design: Design)
     throws (DesignLoaderError)
@@ -415,7 +393,7 @@ public class DesignLoader {
         
         for (i, resolvedPlane) in resolvedPlanes.enumerated() {
             precondition(!design.contains(version: resolvedPlane.versionID))
-            let planeSnapshots = resolvedPlane.snapshots.compactMap { snapshotMap[$0] }
+            let planeSnapshots = resolvedPlane.members.compactMap { snapshotMap[$0] }
             
             let version = CompositeVersion(compositeID: resolvedPlane.compositeID,
                                            versionID: resolvedPlane.versionID,
@@ -425,7 +403,7 @@ public class DesignLoader {
                 try StructuralValidator.validate(objects: planeSnapshots, in: version)
             }
             catch {
-                throw .item(.planes, i, .brokenStructuralIntegrity(error))
+                throw .item(.composites, i, .brokenStructuralIntegrity(error))
             }
             planes.append(version)
         }
@@ -437,161 +415,24 @@ public class DesignLoader {
     
     // MARK: - Finalise
     
-    struct NamedReference {
-        let type: IdentityKind
-        let id: PersistentID
-    }
-    struct NamedReferenceList {
-        let type: IdentityKind
-        let ids: [PersistentID]
-    }
-    func resolveNamedReferences(
-        rawDesign: RawDesign,
-        identities: IdentityResolution
-    )
-    throws (DesignLoaderError) -> ResolvedNamedReferences
+    func resolveRoots(rawDesign: RawDesign, identities: IdentityResolution)
+    throws (DesignLoaderError) -> [String:PersistentID]
     {
-        // FIXME: [IMPORTANT] We need guarantee that the raw design corresponds to the identity reservations
-        let systemReferences: [String:NamedReference]
-        let userReferences: [String:NamedReference]
-        let systemLists: [String:NamedReferenceList]
-        let userLists: [String:NamedReferenceList]
-        
-        do {
-            try systemReferences = makeNamedReferences(rawDesign.systemReferences,
-                                                       identities: identities)
-        }
-        catch {
-            throw .item(.systemReferences, error.index, error.error)
-        }
-        
-        
-        do {
-            try userReferences = makeNamedReferences(rawDesign.userReferences,
-                                                     identities: identities)
-        }
-        catch {
-            throw .item(.userReferences, error.index, error.error)
-        }
-        
-        do {
-            try systemLists = makeNamedReferenceList(rawDesign.systemLists,
-                                                     identities: identities)
-        }
-        catch {
-            throw .item(.systemLists, error.index, error.error)
-        }
-        do {
-            try userLists = makeNamedReferenceList(rawDesign.userLists,
-                                                   identities: identities)
-        }
-        catch {
-            throw .item(.userLists, error.index, error.error)
-        }
-        
-        return ResolvedNamedReferences(
-            systemLists: systemLists,
-            systemReferences: systemReferences,
-            userLists: userLists,
-            userReferences: userReferences
-        )
-    }
-    
-    internal func makeNamedReferences(_ refs: [RawNamedReference],
-                                      identities: IdentityResolution)
-    throws (DesignLoaderError.IndexedItemError) -> [String:NamedReference]
-    {
-        var map: [String:NamedReference] = [:]
-        for (index, ref) in refs.enumerated() {
-            guard let type = entityType(ref.type) else { preconditionFailure("Validation failed") }
-            guard let idValue = identities[ref.id] else {
-                throw DesignLoaderError.IndexedItemError(index, .unknownID(ref.id))
+        var roots: [String:PersistentID] = [:]
+        for (name, rawID) in rawDesign.roots {
+            guard let id = identities[rawID] else {
+                // TODO: Update error to support a string not just index
+                throw .item(.roots, 0, .unknownID(rawID))
             }
-            map[ref.name] = NamedReference(type: type, id: idValue)
-        }
-        return map
-    }
-    
-    func makeNamedReferenceList(_ lists: [RawNamedList],
-                                identities: IdentityResolution)
-    throws (DesignLoaderError.IndexedItemError) -> [String:NamedReferenceList]
-    {
-        var result: [String:NamedReferenceList] = [:]
-        
-        for (listIndex, list) in lists.enumerated() {
-            guard let type = entityType(list.itemType) else {
-                throw DesignLoaderError.IndexedItemError(listIndex, .unknownEntityType(list.itemType))
-            }
-            
-            var values: [PersistentID] = []
-            
-            for rawID in list.ids {
-                guard let idValue = identities[rawID] else {
-                    throw DesignLoaderError.IndexedItemError(listIndex, .unknownID(rawID))
-                }
-                values.append(idValue)
-            }
-            result[list.name] = NamedReferenceList(type: type, ids: values)
-        }
-        return result
-    }
-    
-    func entityType(_ string: String) -> IdentityKind? {
-        // Note: This is version-dependent. Currently 0.0.1
-        switch string {
-        case "object": .object
-        case "plane": .compositeVersion
-        case "snapshot": .objectVersion
-        default: nil
+            roots[name] = id
         }
     }
 
     internal func finaliseDesign(design: Design,
-                                 roots: [String:CompositeID],
-                                 namedReferences: ResolvedNamedReferences)
+                                 roots: [String:CompositeID])
     throws (DesignLoaderError)
     {
-        // Precondition: IDs must be validated
-        if let list = namedReferences.systemLists["undo"] {
-            guard list.type == .compositeVersion else {
-                throw .design(.namedReferenceTypeMismatch("undo"))
-            }
-            design.undoList = list.ids
-        }
-        if let list = namedReferences.systemLists["redo"] {
-            guard list.type == .compositeVersion else {
-                throw .design(.namedReferenceTypeMismatch("redo"))
-            }
-            design.redoList = list.ids
-        }
-        if options == .collectOrphans && design.versions.count == 1,
-           let onlyFrameID = design.versions.first?.id
-        {
-            design.currentVersionID = onlyFrameID
-        }
-        else if let ref = namedReferences.systemReferences["current_plane"] {
-            guard ref.type == .compositeVersion else {
-                throw .design(.namedReferenceTypeMismatch("current_plane"))
-            }
-            design.currentVersionID = ref.id
-        }
-
-        if let id = roots["main"] {
-            design.mainCompositeID = id
-        }
-        
-        // CurrentFrameID must be set when there is history.
-        if design.currentVersion == nil
-            && (!design.undoList.isEmpty || !design.redoList.isEmpty)
-        {
-            throw .design(.missingCurrentPlane)
-        }
-
-        for (name, ref) in namedReferences.userReferences {
-            if ref.type == .compositeVersion {
-                design.unsafeAssignName(name: name, versionID: ref.id)
-            }
-        }
-
+        // TODO: Are root IDs validated here?
+        design._roots = roots
     }
 }

@@ -27,15 +27,15 @@ struct DesignLoaderValidationTest {
         let rawDesign = RawDesign()
         let result = try loader.validate(rawDesign: rawDesign,
                                          identityManager: strayIdentityManager)
-        #expect(result.rawSnapshots.isEmpty)
-        #expect(result.rawPlanes.isEmpty)
+        #expect(result.objects.isEmpty)
+        #expect(result.composites.isEmpty)
     }
     
     @Test func duplicateSnapshotID() async throws {
         let rawDesign = RawDesign(snapshots: [
-            RawSnapshot(snapshotID: .int(10)),
-            RawSnapshot(snapshotID: .int(20)),
-            RawSnapshot(snapshotID: .int(10)),
+            RawObject(snapshotID: .int(10)),
+            RawObject(snapshotID: .int(20)),
+            RawObject(snapshotID: .int(10)),
         ])
         
         #expect(throws: DesignLoaderError.item(.objectSnapshots, 2, .duplicateForeignID(.int(10)))) {
@@ -45,9 +45,9 @@ struct DesignLoaderValidationTest {
     }
     @Test func duplicatePlaneID() async throws {
         let rawDesign = RawDesign(planes: [
-            RawPlane(id: .int(11)),
-            RawPlane(id: .int(21)),
-            RawPlane(id: .int(11)),
+            RawComposite(id: .int(11)),
+            RawComposite(id: .int(21)),
+            RawComposite(id: .int(11)),
         ])
         
         #expect(throws: DesignLoaderError.item(.planes, 2, .duplicateForeignID(.int(11)))) {
@@ -155,8 +155,8 @@ struct DesignLoaderReservationTests {
                                                   identityStrategy: .createNew)
         #expect(result.reserved.count == 1)
         #expect(result.rawIDMap.isEmpty)
-        #expect(result.planeIDs.isEmpty)
-        #expect(result.snapshotIDs.isEmpty)
+        #expect(result.compositeVersionIDs.isEmpty)
+        #expect(result.objectVersionIDs.isEmpty)
         #expect(result.objectIDs.isEmpty)
         #expect(result.snapshotIndex.isEmpty)
         #expect(result.roots.count == 1)
@@ -167,16 +167,16 @@ struct DesignLoaderReservationTests {
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(),
-                RawSnapshot(snapshotID: .int(10)),
-                RawSnapshot(snapshotID: .string("thing")),
-                RawSnapshot(snapshotID: .id(20)),
+                RawObject(),
+                RawObject(snapshotID: .int(10)),
+                RawObject(snapshotID: .string("thing")),
+                RawObject(snapshotID: .id(20)),
             ],
             rawPlanes: [
-                RawPlane(),
-                RawPlane(id: .int(110)),
-                RawPlane(id: .string("frame")),
-                RawPlane(id: .id(210)),
+                RawComposite(),
+                RawComposite(id: .int(110)),
+                RawComposite(id: .string("frame")),
+                RawComposite(id: .id(210)),
             ]
         )
         // .createNew strategy should never raise
@@ -205,13 +205,13 @@ struct DesignLoaderReservationTests {
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(snapshotID: .int(110), objectID: .int(10)),
-                RawSnapshot(snapshotID: .int(120), objectID: .int(10)),
-                RawSnapshot(snapshotID: .string("snap"), objectID: .string("object")),
+                RawObject(snapshotID: .int(110), objectID: .int(10)),
+                RawObject(snapshotID: .int(120), objectID: .int(10)),
+                RawObject(snapshotID: .string("snap"), objectID: .string("object")),
             ],
             rawPlanes: [
-                RawPlane(id: .int(200)),
-                RawPlane(id: .string("frame")),
+                RawComposite(id: .int(200)),
+                RawComposite(id: .string("frame")),
             ]
         )
         // .createNew strategy should never raise
@@ -246,7 +246,7 @@ struct DesignLoaderReservationTests {
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(snapshotID: .int(10)),
+                RawObject(snapshotID: .int(10)),
             ]
         )
         #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .reservationConflict(.objectVersion, .int(10)))) {
@@ -257,7 +257,7 @@ struct DesignLoaderReservationTests {
         let resolution2 = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(snapshotID: .int(110), objectID: .int(10)),
+                RawObject(snapshotID: .int(110), objectID: .int(10)),
             ]
         )
         #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .reservationConflict(.object, .int(10)))) {
@@ -268,7 +268,7 @@ struct DesignLoaderReservationTests {
         let resolution3 = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawPlanes: [
-                RawPlane(id: .int(10)),
+                RawComposite(id: .int(10)),
             ]
         )
         // .createNew strategy should never raise
@@ -282,10 +282,10 @@ struct DesignLoaderReservationTests {
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(objectID: .int(10)),
+                RawObject(objectID: .int(10)),
             ]
         )
-        #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .reservationConflict(.object, .int(10)))) {
+        #expect(throws: DesignLoaderError.item(.objects, 0, .reservationConflict(.object, .int(10)))) {
             _ = try loader.resolveIdentities(resolution: resolution,
                                              identityStrategy: .requireProvided,
                                              unavailableIDs: [10])
@@ -301,14 +301,14 @@ struct DesignLoaderReservationTests {
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(snapshotID: .int(110), objectID: .int(10)), // Preserve both
-                RawSnapshot(snapshotID: .int(999), objectID: .int(99)), // Create both
-                RawSnapshot(snapshotID: .string("snap"), objectID: .string("object")),
+                RawObject(snapshotID: .int(110), objectID: .int(10)), // Preserve both
+                RawObject(snapshotID: .int(999), objectID: .int(99)), // Create both
+                RawObject(snapshotID: .string("snap"), objectID: .string("object")),
             ],
             rawPlanes: [
-                RawPlane(id: .int(200)), // Preserve
-                RawPlane(id: .int(888)), // Create
-                RawPlane(id: .string("frame")),
+                RawComposite(id: .int(200)), // Preserve
+                RawComposite(id: .int(888)), // Create
+                RawComposite(id: .string("frame")),
             ]
         )
         // .createNew strategy should never raise
@@ -344,7 +344,7 @@ struct DesignLoaderReservationTests {
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(objectID: .int(10)),
+                RawObject(objectID: .int(10)),
             ]
         )
         let result = try loader.resolveIdentities(resolution: resolution,
@@ -363,9 +363,9 @@ struct DesignLoaderReservationTests {
         let resolution = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(snapshotID: .int(3)),
-                RawSnapshot(snapshotID: nil),
-                RawSnapshot(snapshotID: .int(2)),
+                RawObject(snapshotID: .int(3)),
+                RawObject(snapshotID: nil),
+                RawObject(snapshotID: .int(2)),
             ]
         )
         let result = try loader.resolveIdentities(resolution: resolution,
@@ -406,7 +406,7 @@ struct DesignLoaderSnapshotResolutionTests {
         let validation = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(snapshotID: .int(10), objectID: .int(20),
+                RawObject(snapshotID: .int(10), objectID: .int(20),
                             topology: RawTopology("edge", references: [.int(999), .int(999)]))
             ],
         )
@@ -424,7 +424,7 @@ struct DesignLoaderSnapshotResolutionTests {
         let validation = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(typeName: "Test",
+                RawObject(typeName: "Test",
                             snapshotID: .int(10), objectID: .int(20),
                             topology: RawTopology("carrot", references: []))
             ],
@@ -442,7 +442,7 @@ struct DesignLoaderSnapshotResolutionTests {
         let validation = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(typeName: nil,
+                RawObject(typeName: nil,
                             snapshotID: .int(10), objectID: .int(20))
             ],
         )
@@ -462,7 +462,7 @@ struct DesignLoaderSnapshotResolutionTests {
         let validation = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(typeName: "Test",
+                RawObject(typeName: "Test",
                             snapshotID: .int(10), objectID: .string("rabbit"))
             ],
         )
@@ -482,14 +482,14 @@ struct DesignLoaderSnapshotResolutionTests {
         let validation = DesignLoader.ValidationResolution(
             identityManager: strayIdentityManager,
             rawSnapshots: [
-                RawSnapshot(typeName: "Test",
+                RawObject(typeName: "Test",
                             snapshotID: .int(100), objectID: .int(10),
                             topology: RawTopology("node"),
                             attributes: ["name": Variant("rabbit")]),
-                RawSnapshot(typeName: "Test",
+                RawObject(typeName: "Test",
                             snapshotID: .int(200), objectID: .int(20),
                             topology: RawTopology("edge", references: [.int(20), .int(20)])),
-                RawSnapshot(typeName: "Test",
+                RawObject(typeName: "Test",
                             snapshotID: .int(300), objectID: .int(30),
                             topology: RawTopology("unstructured")),
             ],
@@ -532,15 +532,15 @@ struct DesignLoaderIntegrationTests {
     func loadCompleteDesign() async throws {
         let raw = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
-                RawSnapshot(typeName: "TestNode", snapshotID: .int(101), objectID: .int(11), topology: RawTopology("node")),
-                RawSnapshot(typeName: "TestNode", snapshotID: .int(102), objectID: .int(12), topology: RawTopology("node")),
-                RawSnapshot(typeName: "TestEdge", snapshotID: .int(103), objectID: .int(13),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
+                RawObject(typeName: "TestNode", snapshotID: .int(101), objectID: .int(11), topology: RawTopology("node")),
+                RawObject(typeName: "TestNode", snapshotID: .int(102), objectID: .int(12), topology: RawTopology("node")),
+                RawObject(typeName: "TestEdge", snapshotID: .int(103), objectID: .int(13),
                             topology: RawTopology("edge", references: [.int(11), .int(12)])),
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(104), objectID: .int(14)),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(104), objectID: .int(14)),
             ],
             planes: [
-                RawPlane(snapshots: [.int(100), .int(101), .int(102), .int(103), .int(104)])
+                RawComposite(snapshots: [.int(100), .int(101), .int(102), .int(103), .int(104)])
             ]
         )
         let design = try loader.load(raw)
@@ -581,8 +581,8 @@ struct DesignLoaderIntegrationTests {
     func loadOrphanedSnapshots() async throws {
         let raw = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
-                RawSnapshot(typeName: "TestNode", snapshotID: .int(101), objectID: .int(11), topology: RawTopology("node")),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
+                RawObject(typeName: "TestNode", snapshotID: .int(101), objectID: .int(11), topology: RawTopology("node")),
             ],
             planes: [ /* MUST be empty for this test */ ]
         )
@@ -608,10 +608,10 @@ struct DesignLoaderIntegrationTests {
     func identityManagerUsesLoadedIDs() async throws {
         let raw = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
             ],
             planes: [
-                RawPlane(id: .int(1000), snapshots: [.int(100)])
+                RawComposite(id: .int(1000), snapshots: [.int(100)])
             ]
         )
         let design = try loader.load(raw)
@@ -633,10 +633,10 @@ struct DesignLoaderIntegrationTests {
         let raw = RawDesign(
             snapshots: [],
             planes: [
-                RawPlane(id: .int(100), snapshots: []), // current plane
-                RawPlane(id: .int(101), snapshots: []), // undo 1
-                RawPlane(id: .int(102), snapshots: []), // undo 2
-                RawPlane(id: .int(103), snapshots: []), // redo 1
+                RawComposite(id: .int(100), snapshots: []), // current plane
+                RawComposite(id: .int(101), snapshots: []), // undo 1
+                RawComposite(id: .int(102), snapshots: []), // undo 2
+                RawComposite(id: .int(103), snapshots: []), // redo 1
             ],
             systemReferences: [
                 RawNamedReference("current_plane", type: "plane", id: .int(100))
@@ -659,7 +659,7 @@ struct DesignLoaderIntegrationTests {
         let raw = RawDesign(
             snapshots: [],
             planes: [
-                RawPlane(id: .int(100), snapshots: []),
+                RawComposite(id: .int(100), snapshots: []),
             ]
         )
         let design = try loader.load(raw)
@@ -674,8 +674,8 @@ struct DesignLoaderIntegrationTests {
         let raw = RawDesign(
             snapshots: [],
             planes: [
-                RawPlane(id: .int(100), snapshots: []),
-                RawPlane(id: .int(101), snapshots: []),
+                RawComposite(id: .int(100), snapshots: []),
+                RawComposite(id: .int(101), snapshots: []),
             ],
             userReferences: [
                 RawNamedReference("my_special_plane", type: "plane", id: .int(101))
@@ -702,8 +702,8 @@ struct DesignLoaderIntegrationTests {
     func loadSnapshotsWithoutPlanes() async throws {
         let raw = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
-                RawSnapshot(typeName: "TestNode", snapshotID: .int(101), objectID: .int(11)),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
+                RawObject(typeName: "TestNode", snapshotID: .int(101), objectID: .int(11)),
             ]
         )
         let design = try loader.load(raw)
@@ -720,11 +720,11 @@ struct DesignLoaderIntegrationTests {
         // Plane contains two snapshots of the same object (ID 10)
         let raw = RawDesign(
             snapshots: [
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
-                RawSnapshot(typeName: "TestUnstructured", snapshotID: .int(200), objectID: .int(10)), // same object ID!
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(100), objectID: .int(10)),
+                RawObject(typeName: "TestUnstructured", snapshotID: .int(200), objectID: .int(10)), // same object ID!
             ],
             planes: [
-                RawPlane(id: .int(1000), snapshots: [.int(100), .int(200)])
+                RawComposite(id: .int(1000), snapshots: [.int(100), .int(200)])
             ]
         )
 
@@ -739,8 +739,8 @@ struct DesignLoaderIntegrationTests {
         let raw = RawDesign(
             snapshots: [],
             planes: [
-                RawPlane(id: .int(100), snapshots: []),
-                RawPlane(id: .int(101), snapshots: []),
+                RawComposite(id: .int(100), snapshots: []),
+                RawComposite(id: .int(101), snapshots: []),
             ],
             systemLists: [
                 RawNamedList("undo", itemType: "plane", ids: [.int(101)]),
