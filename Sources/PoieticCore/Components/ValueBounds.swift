@@ -7,7 +7,7 @@
 
 /// Bounds used for value visualisation, for example in charts or value indicators.
 ///
-/// Component is derived from ``Trait/NumericValue``
+/// Component is derived from ``SimulationDomain/Traits/NumericValue``
 /// by ``VisualMetadataSystem``.
 ///
 public struct DisplayValueBounds: Component {

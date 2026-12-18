@@ -34,18 +34,19 @@ public final class LogicalObject: CustomStringConvertible, RCTableElement {
 /// needs to be assured. It can be either provided by the design, taken
 /// from an external source or created in a custom way.
 ///
-/// To create a new object, use the ``TransientPlane/create(_:objectID:versionID:topology:attributes:)
-/// method:
+/// To create a new object, use the
+/// ``CompositeDraft/create(_:objectID:versionID:topology:attributes:)`` method:
 ///
 /// ```swift
 /// let design: Design // Let's assume we have this
-/// let trans = design.createPlane()
-/// let object = trans.create(MyObjectType)
+/// let transaction = design.beginTransaction()
+/// let draft = transaction.createComposite()
+/// let object = draft.create(MyObjectType)
 /// // ... Modify the object here ...
 /// // ... Add more objects...
-/// try design.accept(trans)
+/// try design.commit(transaction)
 /// ```
-/// - SeeAlso: ``CompositeVersion``, ``TransientPlane``, ``Design/accept(_:appendHistory:)``, ``Design/identityManager``
+/// - SeeAlso: ``CompositeVersion``, ``CompositeDraft``, ``Design/commit(_:appendHistory:)``, ``Design/identityManager``
 ///
 public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTableElement {
     /// Unique identifier of the object version within the design.
@@ -58,11 +59,11 @@ public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTab
     /// need to use the ``versionID``. It is used only when considering
     /// different versions of objects.
     ///
-    /// When an object is mutated with ``TransientPlane/mutate(_:)``, the object
+    /// When an object is mutated with ``CompositeDraft/mutate(_:)``, the object
     /// ``objectID`` is preserved, but a new ``versionID`` is generated.
     ///
     /// - SeeAlso: ``objectID``,
-    ///    ``TransientPlane/mutate(_:)``
+    ///    ``CompositeDraft/mutate(_:)``
     ///
     public let versionID: ObjectVersionID
 

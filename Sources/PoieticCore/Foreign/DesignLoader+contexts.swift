@@ -62,9 +62,9 @@ extension DesignLoader {
         let historyPointIDs: [HistoryPointID]
 
         // Caches/computed
-        /// Mapping between snapshot ID and its index in the list of snapshots.
+        /// Mapping between object version ID and its index in the list of object versions.
         ///
-        /// This is used for plane content resolution and for error reporting.
+        /// This is used for composite content resolution and for error reporting.
         ///
         let versionToObjectMap: [ObjectVersionID:ObjectID]
         let versionToCompositeMap: [CompositeVersionID:CompositeID]
@@ -105,16 +105,16 @@ extension DesignLoader {
         }
     }
 
-    /// Data of an object snapshot where the references, topology type, topology references
+    /// Data of an object version where the references, topology type, topology references
     /// are resolved. Attributes are prepared.
     ///
     /// - Note: If the loader has option ``DesignLoader/Options/useIDAsNameAttribute``, and if the
-    ///   corresponding raw object snapshot snapshot ID is defined as string, then the string ID
+    ///   corresponding raw object version ID is defined as string, then the string ID
     ///   will be used as an attribute `name`, if it is not provided explicitly. This is a backward
     ///   compatibility feature that will be removed in the future.
     ///
     class ResolvedObjectVersion {
-        /// Final object snapshot ID.
+        /// Final object version ID.
         ///
         /// If the phase is `Phase/empty` then the property contains an ID that is being requested.
         /// Actual reserved ID will depend on the identity strategy.
@@ -149,7 +149,7 @@ extension DesignLoader {
         }
     }
     
-    /// Plane with assigned object snapshot IDs, so that the plane can be constructed.
+    /// A composite with assigned object version IDs, so that the composite version can be constructed.
     ///
     struct ResolvedComposite {
         let compositeID: CompositeID
@@ -161,7 +161,7 @@ extension DesignLoader {
         let composites: [ResolvedComposite]
     }
     
-    /// All snapshots in the loading batch (from raw design or list of raw snapshots) that have
+    /// All object versions in the loading batch (from raw design or list of raw objects) that have
     /// all references resolved.
     ///
     struct ObjectResolution {

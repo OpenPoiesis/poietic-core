@@ -19,8 +19,7 @@ import Foundation
 /// better error reporting.
 /// 
 /// - Note: This is a thin ``JSONDesignReader``/``JSONDesignWriter`` for separation.
-///
-/// - Note: The store uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+
 public class DesignStore {
     let data: Data?
     public let url: URL?

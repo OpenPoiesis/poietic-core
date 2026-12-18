@@ -86,7 +86,7 @@ public struct StructuralValidator {
     /// - Precondition: The composite must be in transient state – must not be
     ///   previously accepted or discarded.
     ///
-    /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``Design/validate(_:metamodel:)``
+    /// - SeeAlso: ``Design/commit(_:appendHistory:)``, ``Design/validate(_:metamodel:)``
     /// - SeeAlso: Use ``ConstraintChecker`` to validate design semantics through ``Metamodel``.
     static func validate(objects: [ObjectVersion], in composite: some CompositeContent)
     throws (StructuralIntegrityError) {

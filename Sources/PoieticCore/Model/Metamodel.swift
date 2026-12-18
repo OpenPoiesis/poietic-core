@@ -35,7 +35,7 @@
 ///
 /// Before a ``CompositeVersion`` is accepted into a ``Design``, it must pass constraint validation.
 /// Versions that violate the metamodel are considered structurally invalid and should not be
-/// persisted without repair. See ``Design/accept(_:appendHistory:)`` and ``ConstraintChecker``.
+/// persisted without repair. See ``Design/commit(_:appendHistory:)`` and ``ConstraintChecker``.
 ///
 /// ## Metamodel Composition
 ///
@@ -112,7 +112,7 @@
 /// )
 /// ```
 ///
-/// - SeeAlso: ``ConstraintChecker``, ``Design/accept(_:appendHistory:)``,
+/// - SeeAlso: ``ConstraintChecker``, ``Design/commit(_:appendHistory:)``,
 ///   ``ObjectType``, ``Trait``, ``EdgeRule``, ``Constraint``
 ///
 public final class Metamodel: Sendable {

@@ -18,12 +18,11 @@ public final class Composite: CustomStringConvertible, RCTableElement {
 
 /// Version of a composite – immutable collection of objects.
 ///
-/// Composite versions are created via transactions.
+/// Composite versions are created through transactions. To create a derivative composite version
+/// from an existing composite version, begin a transaction with ``Design/beginTransaction()``
+/// and use ``Transaction/create(deriving:requiredID:)``.
 ///
-/// To create a derivative composite version from an existing composite version use
-/// ``Design/createVersion(deriving:id:)``.
-///
-/// - SeeAlso: ``TransientPlane``
+/// - SeeAlso: ``CompositeDraft``, ``Transaction``
 ///
 public final class CompositeVersion: CompositeContent, RCTableElement {
     // TODO: [QUESTION] Is it worth to add per-trait and per-type index?

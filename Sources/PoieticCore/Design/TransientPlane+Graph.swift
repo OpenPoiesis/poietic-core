@@ -11,8 +11,8 @@ extension CompositeDraft /* MutableGraph (no longer formally present) */ {
     /// If the object name is provided, then attribute `name` of the
     /// object is set. Replaces `name` attribute in the `attributes` dictionary.
     ///
-    /// - SeeAlso: ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``
-    /// - Precondition: Plane must contain objects with given origin and target object IDs.
+    /// - SeeAlso: ``CompositeDraft/create(_:objectID:versionID:topology:attributes:)``
+    /// - Precondition: The composite draft must contain objects with given origin and target object IDs.
     /// - Precondition: The object type must have structural type ``TopologyType/edge``.
     @discardableResult
     public func createEdge(_ type: ObjectType,

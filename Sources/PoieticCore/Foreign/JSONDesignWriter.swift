@@ -11,14 +11,13 @@ public enum RawDesignWriterError: Error {
     case unableToWrite(URL)
 }
 
-/// Utility class.
+/// Writes raw designs as JSON using the current format.
 ///
-/// - Note: The writer uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 ///
 /// - Note: This is just a prototype of a functionality.
 ///
 public class JSONDesignWriter {
-    /// Create a frame reader.
+    /// Create a JSON design writer.
     ///
     public init() {
         // Nothing here for now

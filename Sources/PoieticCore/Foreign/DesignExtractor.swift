@@ -8,8 +8,6 @@
 
 /// Object that exports a design into a raw design representation for foreign interfaces or for
 /// unsafe structural surgeries.
-///
-/// - Note: This exporter uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class DesignExtractor {
     public init() {
         // Nothing for now
@@ -17,7 +15,7 @@ public class DesignExtractor {
 
     /// Create a raw design from a design.
     ///
-    /// - SeeAlso: ``extract(_:)``, ``RawDesign``, ``RawSnapshot``
+    /// - SeeAlso: ``extract(_:)``, ``RawDesign``, ``RawObject``
     ///
     public func extract(_ design: Design) -> RawDesign {
         var objects: [RawObject] = []
@@ -63,7 +61,7 @@ public class DesignExtractor {
     }
 
     
-    /// Create a raw snapshot representation from a design snapshot.
+    /// Create a raw object from a design object version.
     ///
     /// - SeeAlso: ``extract(_:)``
     ///
@@ -78,7 +76,7 @@ public class DesignExtractor {
         return raw
     }
     
-    /// Create a raw plane from a design plane.
+    /// Create a raw composite from a design composite version.
     ///
     public func extract(_ composite: CompositeVersion) -> RawComposite {
         return RawComposite(
@@ -88,19 +86,19 @@ public class DesignExtractor {
         )
     }
     
-    /// Extract snapshots from a plane while maintaining referential integrity.
+    /// Extract objects from a composite while maintaining referential integrity.
     ///
-    /// This method is intended primarily for the "copy" part of the Copy&Paste functionality. Can
-    /// be used for safely exporting portions of designs.
+    /// This method is intended primarily for the "copy" part of the Copy&Paste functionality. It
+    /// can be used for safely exporting portions of designs.
     ///
     /// The pruning rules:
     ///
     /// - All nodes and unstructured objects are kept.
-    /// - Only edges with endpoints within the provided set of snapshots are kept, others
+    /// - Only edges with endpoints within the provided set of objects are kept; others
     ///   are not included in the result.
-    /// - Only ordered set (topology type) with the owner in the provided set of snapshots are kept.
+    /// - Only ordered set (topology type) with the owner in the provided set of objects are kept.
     /// - Invalid references in the ordered set topology type are removed, but the ordered set is kept.
-    /// - Snapshots not present in the plane are ignored.
+    /// - Objects not present in the composite are ignored.
     ///
     public func extractPruning(objects objectIDs: [ObjectID], composite: some CompositeContent) -> [RawObject] {
         let knownIDs: Set<ObjectID> = Set(objectIDs)

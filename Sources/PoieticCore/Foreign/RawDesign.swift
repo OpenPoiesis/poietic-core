@@ -106,7 +106,7 @@ extension PersistentID {
 /// Raw design does not have to conform to metamodel. The structural integrity is not guaranteed
 /// neither checked.
 ///
-/// - Note: The interchange types in this file use the legacy vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+/// - Note: ``RawNamedReference`` and ``RawNamedList`` are retained only for reading legacy v0.1 and v0.2 formats.
 public class RawDesign {
     /// Name of the metamodel the raw design represents.
     ///
@@ -130,14 +130,14 @@ public class RawDesign {
     ///
     public let metamodelVersion: SemanticVersion?
 
-    /// List of snapshots contained in the raw design.
+    /// List of object versions contained in the raw design.
     ///
-    /// Snapshots are expected to be used by the planes. Any snapshot not used by a plane within the
-    /// raw design should be discarded during loading process.
+    /// Object versions are expected to be used by composites. Any object version not used by a
+    /// composite within the raw design should be discarded during loading.
     ///
     public let objects: [RawObject]
 
-    /// List of planes.
+    /// List of composite versions.
     ///
     public let composites: [RawComposite]
     public let history: RawHistory?
@@ -198,11 +198,11 @@ public struct RawTopology: Equatable {
     }
 }
 
-/// Raw representation of a snapshot.
+/// Raw representation of an object version.
 ///
-/// Raw snapshot can be freely mutated and does not have to conform to any constraints, neither
-/// has to have referential integrity with other snapshots within any other raw structure, unless
-/// needed to be loaded.
+/// A raw object can be freely mutated and does not have to conform to any constraints. It does
+/// not have to have referential integrity with other objects within any other raw structure,
+/// unless needed to be loaded.
 ///
 public class RawObject: CustomDebugStringConvertible {
     
@@ -212,13 +212,13 @@ public class RawObject: CustomDebugStringConvertible {
     ///
     public let typeName: String?
     
-    /// Raw representation of snapshot ID.
+    /// Raw representation of the object version ID.
     ///
     /// If not provided, it will be typically generated.
     ///
     public let versionID: RawEntityID?
 
-    /// Raw representation of snapshot ID.
+    /// Raw representation of the object ID.
     ///
     /// If not provided, it will be typically generated.
     ///
@@ -230,8 +230,8 @@ public class RawObject: CustomDebugStringConvertible {
     
     /// Raw topology representation.
     ///
-    /// - Note: When raw snapshot is encoded, then the `edge` topology type will result in two
-    ///   additional keys `origin` and `target` that are part of the raw topology references.
+    /// - Note: When a raw object is encoded, the `edge` topology type is represented by the
+    ///   `references` array containing the origin and target object IDs.
     ///
     public let topology: RawTopology
     // Must be ObjectID convertible
@@ -261,7 +261,7 @@ public class RawObject: CustomDebugStringConvertible {
         let typeName = self.typeName ?? "(no type)"
         let versionID = self.versionID ?? .string("(no snapshot ID)")
         let objectID = self.objectID ?? .string("(no object ID)")
-        return "RawSnapshot(typeName: \(typeName), versionID: \(versionID), objectID: \(objectID), topology: \(topology), attributes: \(attributes)"
+        return "RawObject(typeName: \(typeName), versionID: \(versionID), objectID: \(objectID), topology: \(topology), attributes: \(attributes)"
     }
     
     /// Create a raw snapshot from a design object.
@@ -301,7 +301,7 @@ public class RawComposite {
 @available(*, deprecated, message: "Dropped in v0.3 and later")
 public struct RawNamedReference: Equatable {
     public let name: String
-    /// Known types: `plane`, `object`
+    /// Known legacy types: `plane`, `object`
     public let type: String
     public let id: RawEntityID
 
@@ -315,7 +315,7 @@ public struct RawNamedReference: Equatable {
 @available(*, deprecated, message: "Dropped in v0.3 and later")
 public struct RawNamedList: Equatable {
     public let name: String
-    /// Known types: `plane`
+    /// Known legacy type: `plane`
     public let itemType: String
     public let ids: [RawEntityID]
 

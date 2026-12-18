@@ -165,7 +165,7 @@ class RawObjectV0_3: Codable, CustomDebugStringConvertible {
         let typeName = self.typeName ?? "(no type)"
         let versionID = self.versionID ?? .string("(no version ID)")
         let objectID = self.objectID ?? .string("(no object ID)")
-        return "RawSnapshot(typeName: \(typeName), versionID: \(versionID), objectID: \(objectID), topology: \(topology), attributes: \(attributes)"
+        return "RawObject(typeName: \(typeName), versionID: \(versionID), objectID: \(objectID), topology: \(topology), attributes: \(attributes)"
     }
     
     init(fromRaw snapshot: RawObject) {

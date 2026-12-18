@@ -36,7 +36,7 @@ public struct ObjectReference: Component {
 ///
 /// Functionality:
 ///
-/// - Storage of entities: ``spawn(_:)->RuntimeEntity``, ``despawn(_:)-(RuntimeEntity)``.
+/// - Storage of entities: ``spawn(_:)-(Component...)``, ``despawn(_:)-(RuntimeEntity)``.
 /// - Storage and management of components, used through ``RuntimeEntity/setComponent(_:)``,
 ///   ``RuntimeEntity/component()``
 /// - Storage and management of entity relationships, used through ``RuntimeEntity/relate(_:to:)-(_,RuntimeID)``.

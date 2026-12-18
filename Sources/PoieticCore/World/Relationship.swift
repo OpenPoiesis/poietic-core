@@ -57,7 +57,7 @@ public enum Cardinality: Sendable, Equatable {
 /// - ``RepresentationOf`` – Visual/semantic representation, despawned with target
 /// - ``Controls`` – relationship between an interactive control and a controlled entity,
 ///    for example between a slider and a simulation parameter.
-/// - ``Handles`` – relationship between a visual handle and an entity it handles.
+/// - ``GripOf`` – relationship between a visual grip and the entity it controls.
 ///
 public protocol Relationship: Component {
     /// Defines what happens to the origin entity when the target entity is despawned.
@@ -133,7 +133,7 @@ public struct RepresentationOf: Relationship {
 ///
 /// When the target is removed, the relationship is removed, keeping the component owning entity.
 ///
-/// For a similar relationship where the controller is removed with the controlled see ``Handles``.
+/// For a similar relationship where the controller is removed with the controlled see ``GripOf``.
 public struct Controls: Relationship {
     public static let targetRemovalPolicy: RelationshipRemovalPolicy = .remove
     public static var outgoingCardinality: Cardinality { .many }

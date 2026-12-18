@@ -25,17 +25,18 @@ node or a connector arrow for an edge in a diagram.
 
 See:
 
-- Object creation: ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``
-- Change object: ``TransientPlane/mutate(_:)`` then ``ObjectDraft``
-- Remove object: ``TransientPlane/removeCascading(_:)``
+- Object creation: ``CompositeDraft/create(_:objectID:versionID:topology:attributes:)``
+- Change object: ``CompositeDraft/mutate(_:)`` then ``ObjectDraft``
+- Remove object: ``CompositeDraft/removeCascading(_:)``
 
 ### Editing and Transactions
 
-``CompositeVersion`` represents a version of a design - an immutable design state at a point in the
-model's history. You create a composite version with ``Design/createVersion(deriving:id:)``, then
-make changes to it and its objects, then accept it with ``Design/accept(_:appendHistory:)``.
-When you try to accept the draft, it is validated for structural integrity as required by the
-``Design/metamodel``.
+``CompositeVersion`` represents a version of a design – an immutable design state at a point in the
+model's history. To make changes, begin a transaction with ``Design/beginTransaction()``, create or
+derive a ``CompositeDraft`` with ``Transaction/createComposite(requiredCompositeID:requiredVersionID:)``
+or ``Transaction/create(deriving:requiredID:)``, change the draft and its objects, and then commit
+the transaction with ``Design/commit(_:appendHistory:)``. When the transaction is committed, the
+draft is validated for structural integrity as required by the ``Design/metamodel``.
 
 Users can edit a model which contains errors, and is therefore in a semantically broken state. 
 Models with errors can not be simulated, but the user should be aware of the errors.
@@ -50,30 +51,31 @@ Example (assumes existence of `Stock` and `Flow` object types):
 
 ```swift
     let design: Design // Assume this exists
-    let trans = design.createVersion()
+    let transaction = design.beginTransaction()
+    let draft = transaction.createComposite()
     
     // Create nodes
     
-    let kettle = trans.create(ObjectType.Stock,
+    let kettle = draft.create(ObjectType.Stock,
                               topology: .node,
                               attributes: ["name": "kettle", "formula": "100"])
-    let glass = trans.create(ObjectType.Stock,
+    let glass = draft.create(ObjectType.Stock,
                              topology: .node,
                              attributes: ["name": "glass", "formula": "0"])
-    let pour = trans.create(ObjectType.FlowRate,
+    let pour = draft.create(ObjectType.FlowRate,
                             topology: .node,
                             attributes: ["name": "pour", "formula": "10"])
     
     // Connect nodes: Stock --(Flow)--> FlowRate --(Flow)--> Stock
     
-    trans.create(ObjectType.Flow, topology: .edge(kettle.objectID, pour.objectID))
-    trans.create(ObjectType.Flow, topology: .edge(pour.objectID, glass.objectID))
+    draft.create(ObjectType.Flow, topology: .edge(kettle.objectID, pour.objectID))
+    draft.create(ObjectType.Flow, topology: .edge(pour.objectID, glass.objectID))
     
-    // Accept the transient plane and make a composite version
+    // Commit the transaction and make a composite version
     
-    let newVersion = try design.accept(trans)
+    try design.commit(transaction)
     
-    // Now the design.currentVersion is the newly created version
+    // Now the design.currentVersion is the newly created composite version
     
 ```
 
@@ -83,10 +85,11 @@ To make changes to existing objects:
     let selectedObject: ObjectID // Assuming this exists, for example object ID of kettle from above
     
     guard let original = design.currentVersion else { /* fail */ }
-    let trans = design.createVersion(deriving: original)
-    let object = trans.mutate(selectedObject)
+    let transaction = design.beginTransaction()
+    let draft = transaction.create(deriving: original.id)
+    let object = draft.mutate(selectedObject)
     object["formula"] = "200"
-    let changed = try design.accept(trans)
+    try design.commit(transaction)
 ```
 
 ### Experimentation with History and Alternatives
@@ -95,11 +98,11 @@ One of the core principles of the library is to allow experimentation without ri
 results in a new ``CompositeVersion``, while keeping previous composite versions to which the user can come
 back. A composite version can be derived (branched) from an existing version or a new empty version can
 be created. The design stores all the composite versions indefinitely, until requested to be
-removed (``Design/removeCompositeVersion(_:)``).
+removed (``Design/prune(_:versions:)``).
 
 There is one out-of-the-box mechanism for chronological ordering of the composite versions:
 the undo/redo stack in the design. Composite versions can be appended to the stack using
-``Design/accept(_:appendHistory:)`` with `appendHistory` being `true` (default).
+``Design/commit(_:appendHistory:)`` with `appendHistory` being `true` (default).
 Then your application can move through the history with ``Design/undo(to:)``
 and ``Design/redo(to:)``. Versions can be added to the design out-of-history, with application
 or user specific sequence or a timeline.
@@ -133,7 +136,7 @@ objects (``ObjectType``) are valid within given problem domain, and how the mode
 
 ### Changes and Versions
 
-- ``TransientPlane``
+- ``CompositeDraft``
 - ``ObjectDraft``
 
 ### Object

@@ -11,12 +11,12 @@
 /// lifetime of the World.
 ///
 /// Design entities are given a runtime ID when presented in a world, for example through
-/// ``World/setPlane(_:)``.
+/// ``World/setVersion(_:)``.
 ///
 /// Runtime IDs are not persisted within the library and it is not recommended to store them.
 ///
 ///
-/// - SeeAlso: ``PersistentID``, ``World/spawn(_:)->RuntimeEntity``
+/// - SeeAlso: ``PersistentID``, ``World/spawn(_:)-(Component...)``
 ///
 /// - Note: The `RuntimeID` type is semantically equivalent to `EntityID` types in other
 ///   Entity-Component-System libraries. We are calling it `RuntimeID` to prevent naming
@@ -73,7 +73,7 @@ public struct RuntimeEntity: CustomDebugStringConvertible {
     }
     
     /// Get corresponding design object that is being represented by the runtime entity, if it
-    /// exists in the world's current plane.
+    /// exists in the world's current composite version.
     ///
     /// Entities represented by a design object have ``ObjectReference`` component on them.
     /// This is a convenience method to retrieve the object snapshot through the component.

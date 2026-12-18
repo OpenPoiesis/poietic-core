@@ -183,55 +183,72 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
 }
 
 
-/// Object for reading foreign designs represented as JSON.
+/// An object for reading raw designs from JSON.
 ///
-/// - Note: The reader uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+/// The reader dispatches on the `format_version` field. The current format is
+/// ``JSONDesignReader/CurrentFormatVersion``. The reader also supports the legacy v0.2.0
+/// and v0.1 formats.
 ///
-/// - Important: Hand-writing foreign planes in JSON is discouraged, as they might become
+/// - Important: Hand-writing raw designs in JSON is discouraged, as they may become
 ///   complex very quickly. It is not the purpose of this toolkit to
-///   process and maintain raw human-written textual representation of designs. Use `poietic`
-///   command-line tool for headless design file editing.
+///   process and maintain raw human-written textual representations of designs. Use the
+///   `poietic` command-line tool for headless design file editing.
 ///
-/// The top-level structure of the design is a dictionary with the following keys:
+/// A current-format design has the following top-level keys:
 ///
 /// - `format_version` _(required, string)_: Version of the JSON encoding format. Currently
-///    `"0.2.0"`.
-///    See ``JSONDesignReader/CurrentFormatVersion``.
-/// - `metamodel`: Name of the metamodel the design contents conforms to. See ``Metamodel``.
-///     If not present, the default metamodel by the tool/application at hand is assumed. It is
-///     always preferred to include the metamodel name.
-/// - `metamodel_version`: Version of the metamodel. If not provided, then the latest version
-///     should be assumed by the application/tool.
-/// - `snapshots`: All object version snapshots, referenced by planes. See ``RawSnapshot``.
-/// - `planes`: Design planes contained within. See ``RawPlane``.
-/// - `user_references`: User defined references to any identifiable entity within the design.
-///         See ``RawNamedReference``.
-///         Named planes (``Design/plane(name:)``) are stored in the user references as well.
-/// - `system_references`: References used by the system (same structure as `user_references`).
-///         For example the current design plane is stored as a system reference.
-/// - `user_lists`: User defined lists of references to any identifiable entity within the design. See ``RawNamedList``.
-/// - `system_lists`: Reference lists used by the system (same structure as `user_references`).
-///         For example undo and redo history is stored in the system lists.
+///   `"0.3.0"`. See ``JSONDesignReader/CurrentFormatVersion``.
+/// - `metamodel`: Name of the metamodel the design content conforms to. See ``Metamodel``.
+///   If not present, the default metamodel of the tool or application is assumed. It is always
+///   preferred to include the metamodel name.
+/// - `metamodel_version`: Version of the metamodel. If not provided, the latest version is
+///   assumed by the application or tool.
+/// - `objects`: The object versions contained in the raw design. See ``RawObject``.
+/// - `composites`: The composite versions contained in the raw design. See ``RawComposite``.
+/// - `history`: The history points and redo entries. See ``RawHistory``.
+/// - `roots`: Named references to composites, for example the `main` root.
 ///
-/// ## Snapshots
+/// ## Objects
 ///
-/// For detailed information see ``RawSnapshot``.
-///
-/// The JSON representation of a snapshot object is a dictionary with the following
+/// The JSON representation of an object version is a dictionary with the following
 /// keys and their corresponding values:
 ///
-/// - `type` _(required)_: Name of the object type. The type must exist in the metamodel that the
+/// - `type`: Name of the object type. The type must exist in the metamodel that the
 ///   design conforms to.
-/// - `id` _(recommended)_: Object ID, if not provided, one will be generated during
-///   loading, but the object can not be referenced to within structural references
-///   (edges). Can be an int or a string.
-/// - `snapshot_id` _(recommended)_: snapshot ID, if not provided, one will be
-///   generated during loading. Can be an int or a string.
-/// - `topology`_(recommended)_: Topology type: `node`, `edge`, `unstructured`. See ``RawTopology``.
-/// - `origin` (structural): If the topology is an edge, the property references its origin object ID.
-/// - `target` (structural): If the topology is an edge, the property references its target object ID.
-/// - `attributes`: a dictionary where keys are attribute names and values are
-///    variants. See below how variants are encoded.
+/// - `version_id` _(recommended)_: Object version ID. If not provided, one is generated during
+///   loading. Can be an int or a string.
+/// - `object_id` _(recommended)_: Object ID. If not provided, one is generated during
+///   loading, but the object cannot be referenced within structural references (edges).
+///   Can be an int or a string.
+/// - `topology` _(recommended)_: Topology type: `node`, `edge` or `unstructured`. See
+///   ``RawTopology``.
+/// - `references`: For an edge, the ordered pair of object IDs for the origin and target.
+/// - `attributes`: A dictionary where keys are attribute names and values are
+///   variants. See below how variants are encoded.
+///
+/// ## Composites
+///
+/// A composite version is represented by:
+///
+/// - `composite_id`: ID of the composite.
+/// - `version_id`: ID of this composite version.
+/// - `members`: Object version IDs contained in the composite version.
+///
+/// ## History
+///
+/// A history point contains:
+///
+/// - `id`: History point ID.
+/// - `sequence`: Sequence number of the point.
+/// - `base`: Optional ID of the point it is derived from.
+/// - `state`: IDs of the selected composite versions, one per composite.
+///
+/// A history contains a `head` point ID, a list of `points`, and a list of `redo` point IDs.
+/// The state selects composite versions; it does not store composite IDs directly.
+///
+/// ## Roots
+///
+/// The roots dictionary maps root names to composite IDs.
 ///
 /// ## Variants
 ///
@@ -265,7 +282,7 @@ public final class JSONDesignReader {
     // NOTE: Update in the JSONDesignReader class documentation
     public static let CurrentFormatVersion = SemanticVersion(0, 3, 0)
     
-    /// Create a plane reader.
+    /// Create a JSON design reader.
     ///
     public init() {
         // Nothing here for now

@@ -15,9 +15,9 @@ public protocol ScheduleLabel {
     // Empty protocol, just a tag
 }
 
-/// Schedule label for systems that are run when plane did change.
+/// Schedule label for systems that are run when the composite version did change.
 ///
-/// - SeeAlso: ``World/run(schedule:)``
+/// - SeeAlso: ``World/run(schedule:cleanIntermediates:)``
 public enum PlaneChangeSchedule: ScheduleLabel {}
 
 /// Schedule label for systems that are run during interactive session, for example
@@ -25,14 +25,14 @@ public enum PlaneChangeSchedule: ScheduleLabel {}
 ///
 /// For example, while dragging session, the systems are run on each move event.
 ///
-/// - SeeAlso: ``World/run(schedule:)``
+/// - SeeAlso: ``World/run(schedule:cleanIntermediates:)``
 public enum InteractivePreviewSchedule: ScheduleLabel {}
 
 /// Schedule label for systems that run a simulation.
 ///
 /// The schedule is typically run after ``PlaneChangeSchedule``.
 ///
-/// - SeeAlso: ``World/run(schedule:)``
+/// - SeeAlso: ``World/run(schedule:cleanIntermediates:)``
 public enum SimulationSchedule: ScheduleLabel {}
 
 /// System schedule is a collection of systems that run in order of their dependency.
@@ -46,15 +46,20 @@ public enum SimulationSchedule: ScheduleLabel {}
 /// ## Example
 ///
 /// ```swift
+/// enum ExampleSchedule: ScheduleLabel { }
+///
 /// let composite: CompositeVersion // Assume we have this.
-/// let schedule = Schedule()
+/// let design: Design // Assume this exists.
+/// let schedule = Schedule(label: ExampleSchedule.self)
 ///
 /// schedule.add(ExpressionParserSystem.self)
 /// schedule.add(ParametereDependecySystem.self)
 /// schedule.add(StockFlowAnalysisSystem.self)
 ///
-/// let world = World(version: composite)
-/// try world.run(schedule)
+/// let world = World(design: design)
+/// world.setVersion(composite)
+/// world.addSchedule(schedule)
+/// try world.run(schedule: ExampleSchedule.self)
 /// ```
 ///
 /// - Note: The concept of Systems in this library is for modelling and separation of concerns,
@@ -134,7 +139,7 @@ public final class Schedule {
     ///
     /// - Precondition: Both systems must be present in the schedule.
     ///
-    /// - SeeAlso: ``add(_:)``.
+    /// - SeeAlso: ``Schedule/add(_:)-(System.Type)``.
     ///
     public func order(_ system: System.Type, before other: System.Type) {
         precondition(self.systems[ObjectIdentifier(system)] != nil)
@@ -152,7 +157,7 @@ public final class Schedule {
     ///
     /// - Precondition: Both systems must be present in the schedule.
     ///
-    /// - SeeAlso: ``add(_:)``.
+    /// - SeeAlso: ``Schedule/add(_:)-(System.Type)``.
     ///
     public func order(_ system: System.Type, after other: System.Type) {
         precondition(self.systems[ObjectIdentifier(system)] != nil)
@@ -166,8 +171,7 @@ public final class Schedule {
     /// Systems are run sequentially in topological order based on
     /// their declared dependencies.
     ///
-    /// If the systems were not yet initialised they will be initialised with ``initialize(with:)``
-    /// before running the ``System/update(_:)``method.
+    /// Each system is run by calling ``System/update(_:)``.
     ///
     /// - Parameters:
     ///     - world: World to run the systems with.

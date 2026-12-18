@@ -34,7 +34,7 @@ extension DesignLoader {
         return CompositeResolution(composites: resolvedComposites)
     }
 
-    /// - Returns: List of indices of object snapshots in the list of all snapshots.
+    /// - Returns: List of indices of object versions in the list of all object versions.
     ///
     internal func resolveComposite(_ raw: RawComposite, identities: IdentityResolution)
     throws (DesignLoaderError.ItemError) -> [ObjectVersionID]
@@ -47,8 +47,8 @@ extension DesignLoader {
                 throw .unknownObjectVersionID(rawObjectVersionID)
             }
 
-            // Check for duplicate objects (same object with different snapshots in one plane)
-            // Get objectID using the snapshot index
+            // Check for duplicate objects (same object with different object versions in one composite)
+            // Get objectID using the object version index
             guard let objectID = identities.versionToObjectMap[objectVersionID] else {
                 assertionFailure("Identity resolution failed")
             }

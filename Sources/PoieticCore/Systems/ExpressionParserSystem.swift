@@ -5,7 +5,7 @@
 //  Created by Stefan Urbanek on 02/11/2025.
 //
 
-/// Parsed arithmetic expression (plane-independent)
+/// Parsed arithmetic expression (independent of composite version)
 public struct ParsedExpressionComponent: Component {
     public let expression: UnboundExpression
     public let usedVariables: Set<String>
@@ -18,7 +18,7 @@ public struct ParsedExpressionComponent: Component {
 
 /// System that parses formulas into unbound expressions.
 ///
-/// - **Input:** Objects with trait ``Trait/Formula``.
+/// - **Input:** Objects with trait ``SimulationDomain/Traits/Formula``.
 /// - **Output:** ``ParsedExpressionComponent`` component.
 /// - **Forgiveness:** Objects with missing or invalid `formula` attribute will be ignored.
 ///

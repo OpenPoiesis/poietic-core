@@ -89,6 +89,7 @@ public struct Issue: Sendable, CustomStringConvertible {
     ///     - severity: Indicator noting how processable the design is.
     ///     - source: Name of a system or part of an application the issue was created in.
     ///     - message: Human readable message to be presented to the user
+    ///     - hints: Suggestions for correcting the issue or where to investigate further.
     ///     - relatedObjects: List of objects that might be be related in the cause of the issue.
     ///     - details: dictionary of details that might be presented by the application to the user.
     ///

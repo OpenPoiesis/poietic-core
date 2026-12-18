@@ -86,7 +86,7 @@ extension ObjectTypeError: IssueConvertible {
 }
 
 
-/// Error thrown by constraint checker when there are issues with a plane.
+/// Error thrown by constraint checker when there are issues with a composite.
 ///
 /// - SeeAlso: ``ConstraintChecker/validate(_:)``
 ///
@@ -125,11 +125,11 @@ public enum CompositeValidationError: Error {
     }
 }
 
-/// Collection of plane validation issues.
+/// Collection of composite validation issues.
 ///
 /// This collection is produced by ``ConstraintChecker/diagnose(_:)``.
 ///
-/// - SeeAlso: ``PlaneValidationError`` for an exception complement.
+/// - SeeAlso: ``CompositeValidationError`` for an exception complement.
 ///
 public struct CompositeValidationResult: Sendable {
     /// List of constraint violations.

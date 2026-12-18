@@ -28,17 +28,16 @@
 /// ``ObjectProtocol/objectID``. The _objectID_ refers to an object including
 /// all its versions – object versions. Within the design, the object ID is unique.
 ///
-/// The design distinguishes between two states of a composite version:
-/// ``CompositeVersion`` – immutable version of a composite, that is guaranteed
-/// to be valid and follow all required constraints. The ``TransientPlane``
-/// represents a transaction. The integrity is enforced once the
-/// version is accepted using ``Design/accept(_:appendHistory:)``.
+/// A ``CompositeVersion`` is an immutable version of a composite that is guaranteed
+/// to be valid and to follow all required constraints. Changes are prepared in a
+/// ``CompositeDraft`` owned by a ``Transaction``. Structural integrity is enforced when the
+/// transaction is committed with ``Design/commit(_:appendHistory:)``.
 ///
 /// Composite versions are immutable and persisted. They are guaranteed to follow requirements
 /// of the metamodel.
 ///
-/// ``TransientPlane``s can be changed, they do not have to follow requirements
-/// of the metamodel. They are _not_ persisted.
+/// Composite drafts can be changed. They do not have to follow requirements of the metamodel and
+/// they are _not_ persisted on their own.
 ///
 /// The concept of composites and versions allows us to have functionality like undo/redo,
 /// version branching, different timelines, sub-system specific annotations
@@ -54,24 +53,25 @@
 ///
 /// To make a change and produce a new version:
 ///
-/// 1. Derive a new version from an existing one or create a new version using
-///   ``createVersion(deriving:id:)``.
-/// 2. Add objects to the derived version using ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``
-///    or ``TransientPlane/insert(_:)``.
-/// 3. To mutate existing objects in the version, first derive a new draft
-///    of the object using ``TransientPlane/mutate(_:)`` and
-///    make changes using the returned new draft.
-/// 4. Conclude all the changes by accepting the version ``accept(_:appendHistory:)``.
+/// 1. Begin a transaction with ``Design/beginTransaction()``.
+/// 2. Derive a composite version from an existing one with
+///    ``Transaction/create(deriving:requiredID:)``, create a new version of an existing
+///    composite with ``Transaction/create(versionOf:requiredID:)``, or create a new
+///    composite version with ``Transaction/createComposite(requiredCompositeID:requiredVersionID:)``.
+/// 3. Add objects to the composite draft using
+///    ``CompositeDraft/create(_:objectID:versionID:topology:attributes:)`` or
+///    ``CompositeDraft/insert(_:)``.
+/// 4. To mutate existing objects in the version, derive a new draft of the object using
+///    ``CompositeDraft/mutate(_:)`` and make changes using the returned new draft.
+/// 5. Conclude all the changes with ``Design/commit(_:appendHistory:)``.
 ///
-/// Version can be accepted only if the constraints are satisfied. When the version
-/// violates any of the constraints the `accept()` method throws a
-/// ``ConstraintViolation`` with more details about which objects violated
-/// which constraints.
+/// A transaction can be committed only if the constraints are satisfied. When the version
+/// violates any constraints, the commit throws ``CommitError`` with details about which
+/// objects violated which constraints.
 ///
-/// If a transient version for some reason is not going to be used further, for
-/// example if it contains domain errors, it can be discarded using
-/// ``discard(_:)``. Discarded version and its derived objects will be removed from
-/// the design.
+/// If a transaction is not going to be used further, for example if it contains domain errors,
+/// abort it using ``Design/abortTransaction(_:)``. The composite draft and its derived objects
+/// will be removed from the design.
 ///
 /// ## Named Composites
 ///
@@ -82,7 +82,7 @@
 /// ## Garbage Collection
 ///
 /// The design keeps only those object versions which are contained in composite versions or
-/// transient planes. If a composite version is removed, all objects that are referred to only by
+/// pending composite drafts. If a composite version is removed, all objects that are referred to only by
 /// that version and no other are removed from the design as well.
 ///
 public class Design {
@@ -104,7 +104,7 @@ public class Design {
     var _objects: RCTable<LogicalObject>
     var _objectVersions: RCTable<ObjectVersion>
 
-    /// Versions that have been accepted and are in fact validated with the metamodel.
+    /// Composite versions that have been committed and validated with the metamodel.
     var _composites: RCTable<Composite>
     var _compositeVersions: RCTable<CompositeVersion>
 
@@ -158,14 +158,16 @@ public class Design {
     /// create and populated first version:
     ///
     /// ```swift
-    /// let design = Design(metamodel: Metamodel.Basic)
-    /// let trans = design.createVersion()
-    /// let object = trans.create(ObjectType.DesignInfo)
+    /// let design = Design(metamodel: BasicDomain.BasicMetamodel)
+    /// let transaction = design.beginTransaction()
+    /// let draft = transaction.createComposite()
+    /// let object = draft.create(BasicDomain.Types.DesignInfo)
     /// object["title"] = "My Design"
     ///
-    /// try design.accept(trans)
+    /// try design.commit(transaction)
     /// ```
-    /// - SeeAlso: ``createVersion(deriving:id:)``
+    /// - SeeAlso: ``Design/beginTransaction()``,
+    ///   ``Transaction/createComposite(requiredCompositeID:requiredVersionID:)``
     ///
     public init(metamodel: Metamodel = Metamodel()) {
         self._objects = RCTable()

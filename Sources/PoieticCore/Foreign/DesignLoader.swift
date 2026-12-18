@@ -15,28 +15,21 @@
                  ↓
      ┌────────────┴────────────┐
      ↓                         ↓
-resolveFrames          resolveObjectSnapshots
+resolveComposites      resolveObjectVersions
      ↓                         ↓
+insertComposites       createObjects
      └────────────┬────────────┘
                   ↓
-            createSnapshots
-                  ↓
-     ┌────────────┴────────────┐
-     ↓                         ↓
-insertFrames          plane.unsafeInsert
-     ↓
-resolveNamedReferences
-     ↓
-finaliseDesign
+            finaliseDesign
 
  */
 
 
-/// Object that loads raw representation of design or raw object snapshots into a design.
+/// An object that loads a raw design or raw object versions into a design or composite draft.
 ///
-/// The design loader is the primary way of constructing whole design or its components from
+/// The design loader is the primary way of constructing a whole design or its components from
 /// foreign representations that were converted into raw design entities
-/// (``RawSnapshot``, ``RawPlane``, ``RawDesign``, ...).
+/// (``RawObject``, ``RawComposite``, ``RawDesign``, ...).
 ///
 /// The typical application use-cases for the design loader are:
 ///
@@ -45,22 +38,20 @@ finaliseDesign
 /// - Import from another design or paste from a pasteboard during Copy & Paste operation:
 ///   ``load(_:into:identityStrategy:)``.
 ///
-/// The main responsibilities of the deign loader are:
+/// The main responsibilities of the design loader are:
 ///
-/// - Validation of raw design
+/// - Validation of the raw design.
 /// - Reservation of object identities.
-/// - Resolution of entity references
-/// - Creation of entities (object snapshots, planes, ...)
+/// - Resolution of entity references.
+/// - Creation of design entities (object versions, composite versions, ...).
 ///
 /// - SeeAlso: ``JSONDesignReader``, ``JSONDesignWriter``
-///
-/// - Note: The loader uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class DesignLoader {
     /// Metamodel that is used for lookup and validation during loading process.
     ///
     /// Main uses of metamodel in the design loader:
     ///
-    /// - Assigning object types to object snapshots based on object type name.
+    /// - Assigning object types to object versions based on object type name.
     /// - Providing default attribute values.
     /// - Determining default structural type
     ///
@@ -79,10 +70,10 @@ public class DesignLoader {
     ///
     /// ```swift
     /// let rawDesign: RawDesign  // Raw design we decoded from pasteboard
-    /// let trans: TransientPlane // Transaction into which we "paste"
+    /// let draft: CompositeDraft // Draft into which we "paste"
     /// let loader = DesignLoader(metamodel: StockFlowMetamodel)
     ///
-    /// try loader.load(rawDesign, identityStrategy: .preserveOrCreate)
+    /// try loader.load(rawDesign, into: draft, identityStrategy: .preserveOrCreate)
     /// ```
     ///
     public enum IdentityStrategy {
@@ -92,7 +83,8 @@ public class DesignLoader {
         case requireProvided
         
         // Identities are preserved, if they are available. Otherwise new identities will be
-        // created. Typical use case is pasting from a pasteboard or importing into existing plane.
+        // created. Typical use case is pasting from a pasteboard or importing into an
+        // existing composite version.
         case preserveOrCreate
         
         /// All identities will be created as new.
@@ -112,7 +104,7 @@ public class DesignLoader {
             self.rawValue = rawValue
         }
         
-        /// When snapshot ID is a string, use it as a name attribute, if not present.
+        /// When an object version ID is a string, use it as a name attribute, if not present.
         public static let useIDAsNameAttribute = Options(rawValue: 1 << 0)
 
         /// Do not synthesise an initial history point when loading a content-only
@@ -136,7 +128,7 @@ public class DesignLoader {
     ///
     /// 1. Validate the raw design for duplicates.
     /// 2. Reserve identities.
-    /// 2. Create snapshots and planes.
+    /// 3. Create object versions and composites.
     /// 4. Create a new design.
     ///
     /// A raw design with objects but no composite versions, roots or history is
@@ -201,19 +193,27 @@ public class DesignLoader {
         return design
     }
     
-    /// Loads current plane of the design into a transient plane.
+    /// Loads the current composite version of a raw design into a composite draft.
     ///
     /// This is used for foreign design imports and for performing paste from a pasteboard
     /// (clipboard).
     ///
-    /// Requirements for the raw design:
+    /// The raw design must satisfy one of the following:
     ///
-    /// - If the raw design has one or more planes, then current plane must be set and that plane will be loaded.
-    /// - If the raw design has no planes: All snapshots will be treated as snapshot of a single plane.
+    /// - If the raw design has composites, the history head must select one version of the main
+    ///   composite; the members of that version are loaded.
+    /// - If the raw design has no composites, all raw objects are loaded.
+    ///
+    /// - Parameters:
+    ///     - raw: Raw design whose current main composite version will be loaded.
+    ///     - draft: Composite draft into which the selected object versions will be loaded.
+    ///     - identityStrategy: Strategy used to generate or preserve provided raw IDs.
+    ///
+    /// - Returns: List of object IDs of the inserted object versions.
     ///
     @discardableResult
     public func load(_ raw: RawDesign,
-                     into plane: CompositeDraft,
+                     into draft: CompositeDraft,
                      identityStrategy: IdentityStrategy = .preserveOrCreate)
     throws (DesignLoaderError) -> [ObjectID]
     {
@@ -271,36 +271,36 @@ public class DesignLoader {
         else {
             throw .design(.missingHistoryHead)
         }
-        return try load(snapshots, into: plane, identityStrategy: identityStrategy)
+        return try load(snapshots, into: draft, identityStrategy: identityStrategy)
     }
     
-    /// Load raw snapshots into a transient plane.
+    /// Load raw object versions into a composite draft.
     ///
-    /// This method is intended to be used when importing external planes or for pasting in the
+    /// This method is intended to be used when importing external composites or for pasting in the
     /// Copy & Paste mechanism.
     ///
     /// - Parameters:
-    ///     - rawSnapshots: List of raw snapshots to be loaded into the plane.
-    ///     - plane: Plane into which the object snapshots will be loaded.
+    ///     - rawObjects: List of raw objects to be loaded into the composite draft.
+    ///     - draft: Composite draft into which the object versions will be loaded.
     ///     - identityStrategy: Strategy used to generate or preserve provided raw IDs.
     ///       Recommended to use ``IdentityStrategy/preserveOrCreate`` strategy.
     ///
-    /// - Returns: List of object IDs of inserted object snapshots. Caller might do adjustments
-    ///   to the imported snapshots, for example offset their location on consecutive paste
+    /// - Returns: List of object IDs of inserted object versions. Caller might do adjustments
+    ///   to the imported object versions, for example offset their location on consecutive paste
     ///   operation.
     ///
     /// Loading process:
     ///
-    /// 1. Validate snapshots for duplicate IDs.
+    /// 1. Validate object versions for duplicate IDs.
     /// 2. Reserve identities according to provided ``IdentityStrategy``.
-    /// 3. Resolve snapshot references.
-    /// 4. Create object snapshot instances.
-    /// 5. Insert snapshots into plane.
+    /// 3. Resolve object version references.
+    /// 4. Create object version instances.
+    /// 5. Insert object versions into the composite draft.
     ///
-    /// - Note: The references of ``rawSnapshots`` are resolved _only_ within the provided object
-    ///  snapshots. Any references from ``rawSnapshots`` that are not contained in the input
+    /// - Note: The references of ``rawObjects`` are resolved _only_ within the provided object
+    ///  versions. Any references from ``rawObjects`` that are not contained in the input
     ///  parameter are considered invalid. As a consequence, there can not be references to existing
-    ///  objects in the ``plane``.
+    ///  objects in the ``draft``.
     ///
     @discardableResult
     internal func load(_ rawObjects: [RawObject],
@@ -331,7 +331,8 @@ public class DesignLoader {
 
         let resolvedObjects = try resolveObjectVersions(rawDesign: rawDesign, identities: identities)
         
-        // Validate duplicates of object ID within all snapshots. Design is considered single-plane
+        // Validate duplicates of object ID within all object versions. The design is
+        // considered single-composite
         var seen: Set<ObjectID> = Set()
         for (i, object) in resolvedObjects.objects.enumerated() {
             guard !seen.contains(object.objectID) else {
@@ -348,7 +349,7 @@ public class DesignLoader {
         handedOff = true
         
         do {
-            // TODO: [WIP] Is this needed? The caller is validating the plane anyway before accept().
+            // TODO: [WIP] Is this needed? The caller is validating the composite anyway before commit.
             try StructuralValidator.validate(objects: objectVersions, in: draft)
         }
         catch {

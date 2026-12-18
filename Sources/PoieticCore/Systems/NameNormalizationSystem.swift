@@ -7,14 +7,14 @@
 
 /// System that collects object names and normalises them.
 ///
-/// - **Input:** All objects with ``Name`` trait.
+/// - **Input:** All objects with the ``BasicDomain/Traits/Name`` trait.
 /// - **Output:** ``NormalizedName`` for objects where the required name is present and is
 ///     not visually empty.
 /// - **Forgiveness:** Nothing to be forgiven.
 /// - **Issues collected:**
 ///     - `name.empty`: Name is empty (no characters) or visually empty – contains only whitespaces
 ///       or underscores `_` (which is equal to whitespace with normalisation).
-///     - `name.required`: The name attribute is missing. Validation of the plane failed.
+///     - `name.required`: The name attribute is missing. Validation of the composite failed.
 ///
 public struct NameNormalizationSystem: System {
     public static let IssueSourceName = "NameNormalizationSystem"
@@ -25,7 +25,7 @@ public struct NameNormalizationSystem: System {
             guard let entity = world.entity(object.objectID) else { continue }
 
             guard let name = object.name else {
-                // This should be unreachable if the plane was correctly validated.
+                // This should be unreachable if the composite was correctly validated.
                 // We are keeping it here as crash prevention. The hint points to a "solution.
                 let issue = Issue(
                     identifier: IssueIdentifier.nameRequired,

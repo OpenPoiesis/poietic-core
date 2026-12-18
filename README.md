@@ -26,7 +26,7 @@ Models to be used by the applications:
 ## Feature Overview
 
 - **Design** is the source of truth.
-- **Planes** are snapshots of history or alternative versions of the design.
+- **Composites** are versioned collections of objects that make up the design and its history.
 - **World** is the running instance for experimentation. Lightweight ECS with a focus on data
   modelling and extensibility (not performance).
 - **Metamodel** defines problem domain constraints.

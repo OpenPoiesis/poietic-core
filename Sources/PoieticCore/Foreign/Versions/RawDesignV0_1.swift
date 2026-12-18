@@ -150,7 +150,7 @@ class RawDesignV0_1: Codable, RawDesignConvertible {
         let ref = self.systemReferences.first {
             $0.name == "current_frame" && $0.type == "frame"
         }
-        // History can not exist without current composite (ex-plane)
+        // History cannot exist without a current composite version
         guard let ref else { return nil }
         
         let currentID = ref.id

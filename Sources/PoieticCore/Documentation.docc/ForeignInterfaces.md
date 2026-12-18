@@ -4,15 +4,15 @@ Structures and functionality for interfacing with other systems.
 
 See also: <doc:Persistence>
 
-- Note: The raw interchange types and the reader/loader/writer APIs use the legacy vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+- Note: Older JSON formats (v0.1 and v0.2) use the legacy keys `planes` for composite versions and `snapshots` for object versions. The current v0.3 format uses `composites` and `objects`.
 
 ## Topics
 
 ### Raw Entities
 
 - ``RawDesign``
-- ``RawPlane``
-- ``RawSnapshot``
+- ``RawComposite``
+- ``RawObject``
 - ``RawTopology``
 - ``RawNamedList``
 - ``RawNamedReference``

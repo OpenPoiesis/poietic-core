@@ -8,9 +8,9 @@
 
 /// System that prepares basic visual metadata.
 ///
-/// - **Input:** Design objects from current plane with any of the following traits:
-///     - ``Trait/NumericValue``
-///     - ``Trait/Color``
+/// - **Input:** Design objects from the current composite version with any of the following traits:
+///     - ``SimulationDomain/Traits/NumericValue``
+///     - ``DiagramDomain/Traits/AccentColor``
 /// - **Output:**
 ///     - ``DisplayValueBounds`` component for `NumericValue` trait.
 ///     - ``AdaptableColor`` component for `Color` trait.

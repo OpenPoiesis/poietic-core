@@ -163,7 +163,7 @@ extension Design {
     ///    ``Design/identityManager``.
     ///
     /// - Parameters:
-    ///   - composite: Composite version to be inserted.
+    ///   - compositeVersion: Composite version to be inserted.
     ///
     /// - Precondition: The version ID must be reserved.
     /// - Precondition: The design must not contain a version with given ID.

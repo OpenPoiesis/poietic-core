@@ -77,15 +77,15 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case reservationConflict(IdentityKind, RawEntityID)
         case duplicateForeignID(RawEntityID)
         
-        // Snapshot-specific
+        // Object version-specific
         case missingObjectType
         case unknownObjectType(String)
         case invalidTopologyType
         case topologyTypeMismatch(TopologyType)
         
-        // Plane-specific
+        // Composite-specific
         case unknownObjectVersionID(RawEntityID)
-        case duplicateObject(Int) // Index of object within plane/batch
+        case duplicateObject(Int) // Index of object within composite/batch
         case brokenStructuralIntegrity(StructuralIntegrityError)
 
         // Other
@@ -104,14 +104,14 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case let .reservationConflict(type, id): "Conflict during ID reservation for '\(id)' of type \(type)"
             case let .duplicateForeignID(id): "Duplicate ID '\(id)'"
 
-            // Snapshot-specific
+            // Object version-specific
             case .missingObjectType: "Missing object type name"
             case let .unknownObjectType(type): "Unknown object type '\(type)'"
             case .invalidTopologyType: "Invalid topology type"
             case let .topologyTypeMismatch(type): "Topology type mismatch for type '\(type)'"
 
-            // Plane-specific
-            case let .unknownObjectVersionID(id): "Unknown snapshot ID '\(id)'"
+            // Composite-specific
+            case let .unknownObjectVersionID(id): "Unknown object version ID '\(id)'"
             case let .duplicateObject(id): "Duplicate object at index \(id)"
             case let .brokenStructuralIntegrity(error): "Broken structural integrity: \(error)"
 
@@ -133,15 +133,15 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case .reservationConflict(_,_): "Try different identity strategy or check entity references"
             case .duplicateForeignID(_): "Make sure that the ID is unique"
 
-            // Snapshot-specific
+            // Object version-specific
             case .missingObjectType: "Provide a correct object type name according to the metamodel the design conforms to"
             case .unknownObjectType(_): "Check design metamodel for available object types"
             case .invalidTopologyType,
                  .topologyTypeMismatch(_):  "Check foreign/raw design format documentation"
 
-            // Plane-specific
-            case .unknownObjectVersionID(_): "Make sure all references are valid within the loaded raw design/snapshots"
-            case .duplicateObject(_): "Object ID must be unique in a plane or a loading batch"
+            // Composite-specific
+            case .unknownObjectVersionID(_): "Make sure all references are valid within the loaded raw design/object versions"
+            case .duplicateObject(_): "Object ID must be unique in a composite or a loading batch"
             case .brokenStructuralIntegrity(_): "The loaded batch is either of a different version, different metamodel or it is corrupted"
 
             case .duplicateName(_): nil
@@ -170,7 +170,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
 
         public var description: String {
             switch self {
-            case .missingCurrentPlane: "Current plane property is not specified in the raw design"
+            case .missingCurrentPlane: "The raw design does not select a current composite version"
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
             case .unknownCompositeVersion(let id): "Unknown composite version '\(id)'"
             case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"

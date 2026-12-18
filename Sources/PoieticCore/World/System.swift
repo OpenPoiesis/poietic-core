@@ -26,7 +26,7 @@ public enum SystemDependency: Sendable {
 /// System is a unit of computation that reads and writes a ``World``.
 ///
 /// Systems are the computational units in the ECS architecture. They read
-/// from plane attributes and existing components, then write new components.
+/// from composite version attributes and existing components, then write new components.
 ///
 /// Systems declare their dependencies via ``System/dependencies`` so that a ``Schedule``
 /// can compute the run order automatically.

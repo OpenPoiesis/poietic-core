@@ -7,7 +7,7 @@
 
 /// Protocol for composite content.
 ///
-/// Shared read-only content of ``CompositeVersion`` and ``TransientPlane``.
+/// Shared read-only content of ``CompositeVersion`` and ``CompositeDraft``.
 ///
 public protocol CompositeContent:
     GraphProtocol where NodeKey == ObjectID,

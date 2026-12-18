@@ -72,7 +72,7 @@ public final class Trait: Sendable {
     ///
     /// Example: `"Formula"`, `"Stock"`, `"DiagramBlock"`
     ///
-    /// - SeeAlso: ``ObjectType/hasTrait(_:)``
+    /// - SeeAlso: ``ObjectType/hasTrait(_:)-(String)``
     ///
     public let name: String
     

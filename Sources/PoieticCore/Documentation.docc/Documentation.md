@@ -48,10 +48,13 @@ Not suitable for:
 immutable record of the model's objects and their history of changes. A ``World`` is a working
 instance of the model, where experimentation and interaction happen.
 
-**Changes and Versions**: You never modify the design in-place. You begin a change with
-``Design/createVersion(deriving:id:)``, make as many changes as you need and then accept it with
-``Design/accept(_:appendHistory:)``. Each group of changes produces a new ``CompositeVersion``,
-which represents a version of the design in time or an alternative of the modelled idea.
+**Changes and Versions**: You never modify the design in-place. Begin a transaction with
+``Design/beginTransaction()``, create or derive a composite draft with
+``Transaction/createComposite(requiredCompositeID:requiredVersionID:)`` or
+``Transaction/create(deriving:requiredID:)``, make as many changes as you need, and then commit the
+transaction with ``Design/commit(_:appendHistory:)``. Each group of changes produces a new
+``CompositeVersion``, which represents a version of the design in time or an alternative of the
+modelled idea.
 
 Semantic errors are allowed. You indicate the errors to the user using ``RuntimeEntity/appendIssue(_:)``.
 Structural integrity (such as edges pointing to existing nodes) is enforced by the library via
@@ -61,17 +64,17 @@ Structural integrity (such as edges pointing to existing nodes) is enforced by t
 setting the current composite version ``Design/currentVersion`` after a transaction. You read and write
 interactive updates (such as dragging visuals), simulation replay states, visual representations
 and other derived information in the world as components on entities (``RuntimeEntity``). You spawn
-your own entities with ``World/spawn(_:)->RuntimeID`` or you can set components on entities
+your own entities with ``World/spawn(_:)-(Component...)`` or you can set components on entities
 representing design objects (``World/entity(_:)-(ObjectID)``) that are automatically spawned on
 each composite version change.
 
 ### Key features
 
-- Source of truth ``Design`` and ``ObjectVersion``, with transactional changes in ``TransientPlane``.
+- Source of truth ``Design`` and ``ObjectVersion``, with transactional changes in ``CompositeDraft``.
 - Domain model constraints described in ``Metamodel``.
 - Runtime environment ``World`` with entities ``RuntimeEntity``
 - Systems and schedules (``System``, ``Schedule``) that application registers (``World/addSchedule(_:)``)
-  to update the world with ``World/run(schedule:)`` regularly or on particular events.
+  to update the world with ``World/run(schedule:cleanIntermediates:)`` regularly or on particular events.
 - Foreign interfaces for import/export such as ``JSONDesignWriter`` and ``JSONDesignReader``
 - Arithmetic expression parsing ``ExpressionParser`` and evaluation ``Evaluator``.
 

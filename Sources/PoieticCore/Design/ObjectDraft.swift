@@ -79,13 +79,13 @@ class _ObjectDraftBox: RCTableElement {
 /// An object that can be modified before being inserted into a composite version.
 ///
 /// Drafts have short life time and should exist only for the purpose of constructing
-/// a transaction for a change. New objects are created within a ``TransientPlane`` using
-/// ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``.
-/// Drafts of existing object versions are created with ``TransientPlane/mutate(_:)``.
+/// a transaction for a change. New objects are created within a ``CompositeDraft`` using
+/// ``CompositeDraft/create(_:objectID:versionID:topology:attributes:)``.
+/// Drafts of existing object versions are created with ``CompositeDraft/mutate(_:)``.
 ///
-/// Drafts are converted to object versions in ``Design/accept(_:appendHistory:)``.
+/// Drafts are converted to object versions in ``Design/commit(_:appendHistory:)``.
 ///
-/// - SeeAlso: ``TransientPlane``, ``Design/accept(_:appendHistory:)``
+/// - SeeAlso: ``CompositeDraft``, ``Design/commit(_:appendHistory:)``
 ///
 public class ObjectDraft: ObjectProtocol {
     // TODO: Allow object type change. Precondition: same topology

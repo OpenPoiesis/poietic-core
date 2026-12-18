@@ -125,8 +125,8 @@ extension DesignLoader { // Object snapshots
     internal func createObject(_ resolvedObject: ResolvedObjectVersion)
     throws (DesignLoaderError.ItemError) -> ObjectVersion
     {
-        // IMPORTANT: Sync the logic (especially preconditions) as in TransientPlane.create(...)
-        // TODO: Consider moving this to Design (as well as its TransientPlane counterpart)
+        // IMPORTANT: Sync the logic (especially preconditions) as in CompositeDraft.create(...)
+        // TODO: Consider moving this to Design (as well as its CompositeDraft counterpart)
         guard let type = metamodel.objectType(name: resolvedObject.typeName) else {
             throw .unknownObjectType(resolvedObject.typeName)
         }

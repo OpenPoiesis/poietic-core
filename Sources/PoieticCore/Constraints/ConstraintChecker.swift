@@ -21,7 +21,7 @@
 /// - ``Constraint`` from ``Metamodel/constraints``
 /// - ``EdgeRule`` from ``Metamodel/edgeRules``
 ///
-/// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``StructuralValidator``.
+/// - SeeAlso: ``Design/commit(_:appendHistory:)``, ``StructuralValidator``.
 ///
 /// - Important: There must be at least one edge rule per edge type in the metamodel. To allow any edge
 ///   connections, add a rule similar to this example for each edge type:
@@ -149,7 +149,7 @@ public struct ConstraintChecker {
     /// - Returns: ``CompositeValidationResult`` with collected validation diagnostic information.
     ///   Whether the composite is valid is indicated in the ``CompositeValidationResult/isValid`` flag.
     ///
-    /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
+    /// - SeeAlso: ``Design/commit(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
     ///   ``validate(edge:in:)``
     ///
     public func diagnose(_ composite: some CompositeContent) -> CompositeValidationResult {
@@ -209,7 +209,7 @@ public struct ConstraintChecker {
     /// - Throws: ``CompositeValidationError`` if the composite violates constraints or does not satisfy
     ///   type requirements.
     ///
-    /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
+    /// - SeeAlso: ``Design/commit(_:appendHistory:)``, ``validate(_:conformsTo:)-(_,ObjectType)``,
     ///   ``validate(edge:in:)``
     ///
     public func validate(_ composite: some CompositeContent) throws (CompositeValidationError) {

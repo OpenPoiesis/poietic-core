@@ -24,7 +24,7 @@ following concepts:
 - Note: The reason why ECS is used in this library is based rather on data modelling aspect, not
   performance. ECS here enables data-oriented thinking, modelling flexibility and extensibility.
 
-World state is typically updated by systems (``System``, ``World/run(schedule:)``) but might be
+World state is typically updated by systems (``System``, ``World/run(schedule:cleanIntermediates:)``) but might be
 changed directly by an application. You use systems and schedules for something that does
 regular work, usually substantial with many transformations. Direct manipulation with the world is
 done when the unit of change is small, very specific and non-extensible. For example placing or
@@ -42,7 +42,7 @@ composite version. In-reverse, entities for a design object can be looked up wit
 ``World/entity(_:)-(ObjectID)``. You can work with design object entities in the same way as with
 any other entity, only difference is that their lifecycle is managed by the world.
 
-The application entities are spawned (``World/spawn(_:)->RuntimeEntity``) and managed by you. Some
+The application entities are spawned (``World/spawn(_:)-(Component...)``) and managed by you. Some
 examples of application entities:
 
 - Simulation information
@@ -149,8 +149,8 @@ Provided relationship types:
 - ``RepresentationOf`` – indication that an entity is a representation of another. For example
   a visual diagram block or a pictogram is a representation of a design object entity.
 - ``MemberOf`` – collection member relationship.
-- ``Handles`` – connects visual handles to the entities they handle, for example linking a connector
-   mid-point handle to the connector entity.
+- ``GripOf`` – connects visual grips to the entities they control, for example linking a
+   connector mid-point grip to the connector entity.
 - ``Controls`` – relationship from a controller controls another entity, for example a visual slider
    controls a simulation parameter value.
 
@@ -187,7 +187,7 @@ Cardinalities and policies for target removal of provided relationships:
 | ``ChildOf`` | to-one | despawn owner |
 | ``RepresentationOf`` | to-one | despawn owner |
 | ``MemberOf`` | to-one | despawn owner |
-| ``Handles`` | to-one | despawn owner |
+| ``GripOf`` | to-one | despawn owner |
 | ``Controls`` | to-many | remove relationship |
 
 
@@ -203,13 +203,12 @@ Example of how to update a world with a system using ``System/update(_:)``:
 ```swift
     let world: World // Assuming this exists
     
-    let system = ExpressionParserSystem(world)
-    system.update(world)
+    try ExpressionParserSystem.update(world)
 ```
 
 The following examples use illustrative systems and schedules. They are not part of the PoieticCore
 library – they represent systems you will define for your own domain. Example of setting up world
-schedules with ``World/addSchedule(_:)`` and running them with ``World/run(schedule:)``:
+schedules with ``World/addSchedule(_:)`` and running them with ``World/run(schedule:cleanIntermediates:)``:
 
 ```swift
     // Define schedule labels
@@ -218,7 +217,7 @@ schedules with ``World/addSchedule(_:)`` and running them with ``World/run(sched
     let world: World // Assuming this exists
 
     world.addSchedule(Schedule(
-        label: SimulationSchedule,
+        label: SimulationSchedule.self,
         systems: [
             GrowSystem.self,
             ReportSystem.self,
@@ -249,7 +248,7 @@ schedules with ``World/addSchedule(_:)`` and running them with ``World/run(sched
 - ``MemberOf``
 - ``RepresentationOf`` 
 - ``Controls``
-- ``Handles``
+- ``GripOf``
 
 ### Components
 

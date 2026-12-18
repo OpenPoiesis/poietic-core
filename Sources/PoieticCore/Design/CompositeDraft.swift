@@ -1,5 +1,5 @@
 //
-//  TransientPlane.swift
+//  CompositeDraft.swift
 //
 //
 //  Created by Stefan Urbanek on 23/03/2023.
@@ -20,8 +20,10 @@ public enum StructuralIntegrityError: Error {
 
 /// Draft of a composite version.
 ///
-/// A draft is created by a transaction with ``Transaction/create(requiredID:)`` or
-/// ``Transaction/create(deriving:requiredID:)``. Multiple changes are applied to the
+/// A draft is created by a transaction with
+/// ``Transaction/createComposite(requiredCompositeID:requiredVersionID:)``,
+/// ``Transaction/create(versionOf:requiredID:)`` or ``Transaction/create(deriving:requiredID:)``.
+/// Multiple changes are applied to the
 /// draft, which is then validated and committed as a composite version using
 /// ``Design/commit(_:appendHistory:)``. If the changes are not to be committed, the
 /// transaction is aborted with ``Design/abortTransaction(_:)``.
@@ -30,7 +32,7 @@ public enum StructuralIntegrityError: Error {
 /// let design: Design
 ///
 /// let transaction = design.beginTransaction()
-/// let draft = transaction.create()
+/// let draft = transaction.createComposite()
 ///
 /// let note = draft.create(ObjectType.Note)
 /// note["text"] = "Important note"
@@ -128,11 +130,12 @@ public final class CompositeDraft: CompositeContent {
     }
     
     // - MARK: - Initialisation
-    /// Create a new transient plane bound to a design.
+    /// Create a new composite draft bound to a transaction.
     ///
     /// - Parameters:
-    ///     - design: The design the draft will be associated with.
-    ///     - id: ID of the draft. Must be unique within the design.
+    ///     - transaction: Transaction that owns the draft.
+    ///     - compositeID: ID of the composite the draft belongs to.
+    ///     - versionID: ID of the composite version being drafted.
     ///     - objects: List of object versions that are included in the draft.
     ///
     /// - Precondition: Object versions must have structural integrity and IDs must be unique.
@@ -180,9 +183,9 @@ public final class CompositeDraft: CompositeContent {
     ///   object creation. The object is not yet required to satisfy any
     ///   constraints.
     ///
-    /// - SeeAlso: ``TransientPlane/insert(_:)``
+    /// - SeeAlso: ``CompositeDraft/insert(_:)``
     ///
-    /// - Precondition: If `id` or `versionID` is provided, it must not exist
+    /// - Precondition: If `objectID` or `versionID` is provided, it must not exist
     ///   in the draft.
     ///
     @discardableResult
@@ -241,7 +244,7 @@ public final class CompositeDraft: CompositeContent {
     /// integrity.
     ///
     /// - Parameters:
-    ///     - object: Object version to be inserted.
+    ///     - version: Object version to be inserted.
     ///
     /// Requirements for the object version:
     ///
@@ -273,34 +276,34 @@ public final class CompositeDraft: CompositeContent {
     /// This method is intended to be used by batch-loading of objects
     /// into the draft where the caller adds objects in an order when
     /// referential integrity might not be assured unless the whole
-    /// batch is loaded. Draft with broken referential integrity can not
-    /// be accepted by the object design (``Design/accept(_:appendHistory:)``.
+    /// batch is loaded. A draft with broken referential integrity cannot
+    /// be committed to the design (``Design/commit(_:appendHistory:)``).
     ///
     /// It is rather rare to use this method. Typically one would
     /// use the ``insert(_:)`` method.
     ///
     /// - Parameters:
-    ///     - object: Object version to be inserted.
+    ///     - version: Object version to be inserted.
     ///
-    /// - Precondition: Draft must be transient, must not contain object version with
-    ///   the same ID or with the same version ID.
+    /// - Precondition: The transaction must be open. The draft must not contain an object
+    ///   version with the same ID or with the same version ID.
     ///
-    /// - SeeAlso: ``TransientPlane/insert(_:)``
+    /// - SeeAlso: ``CompositeDraft/insert(_:)``
     ///
     internal func unsafeInsert(_ version: ObjectVersion) {
         precondition(!_objects.contains(version.objectID),
-                     "Inserting duplicate object ID \(version.objectID) to plane \(id)")
+                     "Inserting duplicate object ID \(version.objectID) to composite draft \(id)")
         precondition(!_versionIDs.contains(version.versionID),
-                     "Inserting duplicate snapshot ID \(version.versionID) to plane \(id)")
+                     "Inserting duplicate object version ID \(version.versionID) to composite draft \(id)")
         precondition(_objects.allSatisfy { $0.versionID != version.versionID },
-                     "Inserting duplicate snapshot ID \(version.objectID) to plane \(id)")
+                     "Inserting duplicate object version ID \(version.objectID) to composite draft \(id)")
         
         let box = _ObjectDraftBox(version, isOriginal: false)
         _objects.insert(box)
         _versionIDs.insert(version.versionID)
     }
     
-    /// Insert object versions into the transient plane together with reservations.
+    /// Insert object versions into the composite draft together with reservations.
     ///
     /// This method is used by the loader. It consumes the reservations from the loader and takes
     /// responsibility for using them or releasing them.
@@ -374,11 +377,11 @@ public final class CompositeDraft: CompositeContent {
     ///
     /// - Returns: Newly derived object draft.
     /// - Precondition: The draft must contain an object with given ID.
-    /// - Precondition: The draft state must be ``State/transient``.
+    /// - Precondition: The transaction must be open.
     ///
     public func mutate(_ id: ObjectID) -> ObjectDraft {
         guard let current = _objects[id] else {
-            preconditionFailure("No object with ID \(id) in plane ID \(self.id)")
+            preconditionFailure("No object with ID \(id) in composite draft \(self.id)")
         }
         switch current.content {
         case .draft(let draft):

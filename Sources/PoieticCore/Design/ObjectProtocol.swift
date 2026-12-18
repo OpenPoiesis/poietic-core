@@ -62,7 +62,7 @@ public protocol ObjectProtocol {
     /// The ``ObjectType`` describes the typical object structure within a
     /// domain model. The domain model is described through ``Metamodel``.
     ///
-    /// When object is validated and accepted by ``Design/accept(_:appendHistory:)``,
+    /// When object is validated and accepted by ``Design/commit(_:appendHistory:)``,
     /// the object attributes and their values must conform to the object type
     /// attributes.
     ///
@@ -86,7 +86,7 @@ public protocol ObjectProtocol {
     /// For example, if objects is an edge and any of it's ``Topology/edge(_:_:)``
     /// elements is removed from a design, then the edge is removed as well.
     ///
-    /// - SeeAlso: ``TransientPlane/removeCascading(_:)``, ``Graph``
+    /// - SeeAlso: ``CompositeDraft/removeCascading(_:)``, ``Graph``
     ///
     var topology: Topology { get }
     

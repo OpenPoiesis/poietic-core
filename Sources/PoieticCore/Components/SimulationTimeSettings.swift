@@ -8,7 +8,7 @@
 // TODO: [REFACTORING] NEW - now unused, but will replace SimulationSettings in Flows
 /// Settings of the simulation time.
 ///
-/// - SeeAlso: ``ScenarioParameters``.
+/// - SeeAlso: ``SimulationDomain/Traits/SimulationTime``.
 ///
 public struct SimulationTimeSettings: Component {
     public static let StartTimeAttributeName = "start_time"

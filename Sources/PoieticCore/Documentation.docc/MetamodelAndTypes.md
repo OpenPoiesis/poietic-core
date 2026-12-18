@@ -36,7 +36,7 @@ extension Trait {
 
 Secondly we define object types which also specify topology type – whether
 it is an edge or a node type. Some common traits are provided, such as
-``Trait/Name`` for objects that are named or ``Trait/DiagramBlock`` for objects
+``BasicDomain/Traits/Name`` for objects that are named or ``DiagramDomain/Traits/DiagramBlock`` for objects
 that can be represented diagrammatically.
 
 ```swift
@@ -101,8 +101,8 @@ examples see ``Constraint``.
 
 - ``ConstraintChecker``
 - ``Constraint``
-- ``DesignIssue``
-- ``DesignIssueConvertible``
+- ``Issue``
+- ``IssueConvertible``
 - ``ObjectTypeError``
 - ``RejectAll``
 - ``AcceptAll``
@@ -110,19 +110,16 @@ examples see ``Constraint``.
 - ``UniqueProperty``
 - ``ConstraintRequirement``
 - ``AllSatisfy``
-- 
 
 ### Common Components and Types
 
-- ``Trait/Name``
-- ``Trait/Documentation``
-- ``Trait/Keywords``
-- ``Trait/Note``
-- ``Trait/DesignInfo``
-- ``Trait/DesignInfo``
-- ``ObjectType/DesignInfo``
-- ``Trait/AudienceLevel``
-- ``AudienceLevel``
+- ``BasicDomain/Traits/Name``
+- ``BasicDomain/Traits/Documentation``
+- ``BasicDomain/Traits/Keywords``
+- ``BasicDomain/Traits/Note``
+- ``BasicDomain/Traits/DesignInfo``
+- ``BasicDomain/Types/DesignInfo``
+- ``BasicDomain/Traits/AudienceLevel``
 
 ### Other
 

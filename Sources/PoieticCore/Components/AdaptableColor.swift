@@ -27,7 +27,7 @@ public enum AdaptableColorKey: String, CaseIterable, Hashable, Sendable {
 /// the application resolves the key to a concrete colour suitable for its
 /// medium and theme (screen, printable output, dark/light).
 ///
-/// - SeeAlso: ``AdaptableColorKey``, ``Trait/Color``
+/// - SeeAlso: ``AdaptableColorKey``, ``DiagramDomain/Traits/AccentColor``
 ///
 public struct AdaptableColor: Component {
     // TODO: Consider renaming to "AccentColor"
