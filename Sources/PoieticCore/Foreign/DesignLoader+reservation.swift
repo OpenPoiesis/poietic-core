@@ -36,8 +36,8 @@ extension DesignLoader { // Reservation of identities
     ///
     /// - Precondition: The context must be in the initialization phase.
     internal func resolveIdentities(rawDesign: RawDesign,
-                                    identityManager: IdentityManager,
                                     identityStrategy: IdentityStrategy,
+                                    identityManager: IdentityManager,
                                     unavailableIDs: Set<PersistentID> = Set())
         throws (DesignLoaderError) -> IdentityResolution
     {

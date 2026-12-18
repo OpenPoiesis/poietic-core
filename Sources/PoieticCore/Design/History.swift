@@ -6,6 +6,7 @@
 //
 
 public class HistoryPoint {
+    // TODO: Consider just a list of [CompositeVersionID]
     public typealias State = [CompositeID : CompositeVersionID]
 
     public let id: HistoryPointID

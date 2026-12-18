@@ -149,8 +149,8 @@ public class DesignLoader {
 
         let identities = try resolveIdentities(
             rawDesign: rawDesign,
-            identityManager: design.identityManager,
-            identityStrategy: .requireProvided
+            identityStrategy: .requireProvided,
+            identityManager: design.identityManager
         )
         
         // 3. Resolve entities
@@ -295,8 +295,8 @@ public class DesignLoader {
         // resolveIdentities cleans up its own reservations if it fails.
         let identities = try resolveIdentities(
             rawDesign: rawDesign,
-            identityManager: identityManager,
             identityStrategy: identityStrategy,
+            identityManager: identityManager,
             unavailableIDs: Set(draft.objectIDs)
         )
 

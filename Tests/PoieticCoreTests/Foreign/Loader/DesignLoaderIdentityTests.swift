@@ -7,275 +7,374 @@ import Testing
 @testable import PoieticCore
 
 @Suite struct DesignLoaderIdentityTests {
-    @Test func createNewIgnoresProvidedIdentities() {
-    }
-
-    @Test func requireProvidedPreservesIdentities() {
-    }
-
-    @Test func conflictingRequiredIdentityFails() {
-    }
-
-    @Test func preserveOrCreateKeepsAvailableIdentities() {
-    }
-
-    @Test func preserveOrCreateCreatesNewForUnavailableIdentities() {
-    }
-
-    @Test func preserveOrCreateCreatesNewForMissingIdentities() {
-    }
-
-    @Test func historyPointIdentitiesAreResolved() {
-    }
-
-    @Test func sharedObjectIdentityIsResolvedOnce() {
-        // Versions of the same object share one object identity.
-    }
-}
-
-// Legacy tests retained commented for rewrite.
-// Do not uncomment as-is; the API and raw model have changed since they were written.
-// Old identity reservation suite
-/*
-@Suite("Design Loader: identity reservation")
-struct DesignLoaderReservationTests {
-    let strayIdentityManager: IdentityManager
     let loader: DesignLoader
-    
+
     init() {
         self.loader = DesignLoader(metamodel: TestDomain.TestMetamodel)
-        self.strayIdentityManager = IdentityManager()
     }
 
-    @Test func empty() async throws {
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [],
-            rawPlanes: []
+    @Test func createNewIgnoresProvidedIdentities() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(110), objectID: .id(10))
+            ],
+            composites: [
+                RawComposite(versionID: .id(210), compositeID: .id(20))
+            ]
         )
-        let result = try loader.resolveIdentities(resolution: resolution,
-                                                  identityStrategy: .createNew)
-        #expect(result.reserved.count == 1)
+        let result = try loader.resolveIdentities(rawDesign: raw, identityStrategy: .createNew, identityManager: IdentityManager())
+
+        #expect(result.rawIDMap.count == 4)
+        #expect(result.reserved.count == 4)
+        #expect(result.objectIdentities.count == 1)
+        #expect(result.compositeIdentities.count == 1)
+
+        #expect(result.rawIDMap[.id(110)] != 110)
+        #expect(result.rawIDMap[.id(10)] != 10)
+        #expect(result.rawIDMap[.id(210)] != 210)
+        #expect(result.rawIDMap[.id(20)] != 20)
+
+        #expect(result.objectIdentities[0].versionID != 110)
+        #expect(result.objectIdentities[0].objectID != 10)
+        #expect(result.compositeIdentities[0].versionID != 210)
+        #expect(result.compositeIdentities[0].compositeID != 20)
+    }
+
+    @Test func requireProvidedPreservesIdentities() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(110), objectID: .id(10))
+            ],
+            composites: [
+                RawComposite(versionID: .id(210), compositeID: .id(20))
+            ]
+        )
+        let result = try loader.resolveIdentities(rawDesign: raw, identityStrategy: .requireProvided, identityManager: IdentityManager())
+
+        #expect(result.rawIDMap.count == 4)
+        #expect(result.reserved.count == 4)
+        #expect(result.rawIDMap[.id(110)] == 110)
+        #expect(result.rawIDMap[.id(10)] == 10)
+        #expect(result.rawIDMap[.id(210)] == 210)
+        #expect(result.rawIDMap[.id(20)] == 20)
+        #expect(result.objectIdentities[0].versionID == 110)
+        #expect(result.objectIdentities[0].objectID == 10)
+        #expect(result.compositeIdentities[0].versionID == 210)
+        #expect(result.compositeIdentities[0].compositeID == 20)
+    }
+
+    @Test func conflictingRequiredIdentityFails() throws {
+        let objectVersionManager = IdentityManager()
+        objectVersionManager.reserve(PersistentID(10), type: .object)
+        let objectVersionRaw = RawDesign(
+            objects: [RawObject(versionID: .id(10))]
+        )
+        #expect(throws: DesignLoaderError.item(
+            .objects, 0, .reservationConflict(.objectVersion, .id(10))
+        )) {
+            _ = try loader.resolveIdentities(
+                rawDesign: objectVersionRaw,
+                identityStrategy: .requireProvided,
+                identityManager: objectVersionManager
+            )
+        }
+
+        let objectManager = IdentityManager()
+        objectManager.reserve(PersistentID(20), type: .objectVersion)
+        let objectRaw = RawDesign(
+            objects: [RawObject(objectID: .id(20))]
+        )
+        #expect(throws: DesignLoaderError.item(
+            .objects, 0, .reservationConflict(.object, .id(20))
+        )) {
+            _ = try loader.resolveIdentities(
+                rawDesign: objectRaw,
+                identityStrategy: .requireProvided,
+                identityManager: objectManager
+            )
+        }
+
+        let compositeVersionManager = IdentityManager()
+        compositeVersionManager.reserve(PersistentID(30), type: .object)
+        let compositeVersionRaw = RawDesign(
+            composites: [RawComposite(versionID: .id(30))]
+        )
+        #expect(throws: DesignLoaderError.item(
+            .composites, 0, .reservationConflict(.compositeVersion, .id(30))
+        )) {
+            _ = try loader.resolveIdentities(
+                rawDesign: compositeVersionRaw,
+                identityStrategy: .requireProvided,
+                identityManager: compositeVersionManager
+            )
+        }
+
+        let compositeManager = IdentityManager()
+        compositeManager.reserve(PersistentID(40), type: .objectVersion)
+        let compositeRaw = RawDesign(
+            composites: [RawComposite(compositeID: .id(40))]
+        )
+        #expect(throws: DesignLoaderError.item(
+            .composites, 0, .reservationConflict(.composite, .id(40))
+        )) {
+            _ = try loader.resolveIdentities(
+                rawDesign: compositeRaw,
+                identityStrategy: .requireProvided,
+                identityManager: compositeManager
+            )
+        }
+
+        let historyManager = IdentityManager()
+        historyManager.reserve(PersistentID(50), type: .object)
+        let historyRaw = RawDesign(
+            history: RawHistory(
+                points: [RawHistoryPoint(id: .id(50))],
+                head: .id(50),
+                redo: []
+            )
+        )
+        #expect(throws: DesignLoaderError.item(
+            .history, 0, .reservationConflict(.historyPoint, .id(50))
+        )) {
+            _ = try loader.resolveIdentities(
+                rawDesign: historyRaw,
+                identityStrategy: .requireProvided,
+                identityManager: historyManager
+            )
+        }
+
+        let unavailableManager = IdentityManager()
+        let unavailableRaw = RawDesign(
+            objects: [RawObject(objectID: .id(60))]
+        )
+        #expect(throws: DesignLoaderError.item(
+            .objects, 0, .reservationConflict(.object, .id(60))
+        )) {
+            _ = try loader.resolveIdentities(
+                rawDesign: unavailableRaw,
+                identityStrategy: .requireProvided,
+                identityManager: unavailableManager,
+                unavailableIDs: [60]
+            )
+        }
+    }
+
+    @Test func preserveOrCreateKeepsAvailableIdentities() throws {
+        let identityManager = IdentityManager()
+        identityManager.reserve(PersistentID(10), type: .object)
+        identityManager.reserve(PersistentID(20), type: .composite)
+
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(110), objectID: .id(10))
+            ],
+            composites: [
+                RawComposite(versionID: .id(210), compositeID: .id(20))
+            ]
+        )
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .preserveOrCreate,
+            identityManager: identityManager
+        )
+
+        #expect(result.rawIDMap[.id(110)] == 110)
+        #expect(result.rawIDMap[.id(10)] == 10)
+        #expect(result.rawIDMap[.id(210)] == 210)
+        #expect(result.rawIDMap[.id(20)] == 20)
+        #expect(result.objectIdentities[0].versionID == 110)
+        #expect(result.objectIdentities[0].objectID == 10)
+        #expect(result.compositeIdentities[0].versionID == 210)
+        #expect(result.compositeIdentities[0].compositeID == 20)
+    }
+
+    @Test func preserveOrCreateCreatesNewForUnavailableIdentities() throws {
+        let identityManager = IdentityManager()
+        identityManager.reserve(PersistentID(10), type: .objectVersion)
+
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(110), objectID: .id(10))
+            ],
+            composites: [
+                RawComposite(versionID: .id(210), compositeID: .id(20))
+            ]
+        )
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .preserveOrCreate,
+            identityManager: identityManager,
+            unavailableIDs: [20]
+        )
+
+        #expect(result.rawIDMap[.id(110)] == 110)
+        #expect(result.rawIDMap[.id(210)] == 210)
+        #expect(result.rawIDMap[.id(10)] != 10)
+        #expect(result.rawIDMap[.id(20)] != 20)
+        #expect(result.objectIdentities[0].versionID == 110)
+        #expect(result.objectIdentities[0].objectID != 10)
+        #expect(result.compositeIdentities[0].versionID == 210)
+        #expect(result.compositeIdentities[0].compositeID != 20)
+    }
+
+    @Test func preserveOrCreateCreatesNewForMissingIdentities() throws {
+        let raw = RawDesign(
+            objects: [RawObject()],
+            composites: [RawComposite()]
+        )
+        let result = try loader.resolveIdentities(rawDesign: raw, identityStrategy: .preserveOrCreate, identityManager: IdentityManager())
+
         #expect(result.rawIDMap.isEmpty)
-        #expect(result.compositeVersionIDs.isEmpty)
-        #expect(result.objectVersionIDs.isEmpty)
-        #expect(result.objectIDs.isEmpty)
-        #expect(result.snapshotIndex.isEmpty)
-        #expect(result.roots.count == 1)
-        #expect(result.roots["main"] != nil)
+        #expect(result.reserved.count == 4)
+        #expect(result.objectIdentities.count == 1)
+        #expect(result.compositeIdentities.count == 1)
+        #expect(result.objectIdentities[0].versionID != result.objectIdentities[0].objectID)
+        #expect(result.compositeIdentities[0].versionID != result.compositeIdentities[0].compositeID)
     }
-    @Test("Strategy: create new IDs")
-    func createNewStrategy() async throws {
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
+
+    @Test func historyPointIdentitiesAreResolved() throws {
+        let raw = RawDesign(
+            history: RawHistory(
+                points: [
+                    RawHistoryPoint(id: .id(310), sequence: 1),
+                    RawHistoryPoint(id: .id(311), sequence: 2, base: .id(310))
+                ],
+                head: .id(311),
+                redo: []
+            )
+        )
+        let result = try loader.resolveIdentities(rawDesign: raw, identityStrategy: .requireProvided, identityManager: IdentityManager())
+
+        #expect(result.reserved.count == 2)
+        #expect(result.historyPointIDs == [310, 311])
+        #expect(result.rawIDMap[.id(310)] == 310)
+        #expect(result.rawIDMap[.id(311)] == 311)
+    }
+
+    @Test func sharedObjectIdentityIsResolvedOnce() throws {
+        // Versions of the same object share one object identity.
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(110), objectID: .id(10)),
+                RawObject(versionID: .id(120), objectID: .id(10))
+            ]
+        )
+        let result = try loader.resolveIdentities(rawDesign: raw, identityStrategy: .requireProvided, identityManager: IdentityManager())
+
+        #expect(result.objectIdentities.count == 2)
+        #expect(result.objectIdentities[0].versionID == 110)
+        #expect(result.objectIdentities[0].objectID == 10)
+        #expect(result.objectIdentities[1].versionID == 120)
+        #expect(result.objectIdentities[1].objectID == 10)
+        #expect(result.rawIDMap.count == 3)
+        #expect(result.reserved.count == 3)
+    }
+
+    @Test func sharedCompositeIdentityIsResolvedOnce() throws {
+        // Versions of the same composite share one composite identity.
+        let raw = RawDesign(
+            composites: [
+                RawComposite(versionID: .id(210), compositeID: .id(20)),
+                RawComposite(versionID: .id(220), compositeID: .id(20))
+            ]
+        )
+        let result = try loader.resolveIdentities(rawDesign: raw, identityStrategy: .requireProvided, identityManager: IdentityManager())
+
+        #expect(result.compositeIdentities.count == 2)
+        #expect(result.compositeIdentities[0].versionID == 210)
+        #expect(result.compositeIdentities[0].compositeID == 20)
+        #expect(result.compositeIdentities[1].versionID == 220)
+        #expect(result.compositeIdentities[1].compositeID == 20)
+        #expect(result.rawIDMap.count == 3)
+        #expect(result.reserved.count == 3)
+    }
+
+    @Test func reservationOrderingBug() throws {
+        // Regression: a generated ID must not consume a value that is
+        // requested by a later provided ID.
+        let identityManager = IdentityManager()
+        _ = identityManager.reserveNew(type: .objectVersion)
+
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(3)),
                 RawObject(),
-                RawObject(snapshotID: .int(10)),
-                RawObject(snapshotID: .string("thing")),
-                RawObject(snapshotID: .id(20)),
-            ],
-            rawPlanes: [
-                RawComposite(),
-                RawComposite(id: .int(110)),
-                RawComposite(id: .string("frame")),
-                RawComposite(id: .id(210)),
+                RawObject(versionID: .id(2))
             ]
         )
-        // .createNew strategy should never raise
-        let result = try loader.resolveIdentities(resolution: resolution,
-                                                  identityStrategy: .createNew)
-        // roots + comp.versions + obj.versions * 2 (for objects)
-        #expect(result.reserved.count == (12 + 1))
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .preserveOrCreate,
+            identityManager: identityManager
+        )
 
-        #expect(result.rawIDMap.count == 6)
-        #expect(result.rawIDMap[.int(10)] != nil)
-        #expect(result.rawIDMap[.string("thing")] != nil)
-        #expect(result.rawIDMap[.id(20)] != nil)
-        #expect(result.rawIDMap[.int(110)] != nil)
-        #expect(result.rawIDMap[.string("frame")] != nil)
-        #expect(result.rawIDMap[.id(210)] != nil)
-        
-        #expect(result.planeIDs.count == 4)
-        #expect(result.snapshotIDs.count == 4)
-        #expect(result.objectIDs.count == 4)
-        #expect(result.snapshotIndex.count == 4)
-        #expect(Set(result.snapshotIndex.keys) == Set(result.snapshotIDs))
+        #expect(result.objectIdentities.map(\.versionID) == [3, 4, 2])
+        #expect(result.rawIDMap[.id(3)] == 3)
+        #expect(result.rawIDMap[.id(2)] == 2)
     }
-    
-    @Test("Strategy: require provided IDs")
-    func requireProvidedStrategy() async throws {
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
-                RawObject(snapshotID: .int(110), objectID: .int(10)),
-                RawObject(snapshotID: .int(120), objectID: .int(10)),
-                RawObject(snapshotID: .string("snap"), objectID: .string("object")),
+
+    @Test func emptyDesignResolvesNoIdentities() throws {
+        let raw = RawDesign()
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .createNew,
+            identityManager: IdentityManager()
+        )
+
+        #expect(result.reserved.isEmpty)
+        #expect(result.rawIDMap.isEmpty)
+        #expect(result.objectIdentities.isEmpty)
+        #expect(result.compositeIdentities.isEmpty)
+        #expect(result.historyPointIDs.isEmpty)
+    }
+
+    @Test func rawIDRepresentationsResolveToDesignIdentities() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .int(110), objectID: .int(10)),
+                RawObject(versionID: .string("120"), objectID: .string("20")),
+                RawObject(versionID: .id(130), objectID: .id(30))
             ],
-            rawPlanes: [
-                RawComposite(id: .int(200)),
-                RawComposite(id: .string("frame")),
+            composites: [
+                RawComposite(versionID: .int(210), compositeID: .int(40))
             ]
         )
-        // .createNew strategy should never raise
-        let result = try loader.resolveIdentities(resolution: resolution,
-                                                  identityStrategy: .requireProvided)
-        #expect(result.reserved.count == 8) // fr + snap + obj + roots
-        #expect(result.rawIDMap.count == 7)
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .requireProvided,
+            identityManager: IdentityManager()
+        )
+
         #expect(result.rawIDMap[.int(110)] == 110)
-        #expect(result.rawIDMap[.int(120)] == 120)
-        #expect(result.rawIDMap[.int(10)] == 10)
-        #expect(result.rawIDMap[.int(200)] == 200)
+        #expect(result.rawIDMap[.string("120")] == 120)
+        #expect(result.rawIDMap[.id(130)] == 130)
+        #expect(result.rawIDMap[.int(210)] == 210)
+        #expect(result.rawIDMap[.int(40)] == 40)
+        #expect(result.objectIdentities.map(\.versionID) == [110, 120, 130])
+        #expect(result.objectIdentities.map(\.objectID) == [10, 20, 30])
+        #expect(result.compositeIdentities[0].versionID == 210)
+        #expect(result.compositeIdentities[0].compositeID == 40)
+    }
+
+    @Test func nonNumericStringIDsResolveToSharedGeneratedIdentity() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .string("snap"), objectID: .string("object")),
+                RawObject(versionID: .string("snap-2"), objectID: .string("object"))
+            ]
+        )
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .requireProvided,
+            identityManager: IdentityManager()
+        )
 
         #expect(result.rawIDMap[.string("snap")] != nil)
+        #expect(result.rawIDMap[.string("snap-2")] != nil)
         #expect(result.rawIDMap[.string("object")] != nil)
-
-        #expect(result.objectIDs.count == 3)
-        #expect(result.objectIDs[0] == 10)
-        #expect(result.objectIDs[1] == 10)
-
-        #expect(result.snapshotIDs.count == 3)
-        #expect(result.snapshotIDs[0] == 110)
-        #expect(result.snapshotIDs[1] == 120)
-
-        #expect(result.planeIDs.count == 2)
-        #expect(result.planeIDs[0] == 200)
-    }
-    
-    @Test("ID conflict when requiring already reserved (require)")
-    func requireProvidedStrategyConflict() async throws {
-        strayIdentityManager.reserve(ObjectVersionID(10), type: .objectVersion)
-        
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
-                RawObject(snapshotID: .int(10)),
-            ]
-        )
-        #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .reservationConflict(.objectVersion, .int(10)))) {
-            _ = try loader.resolveIdentities(resolution: resolution,
-                                             identityStrategy: .requireProvided)
-        }
-
-        let resolution2 = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
-                RawObject(snapshotID: .int(110), objectID: .int(10)),
-            ]
-        )
-        #expect(throws: DesignLoaderError.item(.objectSnapshots, 0, .reservationConflict(.object, .int(10)))) {
-            _ = try loader.resolveIdentities(resolution: resolution2,
-                                             identityStrategy: .requireProvided)
-        }
-
-        let resolution3 = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawPlanes: [
-                RawComposite(id: .int(10)),
-            ]
-        )
-        // .createNew strategy should never raise
-        #expect(throws: DesignLoaderError.item(.planes, 0, .reservationConflict(.compositeVersion, .int(10)))) {
-            _ = try loader.resolveIdentities(resolution: resolution3,
-                                             identityStrategy: .requireProvided)
-        }
-    }
-    @Test("ID conflict when requesting from unavailable list (require)")
-    func requireProvidedUnavailableObjectID() async throws {
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
-                RawObject(objectID: .int(10)),
-            ]
-        )
-        #expect(throws: DesignLoaderError.item(.objects, 0, .reservationConflict(.object, .int(10)))) {
-            _ = try loader.resolveIdentities(resolution: resolution,
-                                             identityStrategy: .requireProvided,
-                                             unavailableIDs: [10])
-        }
-    }
-
-    @Test("Strategy: preserve or create if reserved")
-    func preserveOrCreateStrategy() async throws {
-        strayIdentityManager.reserve(ObjectID(999), type: .object)
-        strayIdentityManager.reserve(ObjectID(99), type: .object)
-        strayIdentityManager.reserve(ObjectID(888), type: .object)
-
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
-                RawObject(snapshotID: .int(110), objectID: .int(10)), // Preserve both
-                RawObject(snapshotID: .int(999), objectID: .int(99)), // Create both
-                RawObject(snapshotID: .string("snap"), objectID: .string("object")),
-            ],
-            rawPlanes: [
-                RawComposite(id: .int(200)), // Preserve
-                RawComposite(id: .int(888)), // Create
-                RawComposite(id: .string("frame")),
-            ]
-        )
-        // .createNew strategy should never raise
-        let result = try loader.resolveIdentities(resolution: resolution,
-                                                  identityStrategy: .preserveOrCreate)
-        #expect(result.reserved.count == 10) // fr + snap + obj + roots
-        #expect(result.rawIDMap.count == 9)
-        #expect(result.rawIDMap[.int(110)] == 110)
-        #expect(result.rawIDMap[.int(10)] == 10)
-        #expect(result.rawIDMap[.int(200)] == 200)
-
-        #expect(result.rawIDMap[.int(999)] != 999)
-        #expect(result.rawIDMap[.int(99)] == 99)
-        #expect(result.rawIDMap[.int(888)] != 888)
-
-        #expect(result.rawIDMap[.string("snap")] != nil)
-        #expect(result.rawIDMap[.string("object")] != nil)
-
-        #expect(result.objectIDs.count == 3)
-        #expect(result.objectIDs[0] == 10)
-        #expect(result.objectIDs.contains(99))
-
-        #expect(result.snapshotIDs.count == 3)
-        #expect(result.snapshotIDs[0] == 110)
-        #expect(result.snapshotIDs[1] != 999)
-
-        #expect(result.planeIDs.count == 3)
-        #expect(result.planeIDs[0] == 200)
-        #expect(result.planeIDs[1] != 888)
-    }
-    @Test("ID Conflict when not available (preserve or create)")
-    func preserveOrCreateWithUnavailableObjectID() async throws {
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
-                RawObject(objectID: .int(10)),
-            ]
-        )
-        let result = try loader.resolveIdentities(resolution: resolution,
-                                                  identityStrategy: .preserveOrCreate,
-                                                  unavailableIDs: [10])
-        #expect(!result.reserved.contains(10))
-        #expect(!result.objectIDs.contains(10))
-        #expect(result.rawIDMap[.int(10)] != 10)
-
-    }
-    @Test("Prevent conflict with request first - create later")
-    func reservationOrderingBug() async throws {
-        // There was a bug where an ID might have been reserved through regular sequence before
-        // an actual ID with the same value was requested later, which resulted in conflict.
-        // We need to simulate the situation and make sure it is OK.
-        let resolution = DesignLoader.ValidationResolution(
-            identityManager: strayIdentityManager,
-            rawSnapshots: [
-                RawObject(snapshotID: .int(3)),
-                RawObject(snapshotID: nil),
-                RawObject(snapshotID: .int(2)),
-            ]
-        )
-        let result = try loader.resolveIdentities(resolution: resolution,
-                                                  identityStrategy: .preserveOrCreate)
-        #expect(result.snapshotIDs[0] == 3)
-        #expect(result.snapshotIDs[1] != 2)
-        #expect(result.snapshotIDs[2] == 2)
-
+        #expect(result.objectIdentities.count == 2)
+        #expect(result.objectIdentities[0].objectID == result.objectIdentities[1].objectID)
+        #expect(result.reserved.count == 3)
     }
 }
-*/
+
