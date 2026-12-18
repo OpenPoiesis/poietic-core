@@ -23,32 +23,57 @@ extension DesignLoader {
     internal func validate(rawDesign: RawDesign)
         throws (DesignLoaderError)
     {
-        // 1. Validate duplicate IDs.
-        var seen: Set<RawEntityID> = Set()
+        // TODO: Validation compares equal ID cases, should probably compare their strings.
+        
+        var seen: [RawEntityID:IdentityKind] = [:]
         
         for (index, object) in rawDesign.objects.enumerated() {
-            guard let id = object.versionID else { continue }
-            if seen.contains(id) {
-                throw .item(.objects, index, .duplicateForeignID(id))
+            if let versionID = object.versionID {
+                if seen[versionID] != nil {
+                    throw .item(.objects, index, .duplicateForeignID(versionID))
+                }
+                else {
+                    seen[versionID] = .objectVersion
+                }
             }
-            seen.insert(id)
+
+            if let id = object.objectID {
+                if let existing = seen[id], existing != .object {
+                    throw .item(.objects, index, .duplicateForeignID(id))
+                }
+                else {
+                    seen[id] = .object
+                }
+            }
         }
 
         for (index, composite) in rawDesign.composites.enumerated() {
-            guard let id = composite.versionID else { continue }
-            if seen.contains(id) {
-                throw .item(.composites, index, .duplicateForeignID(id))
+            if let versionID = composite.versionID {
+                if seen[versionID] != nil {
+                    throw .item(.composites, index, .duplicateForeignID(versionID))
+                }
+                else {
+                    seen[versionID] = .compositeVersion
+                }
             }
-            seen.insert(id)
+
+            if let id = composite.compositeID {
+                if let existing = seen[id], existing != .composite {
+                    throw .item(.composites, index, .duplicateForeignID(id))
+                }
+                else {
+                    seen[id] = .composite
+                }
+            }
         }
 
         if let history = rawDesign.history {
             for (index, point) in history.points.enumerated() {
                 guard let id = point.id else { continue }
-                if seen.contains(id) {
+                if seen[id] != nil {
                     throw .item(.history, index, .duplicateForeignID(id))
                 }
-                seen.insert(id)
+                seen[id] = .historyPoint
             }
         }
     }

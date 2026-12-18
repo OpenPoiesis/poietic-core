@@ -232,6 +232,52 @@ import Testing
         #expect(result.compositeIdentities[0].versionID != result.compositeIdentities[0].compositeID)
     }
 
+    @Test func preserveOrCreateSharesObjectIdentity() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(110), objectID: .id(10)),
+                RawObject(versionID: .id(120), objectID: .id(10))
+            ]
+        )
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .preserveOrCreate,
+            identityManager: IdentityManager()
+        )
+
+        #expect(result.objectIdentities.count == 2)
+        #expect(result.objectIdentities[0].versionID == 110)
+        #expect(result.objectIdentities[1].versionID == 120)
+        #expect(result.objectIdentities[0].objectID == 10)
+        #expect(result.objectIdentities[1].objectID == 10)
+        #expect(result.rawIDMap[.id(10)] == 10)
+        #expect(result.rawIDMap.count == 3)
+        #expect(result.reserved.count == 3)
+    }
+
+    @Test func preserveOrCreateSharesCompositeIdentity() throws {
+        let raw = RawDesign(
+            composites: [
+                RawComposite(versionID: .id(210), compositeID: .id(20)),
+                RawComposite(versionID: .id(220), compositeID: .id(20))
+            ]
+        )
+        let result = try loader.resolveIdentities(
+            rawDesign: raw,
+            identityStrategy: .preserveOrCreate,
+            identityManager: IdentityManager()
+        )
+
+        #expect(result.compositeIdentities.count == 2)
+        #expect(result.compositeIdentities[0].versionID == 210)
+        #expect(result.compositeIdentities[1].versionID == 220)
+        #expect(result.compositeIdentities[0].compositeID == 20)
+        #expect(result.compositeIdentities[1].compositeID == 20)
+        #expect(result.rawIDMap[.id(20)] == 20)
+        #expect(result.rawIDMap.count == 3)
+        #expect(result.reserved.count == 3)
+    }
+
     @Test func historyPointIdentitiesAreResolved() throws {
         let raw = RawDesign(
             history: RawHistory(

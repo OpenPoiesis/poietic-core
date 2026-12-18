@@ -148,6 +148,10 @@ extension DesignLoader { // Reservation of identities
                 guard let rawID else { continue }
                 guard let sharedID = rawID.designEntityID() else { continue }
                 guard !reservation.unavailableIDs.contains(sharedID) else { continue }
+                if let existing = reservation.rawIDMap[rawID],
+                   identityManager.type(existing) == collection.kind {
+                    continue
+                }
                 if identityManager.reserveIfNeeded(sharedID, type: collection.kind) {
                     precondition(reservation.rawIDMap[rawID] == nil) // Validation failed
                     reservation.rawIDMap[rawID] = sharedID
