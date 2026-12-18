@@ -179,13 +179,13 @@ extension PersistentID: ExpressibleByIntegerLiteral {
     }
 }
 
-extension Design {
-    /// Test helper: create and commit a transaction with a single empty draft.
+enum TestSupport {
+    /// Test helper: create a new composite and commit its empty first version.
     @discardableResult
-    func commitEmptyVersion() throws -> CompositeVersion {
-        let transaction = beginTransaction()
+    static func commitNewEmptyComposite(in design: Design) throws -> CompositeVersion {
+        let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
-        try commit(transaction)
-        return try #require(self.version(draft.id))
+        try design.commit(transaction)
+        return try #require(design.version(draft.id))
     }
 }

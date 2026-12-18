@@ -161,8 +161,8 @@ import Testing
     // against History/HistoryPoint. See Core-Test-Inventory.md.
     /*
     @Test func removeCurrentVersion() throws {
-        let version1 = try design.commitEmptyVersion()
-        let version2 = try design.commitEmptyVersion()
+        let version1 = try TestSupport.commitNewEmptyComposite(in: design)
+        let version2 = try TestSupport.commitNewEmptyComposite(in: design)
 
         #expect(design.currentVersionID == version2.id)
         #expect(design.undoList == [version1.id])
@@ -257,7 +257,7 @@ import Testing
         #expect(!design.canRedo)
         #expect(!design.undo())
         #expect(!design.redo())
-        try design.commitEmptyVersion()
+        try TestSupport.commitNewEmptyComposite(in: design)
         
         // Still can not undo, we have only one composite.
         #expect(!design.canUndo)
@@ -294,7 +294,7 @@ import Testing
     // against History/HistoryPoint. See Core-Test-Inventory.md.
     /*
     @Test func redoReset() throws {
-        try design.commitEmptyVersion()
+        try TestSupport.commitNewEmptyComposite(in: design)
         let v0 = design.currentVersionID!
         
         let transaction = design.beginTransaction()
