@@ -333,7 +333,7 @@ public struct RawHistory: Equatable {
 
     init(_ history: History) {
         self.head = history.head.map { RawEntityID.id($0.id) }
-        self.redo = history.redoPoints.map { RawEntityID.id($0.id) }
+        self.redo = history.redoPoints.map { RawEntityID.id($0) }
         self.points = history.points.map { RawHistoryPoint($0) }
     }
     
@@ -401,7 +401,7 @@ public struct RawHistoryPoint: Equatable {
     public init(_ point: HistoryPoint) {
         self.id = .id(point.id)
         self.sequence = point.sequence
-        self.base = point.base.map { .id($0.id) }
+        self.base = point.base.map { .id($0) }
 
         var state: [RawEntityID:RawEntityID] = [:]
         for (key, value) in point.state {

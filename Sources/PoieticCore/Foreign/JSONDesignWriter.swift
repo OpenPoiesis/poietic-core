@@ -35,7 +35,7 @@ public class JSONDesignWriter {
     }
 
     public func write(_ design: RawDesign) -> Data {
-        let currentFormat: RawDesignV0_2 = RawDesignV0_2(rawDesign: design)
+        let currentFormat: RawDesignV0_3 = RawDesignV0_3(rawDesign: design)
         let encoder = JSONEncoder()
         let data: Data
 

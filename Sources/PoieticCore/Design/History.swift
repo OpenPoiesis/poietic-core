@@ -6,16 +6,15 @@
 //
 
 public class HistoryPoint {
-    // TODO: Consider renaming, not to conflict with top-level type Selection
     public typealias State = [CompositeID : CompositeVersionID]
 
-    public let base: HistoryPoint?
+    public let base: HistoryPointID?
     public let id: HistoryPointID
     public let sequence: Int
     public let state: State
     // TODO: Add (not now): let note: String? = nil
 
-    public init(base: HistoryPoint? = nil,
+    public init(base: HistoryPointID? = nil,
                 id: HistoryPointID,
                 sequence: Int,
                 state: State)
@@ -25,15 +24,19 @@ public class HistoryPoint {
         self.sequence = sequence
         self.state = state
     }
+    
 }
 
-class History {
-    // TODO: Alternative names: cursor, position
+public class History {
     var _sequence: Int = 1
-    var head: HistoryPoint?
+    public private(set) var headID: HistoryPointID?
+    public var head: HistoryPoint? {
+        if let headID { return _points[headID] }
+        else { return nil }
+    }
     var _points: [HistoryPointID:HistoryPoint]
     var points: [HistoryPoint] { _points.values.sorted { (lhs, rhs) in lhs.sequence < rhs.sequence } }
-    var redoPoints: [HistoryPoint]
+    var redoPoints: [HistoryPointID]
     
     public init(points: [HistoryPoint] = [], redo: [HistoryPointID] = [], head: HistoryPointID? = nil) {
         var maxSequence = 0
@@ -46,46 +49,70 @@ class History {
             maxSequence = max(maxSequence, point.sequence)
         }
         for point in points {
-            guard let base = point.base else { continue }
-            precondition(_points[base.id] != nil, "Missing history point ID \(point.id)")
+            guard let baseID = point.base else { continue }
+            precondition(_points[baseID] != nil, "Missing history point ID \(point.id)")
+        }
+        for redoPointID in redo {
+            precondition(_points[redoPointID] != nil)
         }
 
         if let head {
             guard let point = _points[head] else {
                 preconditionFailure("No head history point \(head)")
             }
-            self.head = point
+            self.headID = point.id
         }
         else {
-            self.head = nil
-        }
-
-        var redoPoints: [HistoryPoint] = []
-        for id in redo {
-            guard let point = _points[id] else {
-                preconditionFailure("No history point \(id)")
-            }
-            redoPoints.append(point)
+            self.headID = nil
         }
 
         self._sequence = maxSequence + 1
         self._points = _points
-        self.redoPoints = redoPoints
+        self.redoPoints = redo
     }
-    func record(id pointID: HistoryPointID, base: HistoryPoint?, state: HistoryPoint.State) -> HistoryPoint {
+    
+    func ancestorIDs(from baseID: HistoryPointID) -> [HistoryPointID] {
+        guard var current = _points[baseID] else {
+            preconditionFailure("No history point \(baseID)")
+        }
+        var list: [HistoryPointID] = []
+        while let id = current.base {
+            guard let point = _points[id] else { fatalError("Invalid history point chain") }
+            current = point
+            list.append(id)
+        }
+        return list
+    }
+    func ancestors(from baseID: HistoryPointID) -> [HistoryPoint] {
+        guard var current = _points[baseID] else {
+            preconditionFailure("No history point \(baseID)")
+        }
+        var list: [HistoryPoint] = []
+        while let id = current.base {
+            guard let point = _points[id] else { fatalError("Invalid history point chain") }
+            current = point
+            list.append(point)
+        }
+        return list
+    }
+
+    func record(id pointID: HistoryPointID, base baseID: HistoryPointID?, state: HistoryPoint.State) -> HistoryPoint {
         precondition(_points[pointID] == nil)
-        if let base {
-            precondition(_points[base.id] != nil)
+
+        if let baseID {
+            precondition(_points[baseID] != nil)
+            // Check for cycle
+            precondition(!self.ancestorIDs(from: baseID).contains(pointID))
         }
 
         let point = HistoryPoint(
-                base: base,
+                base: baseID,
                 id: pointID,
                 sequence: nextSequence(),
                 state: state)
 
         _points[point.id] = point
-        head = point
+        headID = point.id
         redoPoints.removeAll()
 
         return point
@@ -104,7 +131,7 @@ class History {
     public var undoPoints: [HistoryPoint] {
         guard var head else { return [] }
         var list: [HistoryPoint] = []
-        while let point = head.base {
+        while let baseID = head.base, let point = _points[baseID] {
             list.append(point)
             head = point
         }
@@ -136,25 +163,25 @@ class History {
     @discardableResult
     public func undo(to newHeadID: HistoryPointID? = nil) -> Bool {
         if let newHeadID {
-            var redoList: [HistoryPoint] = []
+            var redoList: [HistoryPointID] = []
             var newHead: HistoryPoint? = nil
             for point in undoPoints {
                 if point.id == newHeadID {
                     newHead = point
                     break
                 }
-                redoList.append(point)
+                redoList.append(point.id)
             }
             
             guard let newHead else {
                 preconditionFailure("Trying to undo to point \(newHeadID) not in undoable history")
             }
-            self.head = newHead
+            self.headID = newHead.id
             self.redoPoints = redoList + self.redoPoints
             return true
         }
         else if let head = self.head, let previous = head.base {
-            self.head = previous
+            self.headID = previous
             self.redoPoints.insert(previous, at: 0)
             return true
         }
@@ -181,25 +208,77 @@ class History {
         guard !self.redoPoints.isEmpty else { return false }
         
         if let newHeadID {
-            guard let newHead = self._points[newHeadID] else {
-                preconditionFailure("Unknown history point ID \(newHeadID)")
-            }
-            guard let index = redoPoints.firstIndex(where: {$0.id == newHeadID}) else {
+            precondition(_points[newHeadID] != nil, "Unknown history point ID \(newHeadID)")
+            guard let index = redoPoints.firstIndex(of: newHeadID) else {
                 preconditionFailure("Trying to redo to point ID \(newHeadID) not in redoable history")
             }
             
             self.redoPoints.removeSubrange(0...index)
             
-            self.head = newHead
+            self.headID = newHeadID
             return true
         }
         else if !self.redoPoints.isEmpty {
-            self.head = self.redoPoints.removeFirst()
+            self.headID = self.redoPoints.removeFirst()
             return true
         }
         else {
             return false
         }
     }
+    
+    public func nearestAncestor(
+        from pointID: HistoryPointID,
+        with compositeID: CompositeID,
+        notIn excludedVersions: [CompositeVersionID])
+    -> HistoryPoint?
+    {
+        for point in self.ancestors(from: pointID) {
+            guard let version = point.state[compositeID] else { continue }
+            if !excludedVersions.contains(version) {
+                return point
+            }
+        }
+        
+        return nil
+    }
+    
+    /// History points ordered so that every point comes after its base.
+    ///
+    /// The returned order is a topological order of the base relation.
+    ///
+    /// - Precondition: every base refers to a point in this history and the base
+    ///   relation is acyclic.
+    ///
+    func sortedByBase() -> [HistoryPoint] {
+        let allPoints = points
 
+        var derived: [HistoryPointID: [HistoryPoint]] = [:]
+        for point in allPoints {
+            guard let baseID = point.base else { continue }
+            guard _points[baseID] != nil else {
+                preconditionFailure(
+                    "History point \(point.id) has a missing base \(baseID)")
+            }
+            derived[baseID, default: []].append(point)
+        }
+
+        var result: [HistoryPoint] = allPoints.filter { $0.base == nil }
+        var index = 0
+
+        while index < result.count {
+            let point = result[index]
+            index += 1
+            result.append(contentsOf: derived[point.id, default: []])
+        }
+
+        if result.count != allPoints.count {
+            let placed = Set(result.map(\.id))
+            let stray = _points.keys.filter { !placed.contains($0) }
+            preconditionFailure("Cycle in history. Stray points: \(stray)")
+        }
+
+        return result
+    }
 }
+

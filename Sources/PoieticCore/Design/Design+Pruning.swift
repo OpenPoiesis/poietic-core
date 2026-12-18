@@ -6,6 +6,19 @@
 //
 
 extension Design {
+    public func prune(_ compositeID: CompositeID, versions pruneIDs: [CompositeVersionID]) {
+        precondition(self._transaction == nil, "No transaction must be open when pruning")
+        precondition(contains(composite: compositeID))
+        precondition(pruneIDs.allSatisfy({contains(compositeVersion: $0, inComposite: compositeID)}))
+       
+        _history.rewrite(pruning: compositeID, versions: pruneIDs)
+
+        for versionID in Set(pruneIDs) {
+            removeCompositeVersion(versionID)
+        }
+
+    }
+
     /// Remove versions of a composite, keeping just one.
     ///
     /// - Parameters:
@@ -21,70 +34,48 @@ extension Design {
         }
         precondition(existingID == compositeID, "Composite and version mismatch for pruning")
 
-        let replaceCurrent: Bool
-        if let currentVersionID, contains(version: currentVersionID, in: compositeID) {
-            replaceCurrent = true
+        let toRemove = versions(of: compositeID).compactMap {
+            if $0.id != keepID { $0.id }
+            else { nil }
         }
-        else {
-            replaceCurrent = false
-        }
-        
-        var removed: [CompositeVersionID] = []
-        for version in versions(of: compositeID) where version.id != keepID {
-            removeCompositeVersion(version.id)
-            removed.append(version.id)
-        }
-        
-        undoList.removeAll { removed.contains($0) }
-        redoList.removeAll { removed.contains($0) }
 
-        if replaceCurrent {
-            self.currentVersionID = keepID
-        }
-        return removed
+        prune(compositeID, versions: toRemove)
+
+        return toRemove
     }
 
-    public func removeComposite(_ id: CompositeID) {
-        guard _composites.contains(id) else {
-            preconditionFailure("Unknown composite ID \(id)")
+    public func removeComposite(_ compositeID: CompositeID) {
+        guard _composites.contains(compositeID) else {
+            preconditionFailure("Unknown composite ID \(compositeID)")
         }
 
-        let versions = self.versions(of: id)
+        let versions = self.versions(of: compositeID)
         for version in versions {
             removeCompositeVersion(version.id)
         }
-        if mainCompositeID == id {
-            mainCompositeID = nil
+        let removeKeys = _roots.compactMap {
+            if $0.value == compositeID { $0.key }
+            else { nil }
+        }
+        
+        for key in removeKeys {
+            _roots[key] = nil
         }
     }
     
+    /// Remove composite version from the design – a surgery operation.
+    ///
+    /// - Important: Caller is responsible making sure the composite version is not referenced
+    ///   from other places, such as history.
+    ///
     internal func removeCompositeVersion(_ id: CompositeVersionID) {
+        precondition(self._transaction == nil, "No transaction for surgery")
+
         guard let composite = _compositeVersions[id] else {
             preconditionFailure("Unknown composite version ID \(id)")
         }
         // Sanity assertion: Currently no one can retain a version.
         assert(_compositeVersions.referenceCount(id) == 1)
-
-        undoList.removeAll { $0 == id }
-        redoList.removeAll { $0 == id }
-
-        if currentVersionID == id {
-            if undoList.isEmpty {
-                currentVersionID = nil
-            }
-            else {
-                currentVersionID = undoList.removeLast()
-            }
-        }
-
-        let removeKeys = _namedComposites.compactMap {
-            if $0.value.id == id { $0.key }
-            else { nil }
-        }
-        
-        for key in removeKeys {
-            _namedComposites[key] = nil
-        }
 
         for object in composite.objects {
             _release(objectVersion: object.versionID)

@@ -222,6 +222,10 @@ public class Design {
         return _objectVersions[id]
     }
 
+    public func contains(compositeVersion versionID: CompositeVersionID, inComposite compositeID: CompositeID) -> Bool {
+        let versions = self.versions(of: compositeID)
+        return versions.contains { $0.id == versionID }
+    }
     public func contains(version versionID: ObjectVersionID, in compositeID: CompositeID) -> Bool {
         _compositeVersions.contains { $0.id == versionID && $0.compositeID == compositeID }
     }

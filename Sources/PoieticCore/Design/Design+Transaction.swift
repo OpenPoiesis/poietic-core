@@ -114,7 +114,7 @@ extension Design {
             let pointID = identityManager.reserveNew(type: .historyPoint)
 
             point = _history.record(id: pointID,
-                                    base: transaction.base,
+                                    base: transaction.base?.id,
                                     state: transaction.historyState)
             identityManager.use(reserved: pointID)
         }
@@ -135,21 +135,6 @@ extension Design {
             return .contentOnly
         }
         // TODO: return .noChanges when drafts is empty
-    }
-
-    /// Unsafely create a named composite.
-    ///
-    /// Used by the design loader when finalising loading.
-    ///
-    internal func unsafeAssignName(name: String, versionID: CompositeVersionID) {
-        _namedComposites[name] = version(versionID)
-    }
-    
-    public func setName(_ name: String, for versionID: CompositeVersionID) {
-        guard let version = version(versionID) else {
-            preconditionFailure("Unknown composite version \(versionID)")
-        }
-        _namedComposites[name] = version
     }
 
     internal func validate(_ draft: CompositeDraft) throws (CompositeValidationError) {
@@ -206,5 +191,14 @@ extension Design {
             _composites.insert(composite)
         }
     }
+//    public func unsafeInsert(_ objectVersion: ObjectVersion) {
+//        if _objects.contains(objectVersion.objectID) {
+//            _objects.retain(objectVersion.objectID)
+//        }
+//        else {
+//            _objects.insert(LogicalObject(id: objectVersion.objectID))
+//        }
+//        _objectVersions.insertOrRetain(objectVersion)
+//    }
 
 }

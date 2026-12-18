@@ -72,7 +72,7 @@ public class DesignStore {
             throw .readingError(error)
         }
         
-        let loader = DesignLoader(metamodel: metamodel, options: .collectOrphans)
+        let loader = DesignLoader(metamodel: metamodel)
         do {
             design = try loader.load(rawDesign)
         }

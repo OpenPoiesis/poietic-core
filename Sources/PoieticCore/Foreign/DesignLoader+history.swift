@@ -77,17 +77,19 @@ extension DesignLoader {
                 state[compositeID] = versionID
             }
 
-            var base: HistoryPoint? = nil
+            let baseID: HistoryPointID?
             if let rawBaseID = seed.raw.base {
-                guard let baseID = identities[rawBaseID],
-                      let basePoint = pointByID[baseID]
+                guard let id = identities[rawBaseID]
                 else {
                     throw .item(.history, seed.index, .unknownBaseHistoryPoint(rawBaseID))
                 }
-                base = basePoint
+                baseID = id
+            }
+            else {
+                baseID = nil
             }
 
-            let point = HistoryPoint(base: base,
+            let point = HistoryPoint(base: baseID,
                                      id: seed.id,
                                      sequence: seed.sequence,
                                      state: state)
