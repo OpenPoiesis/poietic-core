@@ -166,6 +166,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case missingCurrentMainVersion(RawEntityID)
         case unknownRedoPoint(RawEntityID)
         case unknownRoot(String, RawEntityID)
+        case contentOnlyWithRootsOrHistory
 
         public var description: String {
             switch self {
@@ -173,6 +174,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
             case .unknownCompositeVersion(let id): "Unknown composite version '\(id)'"
             case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"
+            case .contentOnlyWithRootsOrHistory: "Content-only raw design has roots or history without composite versions"
             case .unknownHistoryHead(let id): "Unknown history head \(id)"
             case .missingHistoryHead: "Missing history head"
             case .missingHistory: "Missing history"
@@ -185,6 +187,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         public var hint:String? {
             switch self {
             case .missingHistoryHead: "Non-empty history requires a head"
+            case .contentOnlyWithRootsOrHistory: "Remove roots and history from a content-only raw design"
             case .missingHistory: "Provide history with a head that selects the current versions"
             case .missingMainRoot: "Add a 'main' root or import a fragment without composite versions"
             case .missingCurrentMainVersion(_): "The state of the head history point must select a version of the main composite"

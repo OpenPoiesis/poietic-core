@@ -114,6 +114,10 @@ public class DesignLoader {
         
         /// When snapshot ID is a string, use it as a name attribute, if not present.
         public static let useIDAsNameAttribute = Options(rawValue: 1 << 0)
+
+        /// Do not synthesise an initial history point when loading a content-only
+        /// raw design as an implicit main composite.
+        public static let noImplicitMainHistory = Options(rawValue: 1 << 1)
     }
     
     /// Create a design loader for design that conform to given metamodel.
@@ -135,6 +139,12 @@ public class DesignLoader {
     /// 2. Create snapshots and planes.
     /// 4. Create a new design.
     ///
+    /// A raw design with objects but no composite versions, roots or history is
+    /// loaded as a single implicit main composite. The loader synthesises the
+    /// main composite, its version, the main root and, unless
+    /// ``Options/noImplicitMainHistory`` is set, an initial history
+    /// point selecting that version.
+    ///
     public func load(_ rawDesign: RawDesign) throws (DesignLoaderError) -> Design {
         // The loader uses something similar to a pipeline pattern.
         // Stages are separate steps that use only relevant processing context and produce value for the next step.
@@ -143,6 +153,16 @@ public class DesignLoader {
         // 1. Validate
         // -----------
         try validate(rawDesign: rawDesign)
+
+        // Content-only raw designs become an implicit main composite.
+        if rawDesign.composites.isEmpty && !rawDesign.objects.isEmpty {
+            guard rawDesign.roots.isEmpty,
+                  rawDesign.isHistoryEmpty
+            else {
+                throw .design(.contentOnlyWithRootsOrHistory)
+            }
+            return try loadContentOnly(rawDesign, into: design)
+        }
 
         // 2. Resolve identities
         // ---------------------

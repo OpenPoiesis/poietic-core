@@ -239,6 +239,122 @@ import Testing
         #expect(design.objectVersions.count == 1)
         #expect(design.compositeVersion(200)?.objects.count == 1)
     }
+
+    @Test func loadsContentOnlyRawAsImplicitMainComposite() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(typeName: "TestUnstructured",
+                          versionID: .id(100),
+                          objectID: .id(10),
+                          topology: RawTopology("unstructured")),
+                RawObject(typeName: "TestNode",
+                          versionID: .id(101),
+                          objectID: .id(11),
+                          topology: RawTopology("node"))
+            ]
+        )
+        let design = try loader.load(raw)
+
+        let mainID = try #require(design.mainCompositeID)
+        #expect(design.roots["main"]?.compositeID == mainID)
+        #expect(design.compositeVersions.count == 1)
+        let version = try #require(design.compositeVersions.first)
+        #expect(version.compositeID == mainID)
+        #expect(version.objects.count == 2)
+        #expect(design.currentVersionID == version.id)
+        #expect(!design.canUndo)
+        #expect(!design.canRedo)
+        #expect(design.objectVersion(ObjectVersionID(100))?.objectID == 10)
+        #expect(design.objectVersion(ObjectVersionID(101))?.objectID == 11)
+        #expect(design.identityManager.isUsed(mainID))
+        #expect(design.identityManager.isUsed(version.id))
+    }
+
+    @Test func contentOnlyInitialHistoryCanBeDisabled() throws {
+        let loader = DesignLoader(metamodel: TestDomain.TestMetamodel,
+                                  options: .noImplicitMainHistory)
+        let raw = RawDesign(
+            objects: [
+                RawObject(typeName: "TestUnstructured",
+                          versionID: .id(100),
+                          objectID: .id(10))
+            ]
+        )
+        let design = try loader.load(raw)
+
+        #expect(design.mainCompositeID != nil)
+        #expect(design.roots["main"]?.compositeID == design.mainCompositeID)
+        #expect(design.compositeVersions.count == 1)
+        #expect(design.currentVersionID == nil)
+        #expect(!design.canUndo)
+        #expect(!design.canRedo)
+    }
+
+    @Test func contentOnlyAcceptsEmptyHistory() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(typeName: "TestUnstructured",
+                          versionID: .id(100),
+                          objectID: .id(10))
+            ],
+            history: RawHistory(points: [], head: nil, redo: [])
+        )
+        let design = try loader.load(raw)
+
+        #expect(design.mainCompositeID != nil)
+        #expect(design.compositeVersions.count == 1)
+        #expect(design.currentVersionID != nil)
+    }
+
+    @Test func contentOnlyRejectsRootsOrHistory() throws {
+        let withRoot = RawDesign(
+            objects: [RawObject(typeName: "TestUnstructured", versionID: .id(100), objectID: .id(10))],
+            roots: ["main": .id(999)]
+        )
+        #expect(throws: DesignLoaderError.design(.contentOnlyWithRootsOrHistory)) {
+            _ = try loader.load(withRoot)
+        }
+
+        let withHistory = RawDesign(
+            objects: [RawObject(typeName: "TestUnstructured", versionID: .id(100), objectID: .id(10))],
+            history: RawHistory(
+                points: [RawHistoryPoint(id: .id(300), sequence: 1)],
+                head: .id(300),
+                redo: []
+            )
+        )
+        #expect(throws: DesignLoaderError.design(.contentOnlyWithRootsOrHistory)) {
+            _ = try loader.load(withHistory)
+        }
+    }
+
+    @Test func contentOnlyRejectsMultipleObjectVersions() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(typeName: "TestUnstructured", versionID: .id(100), objectID: .id(10)),
+                RawObject(typeName: "TestUnstructured", versionID: .id(101), objectID: .id(10))
+            ]
+        )
+
+        #expect(throws: DesignLoaderError.item(.composites, 0, .duplicateObject(1))) {
+            _ = try loader.load(raw)
+        }
+    }
+
+    @Test func contentOnlyUsesGeneratedObjectVersionIDsAsMembers() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(typeName: "TestUnstructured"),
+                RawObject(typeName: "TestNode", topology: RawTopology("node"))
+            ]
+        )
+        let design = try loader.load(raw)
+
+        #expect(design.objectVersions.count == 2)
+        #expect(design.compositeVersions.count == 1)
+        #expect(design.compositeVersions.first?.objects.count == 2)
+        #expect(design.currentVersionID != nil)
+    }
 }
 
 // Legacy tests retained commented for rewrite.

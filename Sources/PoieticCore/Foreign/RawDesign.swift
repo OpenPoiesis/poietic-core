@@ -143,6 +143,12 @@ public class RawDesign {
     public let history: RawHistory?
     public let roots: [String:RawEntityID]
 
+    /// Return whether a raw history has no points, head or redo entries.
+    ///
+    public var isHistoryEmpty: Bool {
+        return history?.isEmpty ?? true
+    }
+    
     /// Create a new raw design.
     public init(metamodelName: String? = nil,
                 metamodelVersion: SemanticVersion? = nil,
@@ -330,6 +336,10 @@ public struct RawHistory: Equatable {
     public let points: [RawHistoryPoint]
     public let head: RawEntityID?
     public let redo: [RawEntityID]
+
+    public var isEmpty : Bool {
+        return points.isEmpty && head == nil && redo.isEmpty
+    }
 
     init(_ history: History) {
         self.head = history.head.map { RawEntityID.id($0.id) }
