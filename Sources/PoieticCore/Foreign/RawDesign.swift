@@ -337,8 +337,7 @@ public struct RawHistory: Equatable {
         self.points = history.points.map { RawHistoryPoint($0) }
     }
     
-    init(legacyComposite compositeID: RawEntityID,
-         current: RawEntityID,
+    init(current: RawEntityID,
          undo: [RawEntityID],
          redo: [RawEntityID])
     {
@@ -348,32 +347,29 @@ public struct RawHistory: Equatable {
         var previousPointID: RawEntityID? = nil
 
         for id in undo {
-            let selection = [compositeID:id]
             let pointID = RawEntityID.string(Self.LegacyIDPrefix + String(sequence))
             let point = RawHistoryPoint(id: pointID,
                                         sequence: sequence,
                                         base: previousPointID,
-                                        state: selection)
+                                        state: [id])
             points.append(point)
             previousPointID = pointID
             sequence += 1
         }
         
-        let selection = [compositeID:current]
         let point = RawHistoryPoint(id: Self.LegacyHeadID,
                                     sequence: sequence,
                                     base: previousPointID,
-                                    state: selection)
+                                    state: [current])
         points.append(point)
         previousPointID = Self.LegacyHeadID
         sequence += 1
         for id in redo {
-            let selection = [compositeID:id]
             let pointID = RawEntityID.string(Self.LegacyIDPrefix + String(sequence))
             let point = RawHistoryPoint(id: pointID,
                                         sequence: sequence,
                                         base: previousPointID,
-                                        state: selection)
+                                        state: [id])
             points.append(point)
             historyRedo.append(pointID)
             previousPointID = pointID
@@ -396,21 +392,19 @@ public struct RawHistoryPoint: Equatable {
     public let id: RawEntityID?
     public let sequence: Int?
     public let base: RawEntityID?
-    public var state: [RawEntityID:RawEntityID]
+    public var state: [RawEntityID]
 
     public init(_ point: HistoryPoint) {
         self.id = .id(point.id)
         self.sequence = point.sequence
         self.base = point.base.map { .id($0) }
 
-        var state: [RawEntityID:RawEntityID] = [:]
-        for (key, value) in point.state {
-            state[.id(key)] = .id(value)
-        }
-        self.state = state
+        self.state = point.state
+            .sorted { $0.key.rawValue < $1.key.rawValue }
+            .map { .id($0.value) }
     }
     
-    public init(id: RawEntityID? = nil, sequence: Int? = nil, base: RawEntityID? = nil, state: [RawEntityID : RawEntityID] = [:]) {
+    public init(id: RawEntityID? = nil, sequence: Int? = nil, base: RawEntityID? = nil, state: [RawEntityID] = []) {
         self.id = id
         self.sequence = sequence
         self.base = base

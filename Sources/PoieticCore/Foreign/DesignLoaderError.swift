@@ -117,7 +117,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case let .duplicateName(name): "Duplicate name '\(name)'"
                 
             case let .duplicateSequence(seq): "Duplicate sequence number \(seq)"
-            case let .duplicateCompositeSelection(id): "Duplicate composite selection for '\(id)'"
+            case let .duplicateCompositeSelection(id): "Duplicate composite selection for version '\(id)'"
             case let .unknownBaseHistoryPoint(id): "Unknown base history point \(id)"
             }
         }

@@ -133,8 +133,7 @@ class RawDesignV0_2: Decodable, RawDesignConvertible {
             $0.name == "redo" && $0.itemType == "plane"
         }?.ids ?? []
 
-        let history = RawHistory(legacyComposite: Self.MainCompositeID,
-                                 current: currentID,
+        let history = RawHistory(current: currentID,
                                  undo: undoList,
                                  redo: redoList)
         return history

@@ -203,14 +203,31 @@ public class DesignLoader {
            let history = raw.history,
            let head = history.head
         {
-            guard let point = history.points.first(where: { $0.id == head }) else {
+            guard let pointIndex = history.points.firstIndex(where: { $0.id == head }) else {
                 throw .design(.unknownHistoryHead(head))
             }
-            guard let versionID = point.state[mainID] else {
+            let point = history.points[pointIndex]
+
+            var selectedCompositeIndex: Int? = nil
+            var duplicateVersionID: RawEntityID? = nil
+            for versionID in point.state {
+                let index = raw.composites.firstIndex {
+                    $0.compositeID == mainID && $0.versionID == versionID
+                }
+                guard let index else { continue }
+                
+                if selectedCompositeIndex != nil {
+                    duplicateVersionID = versionID
+                    break
+                }
+                selectedCompositeIndex = index
+            }
+
+            guard let compositeIndex = selectedCompositeIndex else {
                 throw .design(.missingCurrentMainVersion(mainID))
             }
-            guard let compositeIndex = raw.composites.firstIndex(where: { $0.versionID == versionID }) else {
-                throw .design(.unknownCompositeVersion(versionID))
+            if let duplicateVersionID {
+                throw .item(.history, pointIndex, .duplicateCompositeSelection(duplicateVersionID))
             }
             let composite = raw.composites[compositeIndex]
             

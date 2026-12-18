@@ -148,16 +148,15 @@ import Testing
             "history": {
                 "head": 2,
                 "points": [
-                    {"id": 1, "sequence": 1, "state": [1, 101]},
-                    {"id": 2, "sequence": 2, "base": 1, "state": [1, 102]},
-                    {"id": 3, "sequence": 3, "base": 2, "state": [1, 103]}
+                    {"id": 1, "sequence": 1, "state": [101]},
+                    {"id": 2, "sequence": 2, "base": 1, "state": [102]},
+                    {"id": 3, "sequence": 3, "base": 2, "state": [103]}
                 ],
                 "redo": [3]
             }
         }
         """)
 
-        // RawEntityID-keyed state maps encode as alternating key/value arrays.
         let history = try #require(raw.history)
 
         #expect(history.head == .id(2))
@@ -166,9 +165,9 @@ import Testing
         #expect(history.points[0].base == nil)
         #expect(history.points[1].base == .id(1))
         #expect(history.points[2].base == .id(2))
-        #expect(history.points[0].state == [.id(1): .id(101)])
-        #expect(history.points[1].state == [.id(1): .id(102)])
-        #expect(history.points[2].state == [.id(1): .id(103)])
+        #expect(history.points[0].state == [.id(101)])
+        #expect(history.points[1].state == [.id(102)])
+        #expect(history.points[2].state == [.id(103)])
         #expect(history.redo == [.id(3)])
     }
 
@@ -233,6 +232,25 @@ import Testing
 
         #expect(throws: RawDesignReaderError.typeMismatch(
             "array", ["history", "points"]
+        )) {
+            try reader.read(data: data)
+        }
+    }
+
+    @Test func rejectsMalformedHistoryState() throws {
+        let data = Data("""
+        {
+            "format_version": "0.3.0",
+            "history": {
+                "points": [
+                    {"id": 1, "state": {"1": 101}}
+                ]
+            }
+        }
+        """.utf8)
+
+        #expect(throws: RawDesignReaderError.typeMismatch(
+            "array", ["history", "points", "Index 0", "state"]
         )) {
             try reader.read(data: data)
         }

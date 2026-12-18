@@ -153,7 +153,6 @@ import Testing
         }
         """)
 
-        let mainID = try #require(raw.roots["main"])
         let history = try #require(raw.history)
 
         #expect(history.points.count == 5)
@@ -165,8 +164,8 @@ import Testing
         #expect(history.points[2].base == history.points[1].id)
         #expect(history.points[3].base == history.points[2].id)
         #expect(history.points[4].base == history.points[3].id)
-        #expect(history.points.map { $0.state[mainID] } == [
-            .id(100), .id(110), .id(120), .id(130), .id(140)
+        #expect(history.points.map(\.state) == [
+            [.id(100)], [.id(110)], [.id(120)], [.id(130)], [.id(140)]
         ])
 
         let firstRedoID = try #require(history.points[3].id)

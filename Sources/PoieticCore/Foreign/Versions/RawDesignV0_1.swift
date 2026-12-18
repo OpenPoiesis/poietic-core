@@ -163,8 +163,7 @@ class RawDesignV0_1: Codable, RawDesignConvertible {
             $0.name == "redo" && $0.itemType == "frame"
         }?.ids ?? []
 
-        let history = RawHistory(legacyComposite: Self.MainCompositeID,
-                                 current: currentID,
+        let history = RawHistory(current: currentID,
                                  undo: undoList,
                                  redo: redoList)
         return history

@@ -268,7 +268,7 @@ struct RawHistoryPointV0_3: Codable {
     let id: RawEntityID?
     let sequence: Int?
     let base: RawEntityID?
-    let state: [RawEntityID:RawEntityID]
+    let state: [RawEntityID]
 
     init(fromRaw raw: RawHistoryPoint) {
         self.id = raw.id
@@ -279,7 +279,7 @@ struct RawHistoryPointV0_3: Codable {
     init(id: RawEntityID? = nil,
          sequence: Int? = nil,
          base: RawEntityID? = nil,
-         state: [RawEntityID : RawEntityID] = [:])
+         state: [RawEntityID] = [])
     {
         self.id = id
         self.sequence = sequence

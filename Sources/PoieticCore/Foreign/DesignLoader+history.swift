@@ -60,19 +60,14 @@ extension DesignLoader {
 
         for seed in resolved {
             var state: HistoryPoint.State = [:]
-            for (rawCompositeID, rawVersionID) in seed.raw.state {
-                guard let compositeID: CompositeID = identities[rawCompositeID],
-                      identities.compositeIDs.contains(compositeID)
-                else {
-                    throw .item(.history, seed.index, .unknownID(rawCompositeID))
-                }
+            for rawVersionID in seed.raw.state {
                 guard let versionID: CompositeVersionID = identities[rawVersionID],
-                      identities.versionToCompositeMap[versionID] == compositeID
+                      let compositeID = identities.versionToCompositeMap[versionID]
                 else {
                     throw .item(.history, seed.index, .unknownID(rawVersionID))
                 }
                 guard state[compositeID] == nil else {
-                    throw .item(.history, seed.index, .duplicateCompositeSelection(rawCompositeID))
+                    throw .item(.history, seed.index, .duplicateCompositeSelection(rawVersionID))
                 }
                 state[compositeID] = versionID
             }

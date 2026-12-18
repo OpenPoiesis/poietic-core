@@ -140,8 +140,7 @@ struct _MakeshiftPersistentDesign: Codable, RawDesignConvertible {
         let undoList = self.state.undoableFrames.map { RawEntityID.id($0) }
         let redoList = self.state.redoableFrames.map { RawEntityID.id($0) }
 
-        let history = RawHistory(legacyComposite: Self.MainCompositeID,
-                                 current: currentID,
+        let history = RawHistory(current: currentID,
                                  undo: undoList,
                                  redo: redoList)
         return history
