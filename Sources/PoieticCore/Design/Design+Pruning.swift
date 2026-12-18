@@ -16,7 +16,9 @@ extension Design {
         for versionID in Set(pruneIDs) {
             removeCompositeVersion(versionID)
         }
-
+        if self.versions(of: compositeID).isEmpty {
+            self.finalizeComposite(compositeID)
+        }
     }
 
     /// Remove versions of a composite, keeping just one.
@@ -53,14 +55,9 @@ extension Design {
         for version in versions {
             removeCompositeVersion(version.id)
         }
-        let removeKeys = _roots.compactMap {
-            if $0.value == compositeID { $0.key }
-            else { nil }
-        }
-        
-        for key in removeKeys {
-            _roots[key] = nil
-        }
+        let versionIDs = versions.map { $0.id }
+        _history.rewrite(pruning: compositeID, versions: versionIDs)
+        finalizeComposite(compositeID)
     }
     
     /// Remove composite version from the design – a surgery operation.
@@ -87,6 +84,18 @@ extension Design {
         if _composites.release(composite.compositeID) {
             identityManager.free(composite.compositeID)
         }
+    }
+    
+    internal func finalizeComposite(_ compositeID: CompositeID) {
+        let removeKeys = _roots.compactMap {
+            if $0.value == compositeID { $0.key }
+            else { nil }
+        }
+        
+        for key in removeKeys {
+            _roots[key] = nil
+        }
+
     }
     
     /// Release an object version.

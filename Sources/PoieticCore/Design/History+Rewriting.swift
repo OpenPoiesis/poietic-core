@@ -23,48 +23,89 @@ extension HistoryPoint {
 }
 
 extension History {
-    enum _PointChange {
-        case replace(CompositeVersionID)
-        case remove
-        case none
-    }
+    public func rewrite(pruning compositeID: CompositeID,
+                        versions pruneIDs: [CompositeVersionID])
+    {
+        guard !pruneIDs.isEmpty else { return }
 
-    public func rewrite(pruning compositeID: CompositeID, versions pruneIDs: [CompositeVersionID]) {
-        var edits: [(HistoryPoint, _PointChange)] = []
-        
+        let pruneSet = Set(pruneIDs)
+
+        // 1. Rewrite states, and remember which points became empty because of
+        //    this prune.
+        var rewritten: [HistoryPointID: HistoryPoint] = [:]
+        var emptied: Set<HistoryPointID> = []
+
         for point in self.points {
-            guard let versionID = point.state[compositeID],
-                  pruneIDs.contains(versionID)
+            guard let selected = point.state[compositeID],
+                  pruneSet.contains(selected)
             else {
-                edits.append((point, .none))
+                rewritten[point.id] = point
                 continue
             }
+
             let ancestor = nearestAncestor(from: point.id,
                                            with: compositeID,
                                            notIn: pruneIDs)
-            let change: _PointChange
-            if let replacementVersionID = ancestor?.state[compositeID] {
-                change = .replace(replacementVersionID)
+
+            let edited: HistoryPoint
+            if let fallback = ancestor?.state[compositeID] {
+                edited = point.edited(replacing: [compositeID: fallback], removing: [])
             }
             else {
-                change = .remove
+                edited = point.edited(replacing: [:], removing: [compositeID])
             }
-            edits.append((point, change))
-        }
-        
-        var newPoints: [HistoryPointID:HistoryPoint] = [:]
-        for (point, change) in edits {
-            switch change {
-            case .none:
-                newPoints[point.id] = point
-            case .replace(let versionID): break
-                let newPoint = point.edited(replacing: [compositeID:versionID], removing: [])
-                newPoints[newPoint.id] = newPoint
-            case .remove:
-                let newPoint = point.edited(replacing: [:], removing: [compositeID])
-                newPoints[newPoint.id] = newPoint
+
+            rewritten[point.id] = edited
+
+            if !point.state.isEmpty && edited.state.isEmpty {
+                emptied.insert(point.id)
             }
         }
+
+        // 2. The head is a cursor.
+        // An empty head means "no current state" and is kept.
+        // Other points emptied by this operation are removed.
+        var survivors: Set<HistoryPointID> = Set(rewritten.keys)
+        survivors.subtract(emptied)
+        if let headID {
+            survivors.insert(headID)
+        }
+
+        // 3. Repairing base references of surviving points.
+        var newPoints: [HistoryPointID: HistoryPoint] = [:]
+        for (pointID, point) in rewritten {
+            guard survivors.contains(pointID) else { continue }
+
+            let baseID = nearestBase(of: pointID, among: survivors)
+            newPoints[pointID] = HistoryPoint(base: baseID,
+                                              id: point.id,
+                                              sequence: point.sequence,
+                                              state: point.state)
+        }
+
         self._points = newPoints
+        self.redoPoints.removeAll { !survivors.contains($0) }
     }
+
+    /// Nearest point in the old base chain that is in `survivors`.
+    private func nearestBase(of pointID: HistoryPointID,
+                             among survivors: Set<HistoryPointID>) -> HistoryPointID?
+    {
+        guard let point = _points[pointID] else {
+            preconditionFailure("Missing history point \(pointID)")
+        }
+
+        var baseID = point.base
+        while let id = baseID {
+            if survivors.contains(id) {
+                return id
+            }
+            guard let base = _points[id] else {
+                preconditionFailure("Missing base history point \(id)")
+            }
+            baseID = base.base
+        }
+        return nil
+    }
+
 }
