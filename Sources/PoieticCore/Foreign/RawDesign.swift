@@ -8,8 +8,10 @@
 protocol RawDesignConvertible {
     /// Convert this version-specific representation to a raw design.
     func asRawDesign() -> RawDesign
-    
-    /// Create a version-specific representation from a raw design.
+}
+
+protocol RawDesignWriteable {
+    /// Create a version-specific representation from a raw design for writing.
     init(rawDesign: RawDesign)
 }
 
@@ -26,7 +28,7 @@ public enum RawEntityID:
     CustomDebugStringConvertible
 {
     /// Native Object ID representation
-    case id(DesignEntityID)
+    case id(PersistentID)
     /// Representation as an integer.
     ///
     /// Known applications that use integer representation:
@@ -39,11 +41,11 @@ public enum RawEntityID:
     ///
     case string(String)
     
-    public func designEntityID() -> DesignEntityID? {
+    public func designEntityID() -> PersistentID? {
         switch self {
         case .id(let value): value
-        case .int(let value): DesignEntityID(intValue: UInt64(bitPattern: value))
-        case .string(let value): DesignEntityID(value)
+        case .int(let value): PersistentID(intValue: UInt64(bitPattern: value))
+        case .string(let value): PersistentID(value)
         }
     }
     
@@ -64,7 +66,7 @@ public enum RawEntityID:
     }
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
-        if let value = try? container.decode(DesignEntityID.self) {
+        if let value = try? container.decode(PersistentID.self) {
             self = .id(value)
         }
         else if let value = try? container.decode(String.self) {
@@ -85,7 +87,7 @@ public enum RawEntityID:
     }
 }
 
-extension DesignEntityID {
+extension PersistentID {
     init?(_ raw: RawEntityID) {
         switch raw {
         case let .id(value):
@@ -104,6 +106,7 @@ extension DesignEntityID {
 /// Raw design does not have to conform to metamodel. The structural integrity is not guaranteed
 /// neither checked.
 ///
+/// - Note: The interchange types in this file use the legacy vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class RawDesign {
     /// Name of the metamodel the raw design represents.
     ///
@@ -114,7 +117,7 @@ public class RawDesign {
     /// When metamodel name is not provided, application should expect the metamodel name to be
     /// as expected by the application. Same for a special metamodel name `"default"`.
     ///
-    public var metamodelName: String? = nil
+    public let metamodelName: String?
 
     /// Version of the metamodel within the raw design.
     ///
@@ -125,93 +128,62 @@ public class RawDesign {
     /// When metamodel version is not provided, application should expect the metamodel version to be
     /// as expected by the application. Guessing a version is considered an act of optional kindness.
     ///
-    public var metamodelVersion: SemanticVersion? = nil
+    public let metamodelVersion: SemanticVersion?
 
     /// List of snapshots contained in the raw design.
     ///
     /// Snapshots are expected to be used by the planes. Any snapshot not used by a plane within the
     /// raw design should be discarded during loading process.
     ///
-    public var snapshots: [RawSnapshot] = []
+    public let objects: [RawObject]
 
     /// List of planes.
     ///
-    public var planes: [RawPlane] = []
+    public let composites: [RawComposite]
+    public let history: RawHistory?
+    public let roots: [String:RawEntityID]
 
-    /// References to metamodel entities created by an user, typically through an application.
+    /// Return whether a raw history has no points, head or redo entries.
     ///
-    /// For example, ``Design/namedPlanes`` are stored here as named references of type `"plane"`.
-    ///
-    public var userReferences: [RawNamedReference] = []
-
-    /// Named lists of references created by an user, typically through an application.
-    ///
-    /// This is for future extensions and uses. Currently it is ignored and exists for parity
-    /// with ``systemLists``.
-    ///
-    public var userLists: [RawNamedList] = []
-
-    /// References to metamodel entities created and managed by the system.
-    ///
-    /// Currently known and used system references:
-    ///
-    /// | Name | Type | Description |
-    /// | ---- | ---- | ----------- |
-    /// | `current_plane` |  `plane` | ID of current plane (see ``Design/currentPlaneID``) |
-    /// | `application_settings` | `plane` | ID of plane containing application settings. A non-versioned plane. |
-    public var systemReferences: [RawNamedReference] = []
-
-    /// Named lists of references created by and managed by the system.
-    ///
-    /// | Name | Item Type | Description |
-    /// | ---- | --------- | ----------- |
-    /// | `undo` | `plane` | List of undoable planes. See ``Design/undoList`` |
-    /// | `redo` | `plane` | List of re-doable planes. See ``Design/redoList`` |
-    ///
-    public var systemLists: [RawNamedList] = []
+    public var isHistoryEmpty: Bool {
+        return history?.isEmpty ?? true
+    }
     
     /// Create a new raw design.
     public init(metamodelName: String? = nil,
-                  metamodelVersion: SemanticVersion? = nil,
-                  snapshots: [RawSnapshot] = [],
-                  planes: [RawPlane] = [],
-                  userReferences: [RawNamedReference] = [],
-                  userLists: [RawNamedList] = [],
-                  systemReferences: [RawNamedReference] = [],
-                  systemLists: [RawNamedList] = []) {
+                metamodelVersion: SemanticVersion? = nil,
+                objects: [RawObject] = [],
+                composites: [RawComposite] = [],
+                history: RawHistory? = nil,
+                roots: [String:RawEntityID] = [:]) {
         self.metamodelName = metamodelName
         self.metamodelVersion = metamodelVersion
-        self.snapshots = snapshots
-        self.planes = planes
-        self.userReferences = userReferences
-        self.userLists = userLists
-        self.systemReferences = systemReferences
-        self.systemLists = systemLists
+        self.objects = objects
+        self.composites = composites
+        self.history = history
+        self.roots = roots
     }
     
-    var currentPlaneID: RawEntityID? {
-        return systemReferences.first { $0.name == "current_plane" }.map { $0.id }
-    }
-    
-    func first(snapshotWithID id: RawEntityID) -> RawSnapshot? {
-        return snapshots.first { $0.snapshotID == id }
-    }
+//    func first(snapshotWithID id: RawEntityID) -> RawObject? {
+//        return objects.first { $0.versionID == id }
+//    }
 }
 
 public struct RawTopology: Equatable {
-    public var type: String? = nil
-    public var references: [RawEntityID] = []
+    public let type: String?
+    public let references: [RawEntityID]
 
     public init(_ topology: Topology) {
         switch topology {
-        case .unstructured: self.type = "unstructured"
-        case .node: self.type = "node"
+        case .unstructured:
+            self.type = "unstructured"
+            self.references = []
+        case .node:
+            self.type = "node"
+            self.references = []
         case .edge(let origin, let target):
             self.type = "edge"
             self.references = [.id(origin), .id(target)]
-        case .orderedSet(let owner, let items):
-            self.type = "ordered_set"
-            self.references = [.id(owner)] + items.map { .id($0) }
         }
     }
     public init(_ type: String? = nil, references: [RawEntityID] = []) {
@@ -232,19 +204,19 @@ public struct RawTopology: Equatable {
 /// has to have referential integrity with other snapshots within any other raw structure, unless
 /// needed to be loaded.
 ///
-public class RawSnapshot: CustomDebugStringConvertible {
+public class RawObject: CustomDebugStringConvertible {
     
     /// Name of object type.
     ///
     /// Used to look-up object type in a metamodel ``Metamodel/objectType(name:)``.
     ///
-    public var typeName: String?
+    public let typeName: String?
     
     /// Raw representation of snapshot ID.
     ///
     /// If not provided, it will be typically generated.
     ///
-    public var snapshotID: RawEntityID?
+    public let versionID: RawEntityID?
 
     /// Raw representation of snapshot ID.
     ///
@@ -254,32 +226,32 @@ public class RawSnapshot: CustomDebugStringConvertible {
     /// loader, if the ID is a string and if the attributes do not contain `name` key,
     /// then the string ID value will be also used as the `name` attribute.
     ///
-    public var objectID: RawEntityID?
+    public let objectID: RawEntityID?
     
     /// Raw topology representation.
     ///
     /// - Note: When raw snapshot is encoded, then the `edge` topology type will result in two
     ///   additional keys `origin` and `target` that are part of the raw topology references.
     ///
-    public var topology: RawTopology
+    public let topology: RawTopology
     // Must be ObjectID convertible
 
     /// Dictionary of object attributes.
     ///
     /// See also note about `name` in the ``objectID`` property description.
     ///
-    public var attributes: [String:Variant]
+    public let attributes: [String:Variant]
     
     /// Create a new raw snapshot.
     ///
     public init(typeName: String? = nil,
-                snapshotID: RawEntityID? = nil,
+                versionID: RawEntityID? = nil,
                 objectID: RawEntityID? = nil,
                 topology: RawTopology = RawTopology(nil, references: []),
                 attributes: [String:Variant] = [:])
     {
         self.typeName = typeName
-        self.snapshotID = snapshotID
+        self.versionID = versionID
         self.objectID = objectID
         self.topology = topology
         self.attributes = attributes
@@ -287,17 +259,16 @@ public class RawSnapshot: CustomDebugStringConvertible {
 
     public var debugDescription: String {
         let typeName = self.typeName ?? "(no type)"
-        let snapshotID = self.snapshotID ?? .string("(no snapshot ID)")
-        let objectID = self.snapshotID ?? .string("(no object ID)")
-        let parent = self.snapshotID ?? .string("(no parent ID)")
-        return "RawSnapshot(typeName: \(typeName), snapshotID: \(snapshotID), objectID: \(objectID), topology: \(topology), parent: \(parent), attributes: \(attributes)"
+        let versionID = self.versionID ?? .string("(no snapshot ID)")
+        let objectID = self.objectID ?? .string("(no object ID)")
+        return "RawSnapshot(typeName: \(typeName), versionID: \(versionID), objectID: \(objectID), topology: \(topology), attributes: \(attributes)"
     }
     
     /// Create a raw snapshot from a design object.
     ///
-    public init(_ snapshot: ObjectSnapshot) {
+    public init(_ snapshot: ObjectVersion) {
         self.typeName = snapshot.type.name
-        self.snapshotID = .id(snapshot.snapshotID)
+        self.versionID = .id(snapshot.versionID)
         self.objectID = .id(snapshot.objectID)
         self.attributes = snapshot.attributes
         switch snapshot.topology {
@@ -307,9 +278,6 @@ public class RawSnapshot: CustomDebugStringConvertible {
             self.topology = RawTopology("node")
         case let .edge(origin, target):
             self.topology = RawTopology("edge", references: [.id(origin), .id(target)])
-        case let .orderedSet(owner, ids):
-            let allRefs: [RawEntityID] = [.id(owner)] + ids.map { .id($0) }
-            self.topology = RawTopology("edge", references: allRefs)
         }
     }
 
@@ -318,15 +286,19 @@ public class RawSnapshot: CustomDebugStringConvertible {
     }
 }
 
-public class RawPlane {
-    public var id: RawEntityID? = nil
-    public var snapshots: [RawEntityID] = []
-    public init(id: RawEntityID? = nil, snapshots: [RawEntityID] = []) {
-        self.id = id
-        self.snapshots = snapshots
+public class RawComposite {
+    // TODO: Add parent/original
+    public let versionID: RawEntityID?
+    public let compositeID: RawEntityID?
+    public let members: [RawEntityID]
+    public init(versionID: RawEntityID? = nil, compositeID:  RawEntityID? = nil, members: [RawEntityID] = []) {
+        self.versionID = versionID
+        self.compositeID = compositeID
+        self.members = members
     }
 }
 
+@available(*, deprecated, message: "Dropped in v0.3 and later")
 public struct RawNamedReference: Equatable {
     public let name: String
     /// Known types: `plane`, `object`
@@ -340,6 +312,7 @@ public struct RawNamedReference: Equatable {
     }
 }
 
+@available(*, deprecated, message: "Dropped in v0.3 and later")
 public struct RawNamedList: Equatable {
     public let name: String
     /// Known types: `plane`
@@ -353,3 +326,98 @@ public struct RawNamedList: Equatable {
     }
 }
 
+// MARK: - History
+
+
+public struct RawHistory: Equatable {
+    static let LegacyIDPrefix = "%history_point_"
+    static let LegacyHeadID = RawEntityID.string("%history_head")
+
+    public let points: [RawHistoryPoint]
+    public let head: RawEntityID?
+    public let redo: [RawEntityID]
+
+    public var isEmpty : Bool {
+        return points.isEmpty && head == nil && redo.isEmpty
+    }
+
+    init(_ history: History) {
+        self.head = history.head.map { RawEntityID.id($0.id) }
+        self.redo = history.redoPoints.map { RawEntityID.id($0) }
+        self.points = history.points.map { RawHistoryPoint($0) }
+    }
+    
+    init(current: RawEntityID,
+         undo: [RawEntityID],
+         redo: [RawEntityID])
+    {
+        var sequence: Int = 1
+        var points: [RawHistoryPoint] = []
+        var historyRedo: [RawEntityID] = []
+        var previousPointID: RawEntityID? = nil
+
+        for id in undo {
+            let pointID = RawEntityID.string(Self.LegacyIDPrefix + String(sequence))
+            let point = RawHistoryPoint(id: pointID,
+                                        sequence: sequence,
+                                        base: previousPointID,
+                                        state: [id])
+            points.append(point)
+            previousPointID = pointID
+            sequence += 1
+        }
+        
+        let point = RawHistoryPoint(id: Self.LegacyHeadID,
+                                    sequence: sequence,
+                                    base: previousPointID,
+                                    state: [current])
+        points.append(point)
+        previousPointID = Self.LegacyHeadID
+        sequence += 1
+        for id in redo {
+            let pointID = RawEntityID.string(Self.LegacyIDPrefix + String(sequence))
+            let point = RawHistoryPoint(id: pointID,
+                                        sequence: sequence,
+                                        base: previousPointID,
+                                        state: [id])
+            points.append(point)
+            historyRedo.append(pointID)
+            previousPointID = pointID
+            sequence += 1
+        }
+
+        self.points = points
+        self.head = Self.LegacyHeadID
+        self.redo = historyRedo
+        
+    }
+    public init(points: [RawHistoryPoint] = [], head: RawEntityID? = nil, redo: [RawEntityID]) {
+        self.points = points
+        self.head = head
+        self.redo = redo
+    }
+}
+
+public struct RawHistoryPoint: Equatable {
+    public let id: RawEntityID?
+    public let sequence: Int?
+    public let base: RawEntityID?
+    public var state: [RawEntityID]
+
+    public init(_ point: HistoryPoint) {
+        self.id = .id(point.id)
+        self.sequence = point.sequence
+        self.base = point.base.map { .id($0) }
+
+        self.state = point.state
+            .sorted { $0.key.rawValue < $1.key.rawValue }
+            .map { .id($0.value) }
+    }
+    
+    public init(id: RawEntityID? = nil, sequence: Int? = nil, base: RawEntityID? = nil, state: [RawEntityID] = []) {
+        self.id = id
+        self.sequence = sequence
+        self.base = base
+        self.state = state
+    }
+}

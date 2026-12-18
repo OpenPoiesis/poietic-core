@@ -29,9 +29,9 @@ struct TestIdentityManager {
     @Test func testType() async throws {
         let idman = IdentityManager()
         idman.reserve(ObjectID(10), type: .object)
-        idman.use(new: ObjectSnapshotID(20), type: .objectSnapshot)
+        idman.use(new: ObjectVersionID(20), type: .objectVersion)
         #expect(idman.type(ObjectID(10)) == .object)
-        #expect(idman.type(ObjectID(20)) == .objectSnapshot)
+        #expect(idman.type(ObjectID(20)) == .objectVersion)
     }
     @Test func useRemovesReservation() async throws {
         let idman = IdentityManager()
@@ -52,9 +52,9 @@ struct TestIdentityManager {
         idman.reserve(ObjectID(10), type: .object)
         idman.use(new: ObjectID(20), type: .object)
         #expect(idman.reserveIfNeeded(ObjectID(10), type: .object) == true)
-        #expect(idman.reserveIfNeeded(ObjectSnapshotID(10), type: .objectSnapshot) == false)
+        #expect(idman.reserveIfNeeded(ObjectVersionID(10), type: .objectVersion) == false)
         #expect(idman.reserveIfNeeded(ObjectID(20), type: .object) == true)
-        #expect(idman.reserveIfNeeded(ObjectSnapshotID(20), type: .objectSnapshot) == false)
+        #expect(idman.reserveIfNeeded(ObjectVersionID(20), type: .objectVersion) == false)
     }
 }
 

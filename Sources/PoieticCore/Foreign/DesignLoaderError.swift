@@ -46,27 +46,22 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
     }
     
     public enum CollectionType: Sendable, Equatable, CustomStringConvertible {
-        case objectSnapshots
-        case planes
-        case userReferences
-        case userLists
-        case systemReferences
-        case systemLists
+        case objects
+        case composites
+        case history
         
         public var description: String {
              switch self {
-             case .objectSnapshots: "object snapshots"
-             case .planes: "planes"
-             case .userLists: "user lists"
-             case .userReferences: "user references"
-             case .systemLists: "system lists"
-             case .systemReferences: "system references"
+             case .objects: "object versions"
+             case .composites: "composite versions"
+             case .history: "history points"
              }
         }
     }
 
     // TODO: Do we still need this?
     public enum CollectionError: Error, Equatable, Sendable, CustomStringConvertible {
+        
         public var description: String {
             "unknown error"
         }
@@ -79,23 +74,27 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         
         // Identity
         /// Unable to reserve requested foreign ID as given type.
-        case reservationConflict(DesignEntityType, RawEntityID)
+        case reservationConflict(IdentityKind, RawEntityID)
         case duplicateForeignID(RawEntityID)
         
         // Snapshot-specific
         case missingObjectType
         case unknownObjectType(String)
-        case invalidStructuralType
-        case structuralTypeMismatch(TopologyType)
+        case invalidTopologyType
+        case topologyTypeMismatch(TopologyType)
         
         // Plane-specific
-        case unknownSnapshotID(RawEntityID)
+        case unknownObjectVersionID(RawEntityID)
         case duplicateObject(Int) // Index of object within plane/batch
         case brokenStructuralIntegrity(StructuralIntegrityError)
 
         // Other
         case duplicateName(String)
-        
+        case duplicateSequence(Int)
+        case duplicateCompositeSelection(RawEntityID)
+        case unknownBaseHistoryPoint(RawEntityID)
+        case baseHistoryPointNotEarlier(RawEntityID)
+
         public var description: String {
             switch self {
             case let .unknownEntityType(type): "Unknown design entity type '\(type)'"
@@ -108,15 +107,20 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             // Snapshot-specific
             case .missingObjectType: "Missing object type name"
             case let .unknownObjectType(type): "Unknown object type '\(type)'"
-            case .invalidStructuralType: "Invalid structural type"
-            case let .structuralTypeMismatch(type): "Structural type mismatch for type '\(type)'"
+            case .invalidTopologyType: "Invalid topology type"
+            case let .topologyTypeMismatch(type): "Topology type mismatch for type '\(type)'"
 
             // Plane-specific
-            case let .unknownSnapshotID(id): "Unknown snapshot ID '\(id)'"
+            case let .unknownObjectVersionID(id): "Unknown snapshot ID '\(id)'"
             case let .duplicateObject(id): "Duplicate object at index \(id)"
             case let .brokenStructuralIntegrity(error): "Broken structural integrity: \(error)"
 
             case let .duplicateName(name): "Duplicate name '\(name)'"
+                
+            case let .duplicateSequence(seq): "Duplicate sequence number \(seq)"
+            case let .duplicateCompositeSelection(id): "Duplicate composite selection for version '\(id)'"
+            case let .unknownBaseHistoryPoint(id): "Unknown base history point \(id)"
+            case let .baseHistoryPointNotEarlier(id): "Base history point \(id) is not earlier than its dependent point"
             }
         }
         
@@ -132,15 +136,19 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             // Snapshot-specific
             case .missingObjectType: "Provide a correct object type name according to the metamodel the design conforms to"
             case .unknownObjectType(_): "Check design metamodel for available object types"
-            case .invalidStructuralType,
-                 .structuralTypeMismatch(_):  "Check foreign/raw design format documentation"
+            case .invalidTopologyType,
+                 .topologyTypeMismatch(_):  "Check foreign/raw design format documentation"
 
             // Plane-specific
-            case .unknownSnapshotID(_): "Make sure all references are valid within the loaded raw design/snapshots"
+            case .unknownObjectVersionID(_): "Make sure all references are valid within the loaded raw design/snapshots"
             case .duplicateObject(_): "Object ID must be unique in a plane or a loading batch"
             case .brokenStructuralIntegrity(_): "The loaded batch is either of a different version, different metamodel or it is corrupted"
 
             case .duplicateName(_): nil
+            case .duplicateSequence(_): nil
+            case .duplicateCompositeSelection(_): nil
+            case .unknownBaseHistoryPoint(_): nil
+            case .baseHistoryPointNotEarlier(_): "A history point's base must refer to an earlier point"
             }
         }
 
@@ -150,17 +158,43 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
     public enum DesignError: Error, Equatable, Sendable, CustomStringConvertible {
         case missingCurrentPlane
         case namedReferenceTypeMismatch(String)
-        case unknownPlaneID(RawEntityID)
-        
+        case unknownCompositeVersion(RawEntityID)
+        case unknownHistoryHead(RawEntityID)
+        case missingHistoryHead
+        case missingHistory
+        case missingMainRoot
+        case missingCurrentMainVersion(RawEntityID)
+        case unknownRedoPoint(RawEntityID)
+        case unknownRoot(String, RawEntityID)
+        case contentOnlyWithRootsOrHistory
+
         public var description: String {
             switch self {
             case .missingCurrentPlane: "Current plane property is not specified in the raw design"
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
-            case .unknownPlaneID(let id): "Unknown plane ID '\(id)'"
+            case .unknownCompositeVersion(let id): "Unknown composite version '\(id)'"
+            case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"
+            case .contentOnlyWithRootsOrHistory: "Content-only raw design has roots or history without composite versions"
+            case .unknownHistoryHead(let id): "Unknown history head \(id)"
+            case .missingHistoryHead: "Missing history head"
+            case .missingHistory: "Missing history"
+            case .missingMainRoot: "Missing main root"
+            case .missingCurrentMainVersion(let id): "History head does not select a current version of main composite '\(id)'"
+            case .unknownRedoPoint(let id): "Unknown redo point \(id)"
             }
         }
         
-        public var hint:String? { nil }
+        public var hint:String? {
+            switch self {
+            case .missingHistoryHead: "Non-empty history requires a head"
+            case .contentOnlyWithRootsOrHistory: "Remove roots and history from a content-only raw design"
+            case .missingHistory: "Provide history with a head that selects the current versions"
+            case .missingMainRoot: "Add a 'main' root or import a fragment without composite versions"
+            case .missingCurrentMainVersion(_): "The state of the head history point must select a version of the main composite"
+            default: nil
+            }
+            
+        }
 
     }
 }

@@ -4,6 +4,7 @@
 //
 //  Created by Stefan Urbanek on 19/06/2023.
 //
+import Testing
 
 @testable import PoieticCore
 
@@ -46,11 +47,6 @@ enum TestDomain {
         static let TestEdge = ObjectType(
             name: "TestEdge",
             topologyType: .edge,
-            traits: []
-        )
-        static let TestOrder = ObjectType(
-            name: "TestOrder",
-            topologyType: .orderedSet,
             traits: []
         )
         static let NoDefaultText = ObjectType(
@@ -119,7 +115,6 @@ enum TestDomain {
             Types.TestUnstructured,
             Types.TestNode,
             Types.TestEdge,
-            Types.TestOrder,
 
             Types.NoDefaultText,
             Types.DefaultText,
@@ -158,7 +153,7 @@ enum TestDomain {
 }
 
 
-// Test component for RuntimeFrame tests
+// Test component for runtime tests
 struct TestComponent: Component, Equatable {
     var text: String
 
@@ -167,7 +162,7 @@ struct TestComponent: Component, Equatable {
     }
 }
 
-// Test component for RuntimeFrame tests
+// Test component for runtime tests
 struct IntegerComponent: Component, Equatable {
     var value: Int
 
@@ -177,9 +172,20 @@ struct IntegerComponent: Component, Equatable {
 }
 
 
-extension DesignEntityID: ExpressibleByIntegerLiteral {
+extension PersistentID: ExpressibleByIntegerLiteral {
     public typealias IntegerLiteralType = UInt64
     public init(integerLiteral value: Self.IntegerLiteralType) {
         self.init(intValue: value)
+    }
+}
+
+enum TestSupport {
+    /// Test helper: create a new composite and commit its empty first version.
+    @discardableResult
+    static func commitNewEmptyComposite(in design: Design) throws -> CompositeVersion {
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+        return try #require(design.compositeVersion(draft.id))
     }
 }

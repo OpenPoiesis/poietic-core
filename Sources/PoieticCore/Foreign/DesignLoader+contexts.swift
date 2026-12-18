@@ -6,96 +6,101 @@
 //
 
 extension DesignLoader {
-    /// Stage 1 context: Validated raw design.
-    ///
-    /// Used as input for validation.
-    ///
-    /// Next stage: ``ReservationContext``.
-    ///
-    struct ValidationResolution {
-        // TODO: Include translated object types for named references and lists
-        let identityManager: IdentityManager
-        /// Validated raw snapshots, no duplicate IDs.
-        let rawSnapshots: [RawSnapshot]
-        /// Validated raw planes, no duplicate IDs.
-        let rawPlanes: [RawPlane]
-//        let unavailableIDs: Set<EntityID.RawValue>
-
-        internal init(identityManager: IdentityManager,
-                      rawSnapshots: [RawSnapshot] = [],
-                      rawPlanes: [RawPlane] = []) {
-            self.identityManager = identityManager
-            self.rawSnapshots = rawSnapshots
-            self.rawPlanes = rawPlanes
-        }
-    }
-  
     /// Context used during identity reservation.
     ///
     /// Result will be finalised as ``IdentityResolution``.
     ///
     struct ReservationContext {
-        let unavailableIDs: Set<DesignEntityID>
+        let unavailableIDs: Set<PersistentID>
         /// All reserved IDs regardless of their type. This collection is used to accept or release
         /// the reservations.
         ///
-        var reserved: [DesignEntityID] = []
+        var reserved: [PersistentID] = []
         
         /// Mapping between raw model references and their actual identities.
         ///
-        var rawIDMap: [RawEntityID:DesignEntityID] = [:]
+        var rawIDMap: [RawEntityID:PersistentID] = [:]
     }
     
+    enum IdentityUniqueness {
+        case unique   // one raw item owns this identity
+        case shared   // many raw items may name the same identity
+    }
+    struct IdentityCollection {
+        let kind: IdentityKind
+        let uniqueness: IdentityUniqueness
+        let collection: DesignLoaderError.CollectionType
+        let rawIDs: [RawEntityID?]
+        
+    }
+    
+    struct ObjectIdentity {
+        let versionID: ObjectVersionID
+        let objectID: ObjectID
+    }
+
+    struct CompositeIdentity {
+        let versionID: CompositeVersionID
+        let compositeID: CompositeID
+    }
+
     /// Gathered and reserved identities that will be used through the loading process.
     ///
     class IdentityResolution {
+        static let MainRootName = "main"
         /// All reserved IDs regardless of their type. This collection is used to accept or release
         /// the reservations.
         ///
-        let reserved: [DesignEntityID]
+        let reserved: [PersistentID]
+        
         /// Mapping between raw model references and their actual identities.
         ///
-        let rawIDMap: [RawEntityID:DesignEntityID]
-        /// Reserved identities for raw planes.
-        ///
-        /// The items correspond to ``ValidatedLoadingContext/rawPlanes``.
-        ///
-        let planeIDs: [PlaneID]
+        let rawIDMap: [RawEntityID:PersistentID]
+        
+        let compositeIdentities: [CompositeIdentity]
+        let objectIdentities: [ObjectIdentity]
+        let historyPointIDs: [HistoryPointID]
 
-        /// Reserved identities for all snapshots to be loaded.
-        ///
-        /// The items correspond to ``ValidatedLoadingContext/rawSnapshots``.
-        ///
-        let snapshotIDs: [ObjectSnapshotID]
-        
-        /// Reserved object identities of object snapshots.
-        ///
-        /// The items correspond to ``snapshotIDs``
-        ///
-        let objectIDs: [ObjectID]
-        
+        // Caches/computed
         /// Mapping between snapshot ID and its index in the list of snapshots.
         ///
         /// This is used for plane content resolution and for error reporting.
         ///
-        let snapshotIndex: [ObjectSnapshotID:Int]
+        let versionToObjectMap: [ObjectVersionID:ObjectID]
+        let versionToCompositeMap: [CompositeVersionID:CompositeID]
+        let compositeIDs: Set<CompositeID>
 
-        internal init(reserved: [DesignEntityID],
-                      rawIDMap: [RawEntityID : DesignEntityID],
-                      planeIDs: [PlaneID],
-                      snapshotIDs: [ObjectSnapshotID],
-                      objectIDs: [ObjectID],
-                      snapshotIndex: [ObjectSnapshotID : Int])
+        internal init(reserved: [PersistentID],
+                      rawIDMap: [RawEntityID : PersistentID],
+                      compositeIdentities: [CompositeIdentity],
+                      objectIdentities: [ObjectIdentity],
+                      historyPointIDs: [HistoryPointID])
         {
             self.reserved = reserved
             self.rawIDMap = rawIDMap
-            self.planeIDs = planeIDs
-            self.snapshotIDs = snapshotIDs
-            self.objectIDs = objectIDs
-            self.snapshotIndex = snapshotIndex
+            self.compositeIdentities = compositeIdentities
+            self.objectIdentities = objectIdentities
+            self.historyPointIDs = historyPointIDs
+
+            var objMap: [ObjectVersionID:ObjectID] = [:]
+            for identity in objectIdentities {
+                assert(objMap[identity.versionID] == nil, "Duplicate object version ID \(identity.versionID)")
+                objMap[identity.versionID] = identity.objectID
+            }
+            self.versionToObjectMap = objMap
+
+            var compIDs: Set<CompositeID> = Set()
+            var compMap: [CompositeVersionID:CompositeID] = [:]
+            for identity in compositeIdentities {
+                assert(compMap[identity.versionID] == nil, "Duplicate composite version ID \(identity.versionID)")
+                compMap[identity.versionID] = identity.compositeID
+                compIDs.insert(identity.compositeID)
+            }
+            self.versionToCompositeMap = compMap
+            self.compositeIDs = compIDs
         }
 
-        subscript(foreignID: RawEntityID) -> DesignEntityID? {
+        subscript(foreignID: RawEntityID) -> PersistentID? {
             return rawIDMap[foreignID]
         }
     }
@@ -108,13 +113,13 @@ extension DesignLoader {
     ///   will be used as an attribute `name`, if it is not provided explicitly. This is a backward
     ///   compatibility feature that will be removed in the future.
     ///
-    class ResolvedObjectSnapshot {
+    class ResolvedObjectVersion {
         /// Final object snapshot ID.
         ///
         /// If the phase is `Phase/empty` then the property contains an ID that is being requested.
         /// Actual reserved ID will depend on the identity strategy.
         ///
-        let snapshotID: ObjectSnapshotID
+        let versionID: ObjectVersionID
         /// Requested or reserved object ID.
         ///
         /// If the phase is `Phase/empty` then the property contains an ID that is being requested.
@@ -124,54 +129,48 @@ extension DesignLoader {
         
         let typeName: String
         
-        let structureType: TopologyType?
-        let structureReferences: [ObjectID]
+        let topologyType: TopologyType?
+        let topologyReferences: [ObjectID]
         
         let attributes: [String:Variant]?
         
-        internal init(snapshotID: ObjectSnapshotID,
+        internal init(snapshotID: ObjectVersionID,
                       objectID: ObjectID,
                       typeName: String,
-                      structuralType: TopologyType?,
-                      structureReferences: [ObjectID] = [],
+                      topologyType: TopologyType?,
+                      topologyReferences: [ObjectID] = [],
                       attributes: [String:Variant]? = nil) {
-            self.snapshotID = snapshotID
+            self.versionID = snapshotID
             self.objectID = objectID
             self.typeName = typeName
-            self.structureType = structuralType
-            self.structureReferences = structureReferences
+            self.topologyType = topologyType
+            self.topologyReferences = topologyReferences
             self.attributes = attributes
         }
     }
     
     /// Plane with assigned object snapshot IDs, so that the plane can be constructed.
     ///
-    struct ResolvedPlane {
-        let planeID: PlaneID
-        let snapshots: [ObjectSnapshotID]
+    struct ResolvedComposite {
+        let compositeID: CompositeID
+        let versionID: CompositeVersionID
+        let members: [ObjectVersionID]
     }
     
-    struct PlaneResolution {
-        let planes: [ResolvedPlane]
+    struct CompositeResolution {
+        let composites: [ResolvedComposite]
     }
     
     /// All snapshots in the loading batch (from raw design or list of raw snapshots) that have
     /// all references resolved.
     ///
-    struct SnapshotResolution {
-        let objectSnapshots: [ResolvedObjectSnapshot]
+    struct ObjectResolution {
+        let objects: [ResolvedObjectVersion]
         let identities: IdentityResolution
-        
-        subscript(id: ObjectSnapshotID) -> ResolvedObjectSnapshot? {
-            guard let index = identities.snapshotIndex[id] else { return nil }
-            return objectSnapshots[index]
-        }
-    }
-
-    struct ResolvedNamedReferences {
-        let systemLists: [String:NamedReferenceList]
-        let systemReferences: [String:NamedReference]
-        let userLists: [String:NamedReferenceList]
-        let userReferences: [String:NamedReference]
+//        
+//        subscript(id: ObjectVersionID) -> ResolvedObjectVersion? {
+//            guard let index = identities.versionToObjectMap[id] else { return nil }
+//            return objects[index]
+//        }
     }
 }

@@ -10,6 +10,7 @@
 //       We also do not want to introduce additional library dependencies (yet).
 
 class RawDesignV0_1: Codable, RawDesignConvertible {
+    static let MainCompositeID = RawEntityID.string("%main")
     let metamodelName: String?
     let metamodelVersion: SemanticVersion?
     let snapshots: [RawSnapshotV0_1]
@@ -125,38 +126,47 @@ class RawDesignV0_1: Codable, RawDesignConvertible {
 
     // -- MARK: RawDesignConvertible
     
-    required init(rawDesign: RawDesign) {
-        self.metamodelName = rawDesign.metamodelName
-        self.metamodelVersion = rawDesign.metamodelVersion
-        
-        self.snapshots = rawDesign.snapshots.map { RawSnapshotV0_1(fromRaw: $0) }
-        self.frames = rawDesign.planes.map { RawFrameV0_1(fromRaw: $0) }
-
-        self.userReferences = rawDesign.userReferences.map { RawNamedReferenceV0_1(fromRaw: $0)}
-        self.userLists = rawDesign.userLists.map { RawNamedListV0_1(fromRaw: $0)}
-        self.systemReferences = rawDesign.systemReferences.map { RawNamedReferenceV0_1(fromRaw: $0)}
-        self.systemLists = rawDesign.systemLists.map { RawNamedListV0_1(fromRaw: $0)}
-    }
-    
     func asRawDesign() -> RawDesign {
-        let snapshots: [RawSnapshot] = snapshots.map { $0.asRaw() }
-        let planes: [RawPlane] = self.frames.map { $0.asRaw() }
-        let userRefs: [RawNamedReference] = self.userReferences.map { $0.asRaw() }
-        let userLists: [RawNamedList] = self.userLists.map { $0.asRaw() }
-        let systemRefs: [RawNamedReference] = self.systemReferences.map { $0.asRaw() }
-        let systemLists: [RawNamedList] = self.systemLists.map { $0.asRaw() }
+        let snapshots: [RawObject] = snapshots.map { $0.asRaw() }
+        let planes: [RawComposite] = self.frames.map { $0.asRaw() }
 
+        var roots: [String:RawEntityID] = [:]
+        if !planes.isEmpty {
+            roots["main"] = Self.MainCompositeID
+        }
+        
         let result = RawDesign(
             metamodelName: self.metamodelName,
             metamodelVersion: self.metamodelVersion,
-            snapshots: snapshots,
-            planes: planes,
-            userReferences: userRefs,
-            userLists: userLists,
-            systemReferences: systemRefs,
-            systemLists: systemLists
+            objects: snapshots,
+            composites: planes,
+            history: rawHistory(),
+            roots: roots
         )
         return result
+    }
+    
+    func rawHistory() -> RawHistory? {
+        let ref = self.systemReferences.first {
+            $0.name == "current_frame" && $0.type == "frame"
+        }
+        // History can not exist without current composite (ex-plane)
+        guard let ref else { return nil }
+        
+        let currentID = ref.id
+
+        let undoList = self.systemLists.first {
+            $0.name == "undo" && $0.itemType == "frame"
+        }?.ids ?? []
+        
+        let redoList = self.systemLists.first {
+            $0.name == "redo" && $0.itemType == "frame"
+        }?.ids ?? []
+
+        let history = RawHistory(current: currentID,
+                                 undo: undoList,
+                                 redo: redoList)
+        return history
     }
     
 }
@@ -164,12 +174,11 @@ class RawDesignV0_1: Codable, RawDesignConvertible {
 class RawFrameV0_1: Codable {
     let id: RawEntityID?
     let snapshots: [RawEntityID]
-    init(fromRaw rawPlane: RawPlane) {
-        self.id = rawPlane.id
-        self.snapshots = rawPlane.snapshots
-    }
-    func asRaw() -> RawPlane {
-        return RawPlane(id: id, snapshots: snapshots)
+    
+    func asRaw() -> RawComposite {
+        return RawComposite(versionID: id,
+                            compositeID: RawDesignV0_1.MainCompositeID,
+                            members: snapshots)
     }
 }
 
@@ -194,9 +203,9 @@ class RawSnapshotV0_1: Codable, CustomDebugStringConvertible {
         // case owner
     }
 
-    init(fromRaw snapshot: RawSnapshot) {
+    init(fromRaw snapshot: RawObject) {
         self.typeName = snapshot.typeName
-        self.snapshotID = snapshot.snapshotID
+        self.snapshotID = snapshot.versionID
         self.objectID = snapshot.objectID
         self.structure = RawStructureV0_1(snapshot.topology.type,
                                           references: snapshot.topology.references)
@@ -268,10 +277,10 @@ class RawSnapshotV0_1: Codable, CustomDebugStringConvertible {
         }
     }
     
-    func asRaw() -> RawSnapshot {
-        return RawSnapshot(
+    func asRaw() -> RawObject {
+        return RawObject(
             typeName: typeName,
-            snapshotID: snapshotID,
+            versionID: snapshotID,
             objectID: objectID,
             topology: structure.asRaw(),
             attributes: attributes

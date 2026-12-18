@@ -46,15 +46,14 @@ public enum SimulationSchedule: ScheduleLabel {}
 /// ## Example
 ///
 /// ```swift
-/// let plane: DesignPlane // Assume we have this.
+/// let composite: CompositeVersion // Assume we have this.
 /// let schedule = Schedule()
 ///
 /// schedule.add(ExpressionParserSystem.self)
 /// schedule.add(ParametereDependecySystem.self)
 /// schedule.add(StockFlowAnalysisSystem.self)
 ///
-/// let world = World(plane: plane)
-/// world.set
+/// let world = World(version: composite)
 /// try world.run(schedule)
 /// ```
 ///

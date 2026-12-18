@@ -30,7 +30,7 @@ public indirect enum Predicate: Equatable, Sendable, CustomStringConvertible {
 
     /// Check whether an object matches the predicate condition.
     ///
-    public func match(_ object: ObjectSnapshot, in plane: some Plane) -> Bool {
+    public func match(_ object: ObjectVersion, in composite: some CompositeContent) -> Bool {
         switch self {
         case .any:
             return true
@@ -39,11 +39,11 @@ public indirect enum Predicate: Equatable, Sendable, CustomStringConvertible {
         case .hasTrait(let name):
             return object.type.traits.contains { $0.matches(name) }
         case .and(let predicates):
-            return predicates.allSatisfy{ $0.match(object, in: plane) }
+            return predicates.allSatisfy{ $0.match(object, in: composite) }
         case .or(let predicates):
-            return predicates.contains{ $0.match(object, in: plane) }
+            return predicates.contains{ $0.match(object, in: composite) }
         case .not(let predicate):
-            return !predicate.match(object, in: plane)
+            return !predicate.match(object, in: composite)
         }
     }
 

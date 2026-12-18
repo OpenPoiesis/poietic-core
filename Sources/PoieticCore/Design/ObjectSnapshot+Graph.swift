@@ -1,21 +1,21 @@
 //
-//  ObjectSnapshot+Graph.swift
+//  ObjectVersion+Graph.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 20/05/2025.
 //
 
-extension DesignPlane /* : GraphProtocol */ {
+extension CompositeVersion /* : GraphProtocol */ {
     @inlinable
     public var nodeKeys: [ObjectID] { _graph.nodeKeys }
     @inlinable
     public var edgeKeys: [ObjectID] { _graph.edgeKeys }
 
-    public var nodes: [ObjectSnapshot] {
+    public var nodes: [ObjectVersion] {
         _graph.nodeKeys.map { _lookup[$0]! }
     }
 
-    public func nodes(type: ObjectType) -> [ObjectSnapshot] {
+    public func nodes(type: ObjectType) -> [ObjectVersion] {
         _graph.nodeKeys.compactMap {
             guard let node = _lookup[$0], node.type.matches(type) else {
                 return nil
@@ -23,7 +23,7 @@ extension DesignPlane /* : GraphProtocol */ {
             return node
         }
     }
-    public func nodes(withTrait trait: Trait) -> [ObjectSnapshot] {
+    public func nodes(withTrait trait: Trait) -> [ObjectVersion] {
         _graph.nodeKeys.compactMap {
             guard let node = _lookup[$0], node.type.hasTrait(trait) else {
                 return nil
@@ -53,14 +53,14 @@ extension DesignPlane /* : GraphProtocol */ {
         return _graph.contains(node: node)
     }
 
-    public func node(_ oid: NodeKey) -> ObjectSnapshot {
-        guard let snapshot = _lookup[oid] else {
+    public func node(_ oid: NodeKey) -> ObjectVersion {
+        guard let object = _lookup[oid] else {
             fatalError("Missing node: \(oid)")
         }
-        guard snapshot.topology == .node else {
+        guard object.topology == .node else {
             fatalError("Not a node: \(oid)")
         }
-        return snapshot
+        return object
     }
 
     public func contains(edge: ObjectID) -> Bool {
@@ -68,10 +68,10 @@ extension DesignPlane /* : GraphProtocol */ {
     }
 
     public func edge(_ oid: EdgeKey) -> Edge {
-        guard let snapshot = _lookup[oid] else {
+        guard let object = _lookup[oid] else {
             fatalError("Missing edge: \(oid)")
         }
-        guard let edge = DesignObjectEdge(snapshot, in: self) else {
+        guard let edge = DesignObjectEdge(object, in: self) else {
             fatalError("Not an edge: \(oid)")
         }
         return edge

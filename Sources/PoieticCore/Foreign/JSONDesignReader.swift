@@ -185,6 +185,8 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
 
 /// Object for reading foreign designs represented as JSON.
 ///
+/// - Note: The reader uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+///
 /// - Important: Hand-writing foreign planes in JSON is discouraged, as they might become
 ///   complex very quickly. It is not the purpose of this toolkit to
 ///   process and maintain raw human-written textual representation of designs. Use `poietic`
@@ -261,7 +263,7 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
 ///
 public final class JSONDesignReader {
     // NOTE: Update in the JSONDesignReader class documentation
-    public static let CurrentFormatVersion = SemanticVersion(0, 2, 0)
+    public static let CurrentFormatVersion = SemanticVersion(0, 3, 0)
     
     /// Create a plane reader.
     ///
@@ -298,7 +300,8 @@ public final class JSONDesignReader {
 
         // Decoding version dispatch
 
-        if let raw = try read_V0_2(data) {return raw }
+        if let raw = try read_V0_3(data) {return raw }
+        else if let raw = try read_V0_2(data) { return raw }
         else if let raw = try read_V0_1(data) { return raw }
         else if let raw = try read_MakeshiftStore(data) { return raw }
         else {
@@ -310,6 +313,11 @@ public final class JSONDesignReader {
     // Naming convention: read_XXX where XXX is version name. Keep the underscore as a
     // visual separator for something internal. Easier to read here and we want to see it clearly.
     
+    func read_V0_3(_ data: Data) throws (RawDesignReaderError) -> RawDesign? {
+        let decoder = JSONDecoder()
+        decoder.userInfo[Variant.DecodingTypeKey] = Variant.DecodingType.dictionary
+        return try decodeJSON(RawDesignV0_3.self, from: data, using: decoder)
+    }
     func read_V0_2(_ data: Data) throws (RawDesignReaderError) -> RawDesign? {
         let decoder = JSONDecoder()
         decoder.userInfo[Variant.DecodingTypeKey] = Variant.DecodingType.dictionary

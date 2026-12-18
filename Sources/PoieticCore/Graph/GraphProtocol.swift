@@ -16,19 +16,19 @@ public struct DesignObjectEdge: EdgeProtocol {
     public typealias EdgeKey = ObjectID
 
     /// Design object representing the edge
-    public let object: ObjectSnapshot
+    public let object: ObjectVersion
     
     /// ID of the edge design object.
     public var id: ObjectID { object.objectID }
     
     /// Reference to the edge origin object extracted from a plane during initialisation.
-    public let originObject: ObjectSnapshot
+    public let originObject: ObjectVersion
     
     /// ID of the edge origin.
     public var origin: ObjectID { originObject.objectID }
     
     /// Reference to the edge target object extracted from a plane during initialisation.
-    public let targetObject: ObjectSnapshot
+    public let targetObject: ObjectVersion
     
     /// ID of the edge target.
     public var target: ObjectID { targetObject.objectID }
@@ -43,22 +43,22 @@ public struct DesignObjectEdge: EdgeProtocol {
     ///
     /// If the design object is not an edge, then the initialiser results in `nil`.
     ///
-    public init?(_ snapshot: ObjectSnapshot, in plane: some Plane) {
-        guard case let .edge(originID, targetID) = snapshot.topology,
-                let origin = plane[originID],
-                let target = plane[targetID]
+    public init?(_ object: ObjectVersion, in composite: some CompositeContent) {
+        guard case let .edge(originID, targetID) = object.topology,
+                let origin = composite[originID],
+                let target = composite[targetID]
         else {
             return nil
         }
         
-        self.object = snapshot
+        self.object = object
         self.originObject = origin
         self.targetObject = target
     }
-    internal init(_ snapshot: ObjectSnapshot, origin: ObjectSnapshot, target: ObjectSnapshot) {
-        precondition(snapshot.topology == .edge(origin.objectID, target.objectID))
+    internal init(_ object: ObjectVersion, origin: ObjectVersion, target: ObjectVersion) {
+        precondition(object.topology == .edge(origin.objectID, target.objectID))
         
-        self.object = snapshot
+        self.object = object
         self.originObject = origin
         self.targetObject = target
     }
@@ -83,7 +83,7 @@ public protocol EdgeProtocol {
 
 /// Protocol for object graphs - nodes connected by edges.
 ///
-/// Graphs are used to view interconnected object structures. When you use design planes
+/// Graphs are used to view interconnected object structures. When you use composite versions
 /// you will benefit from operations that find neighbourhoods or sort objects topologically.
 ///
 public protocol GraphProtocol {

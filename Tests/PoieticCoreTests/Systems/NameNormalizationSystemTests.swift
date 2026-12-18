@@ -87,24 +87,27 @@ import Testing
 
 @Suite struct NameNormalizationSystemTests {
     let design: Design
-    let frame: TransientPlane
+    let transaction: Transaction
+    let draft: CompositeDraft
 
     init() throws {
         self.design = Design(metamodel: TestDomain.NameTestMetamodel)
-        self.frame = design.createPlane()
+        self.transaction = design.beginTransaction()
+        self.draft = transaction.createComposite()
     }
 
-    func accept() throws -> World {
-        let plane = try design.accept(frame)
-        let world = World(plane: plane)
+    func commit() throws -> World {
+        try design.commit(transaction)
+        let composite = try #require(design.compositeVersion(draft.id))
+        let world = World(design: design, version: composite)
         try NameNormalizationSystem.update(world)
         return world
     }
 
     @Test func attachesComponent() throws {
-        let object = frame.createNode(TestDomain.Types.NamedNode, name: "population growth")
+        let object = draft.createNode(TestDomain.Types.NamedNode, name: "population growth")
 
-        let world = try accept()
+        let world = try commit()
 
         let entity = try #require(world.entity(object.objectID))
         let name: NormalizedName = try #require(entity.component())
@@ -119,9 +122,9 @@ import Testing
         // NOTE: The system currently passes the untrimmed name to
         // `NormalizedName(original:)`, so the `original` expectation fails until
         // the system trims before constructing the component.
-        let object = frame.createNode(TestDomain.Types.NamedNode, name: "  object \n")
+        let object = draft.createNode(TestDomain.Types.NamedNode, name: "  object \n")
 
-        let world = try accept()
+        let world = try commit()
 
         let entity = try #require(world.entity(object.objectID))
         let name: NormalizedName = try #require(entity.component())
@@ -130,11 +133,11 @@ import Testing
     }
 
     @Test func emptyNamesGetEmptyNameIssue() throws {
-        let empty = frame.createNode(TestDomain.Types.NamedNode, name: "")
-        let whitespace = frame.createNode(TestDomain.Types.NamedNode, name: " \t\n\r")
-        let underscores = frame.createNode(TestDomain.Types.NamedNode, name: "___")
+        let empty = draft.createNode(TestDomain.Types.NamedNode, name: "")
+        let whitespace = draft.createNode(TestDomain.Types.NamedNode, name: " \t\n\r")
+        let underscores = draft.createNode(TestDomain.Types.NamedNode, name: "___")
 
-        let world = try accept()
+        let world = try commit()
 
         for object in [empty, whitespace, underscores] {
             let entity = try #require(world.entity(object.objectID))
@@ -145,9 +148,9 @@ import Testing
     }
 
     @Test func ignoresObjectsWithoutNameTrait() throws {
-        let object = frame.createNode(TestDomain.Types.TestNode)
+        let object = draft.createNode(TestDomain.Types.TestNode)
 
-        let world = try accept()
+        let world = try commit()
 
         let entity = try #require(world.entity(object.objectID))
         let name: NormalizedName? = entity.component()

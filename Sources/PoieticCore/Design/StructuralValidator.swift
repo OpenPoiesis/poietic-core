@@ -5,50 +5,45 @@
 //  Created by Stefan Urbanek on 06/11/2025.
 //
 
-/// Namespace for snapshot and plane validation methods.
+/// Namespace for methods validating snapshots and composites.
 ///
-
 public struct StructuralValidator {
-    /// Validates that snapshot's structural references within a context of a plane.
+    /// Validates that snapshot's structural references within a context of a composite.
     ///
-    /// Intended use is to check whether the snapshot can be added to a plane.
+    /// Intended use is to check whether the snapshot can be added to a composite.
     ///
     /// What is validated:
     ///
-    /// - If it is an edge: whether origin and target exist in the plane and are of type
+    /// - If it is an edge: whether origin and target exist in the composite and are of type
     ///   ``TopologyType/node``.
-    /// - If it is an ordered set: whether the owner and all IDs exist in the plane.
+    /// - If it is an ordered set: whether the owner and all IDs exist in the composite.
     ///
     /// The validator does not check anything related to metamodel. This is a low-level structural
     /// validation, without any model semantic checks.
     ///
     /// - SeeAlso: Use ``ConstraintChecker`` to validate design semantics through ``Metamodel``.
     ///
-    public static func validate(_ object: some ObjectProtocol, in plane: some Plane)
+    public static func validate(_ object: some ObjectProtocol, in composite: some CompositeContent)
     throws (StructuralIntegrityError) {
         switch object.topology {
         case .unstructured: break // Nothing to validate.
         case .node: break // Nothing to validate.
         case let .edge(originID, targetID):
-            guard let origin = plane[originID],
-                  let target = plane[targetID]
+            guard let origin = composite[originID],
+                  let target = composite[targetID]
             else {
                 throw .brokenStructureReference
             }
             guard origin.topology == .node && target.topology == .node else {
                 throw .edgeEndpointNotANode
             }
-        case let .orderedSet(owner, ids):
-            guard plane.contains(owner) && ids.allSatisfy({plane.contains($0)}) else {
-                throw .brokenStructureReference
-            }
         }
     }
 
     /// Return a list of objects that the provided object refers to and
-    /// that do not exist within the plane.
+    /// that do not exist within the composite.
     ///
-    /// Plane with broken references can not be made stable and accepted
+    /// composite with broken references can not be accepted
     /// by the design.
     ///
     /// The following references from the snapshot are being considered:
@@ -56,8 +51,8 @@ public struct StructuralValidator {
     /// - If the topology type is an edge (``Topology/edge(_:_:)``)
     ///   then the origin and target is considered.
     ///
-    public static func brokenReferences(_ object: some ObjectProtocol, in plane: some Plane) -> Set<ObjectID> {
-        // NOTE: Sync with brokenReferences() for all snapshots within the plane
+    public static func brokenReferences(_ object: some ObjectProtocol, in composite: some CompositeContent) -> Set<ObjectID> {
+        // NOTE: Sync with brokenReferences() for all snapshots within the composite
         //
         var broken: Set<ObjectID> = []
         
@@ -65,20 +60,11 @@ public struct StructuralValidator {
         case .unstructured: break // Nothing broken.
         case .node: break // Nothing broken.
         case let .edge(originID, targetID):
-            if !plane.contains(originID) {
+            if !composite.contains(originID) {
                 broken.insert(originID)
             }
-            if !plane.contains(targetID) {
+            if !composite.contains(targetID) {
                 broken.insert(targetID)
-            }
-        case let .orderedSet(owner, ids):
-            if !plane.contains(owner) {
-                broken.insert(owner)
-            }
-            for id in ids {
-                if !plane.contains(id) {
-                    broken.insert(id)
-                }
             }
         }
         
@@ -89,8 +75,7 @@ public struct StructuralValidator {
     ///
     /// The method validates structural integrity of objects:
     ///
-    /// - Edge endpoints must exist within the plane and must be nodes.
-    /// - Ordered set owner and references must exist in the plane.
+    /// - Edge endpoints must exist within the composite and must be nodes.
     ///
     /// If the validation fails, detailed information can be provided by the ``brokenReferences()``
     /// method.
@@ -98,22 +83,22 @@ public struct StructuralValidator {
     /// The validator does not check anything related to metamodel. This is a low-level structural
     /// validation, without any model semantic checks.
     ///
-    /// - Precondition: The plane must be in transient state – must not be
+    /// - Precondition: The composite must be in transient state – must not be
     ///   previously accepted or discarded.
     ///
     /// - SeeAlso: ``Design/accept(_:appendHistory:)``, ``Design/validate(_:metamodel:)``
     /// - SeeAlso: Use ``ConstraintChecker`` to validate design semantics through ``Metamodel``.
-    static func validate(snapshots: [ObjectSnapshot], in plane: some Plane)
+    static func validate(objects: [ObjectVersion], in composite: some CompositeContent)
     throws (StructuralIntegrityError) {
-        for object in snapshots {
-            try validate(object, in: plane)
+        for object in objects {
+            try validate(object, in: composite)
         }
     }
     
-    /// Get a list of object IDs that are referenced within the plane
-    /// but do not exist in the plane.
+    /// Get a list of object IDs that are referenced within the composite
+    /// but do not exist in the composite.
     ///
-    /// Plane with broken references can not be made stable and accepted
+    /// Composite with broken references can not be accepted
     /// by the design.
     ///
     /// The following references from the snapshot are being considered:
@@ -123,18 +108,18 @@ public struct StructuralValidator {
     ///
     /// - Note: This is semi-internal function to validate correct workings
     ///   of the system. You should rarely use it. Typical scenario when you
-    ///   want to use this function is when you are constructing a plane
+    ///   want to use this function is when you are constructing a composite
     ///   in an unsafe way.
     ///
     /// - SeeAlso: ``StructuralValidator/validate(_:in:)``
     ///
-    public func brokenReferences(_ snapshots: [ObjectSnapshot], in plane: some Plane) -> Set<ObjectID> {
+    public func brokenReferences(_ objects: [ObjectVersion], in composite: some CompositeContent) -> Set<ObjectID> {
         // NOTE: Sync with brokenReferences(snapshot:)
         //
         var broken: Set<ObjectID> = []
         
-        for snapshot in snapshots {
-            broken.formUnion(Self.brokenReferences(snapshot, in: plane))
+        for object in objects {
+            broken.formUnion(Self.brokenReferences(object, in: composite))
         }
         
         return broken

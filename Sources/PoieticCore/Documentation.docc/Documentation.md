@@ -48,26 +48,26 @@ Not suitable for:
 immutable record of the model's objects and their history of changes. A ``World`` is a working
 instance of the model, where experimentation and interaction happen.
 
-**Changes and Planes**: You never modify the design in-place. You begin a change with
-``Design/createPlane(deriving:id:)``, make as many changes as you need and then accept it with
-``Design/accept(_:appendHistory:)``. Each group of changes produces a new ``Plane``,
-which represents a version snapshot (can be an alternative of the user's idea).
+**Changes and Versions**: You never modify the design in-place. You begin a change with
+``Design/createVersion(deriving:id:)``, make as many changes as you need and then accept it with
+``Design/accept(_:appendHistory:)``. Each group of changes produces a new ``CompositeVersion``,
+which represents a version of the design in time or an alternative of the modelled idea.
 
 Semantic errors are allowed. You indicate the errors to the user using ``RuntimeEntity/appendIssue(_:)``.
 Structural integrity (such as edges pointing to existing nodes) is enforced by the library via
 ``Metamodel``, and that is what the application can rely on.
 
-**Runtime and Experimentation**: Your application creates an _instance of the design_ in a world using ``World/setPlane(_:)``, typically
-setting the current plane ``Design/currentPlane`` after a transaction. You read and write
+**Runtime and Experimentation**: Your application creates an _instance of the design_ in a world using ``World/setVersion(_:)``, typically
+setting the current composite version ``Design/currentVersion`` after a transaction. You read and write
 interactive updates (such as dragging visuals), simulation replay states, visual representations
 and other derived information in the world as components on entities (``RuntimeEntity``). You spawn
 your own entities with ``World/spawn(_:)->RuntimeID`` or you can set components on entities
 representing design objects (``World/entity(_:)-(ObjectID)``) that are automatically spawned on
-each plane change.
+each composite version change.
 
 ### Key features
 
-- Source of truth ``Design`` and ``ObjectSnapshot``, with transactional changes in ``Plane``.
+- Source of truth ``Design`` and ``ObjectVersion``, with transactional changes in ``TransientPlane``.
 - Domain model constraints described in ``Metamodel``.
 - Runtime environment ``World`` with entities ``RuntimeEntity``
 - Systems and schedules (``System``, ``Schedule``) that application registers (``World/addSchedule(_:)``)
@@ -104,8 +104,8 @@ The following principles are driving the design of the library features:
 
 - <doc:UnderstandingDesign>
 - ``Design``
-- ``DesignPlane``
-- ``ObjectSnapshot``
+- ``CompositeVersion``
+- ``ObjectVersion``
 - <doc:MetamodelAndTypes>
 
 ### Simulation

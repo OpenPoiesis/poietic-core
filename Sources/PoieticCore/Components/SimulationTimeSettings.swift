@@ -65,7 +65,7 @@ public struct SimulationTimeSettings: Component {
     ///
     /// Expected keys: `start_time`, `final_time` and `time_step`.
     ///
-    public init(fromObject object: ObjectSnapshot) {
+    public init(fromObject object: ObjectVersion) {
         // TODO: Remove backward-compatible keys once happy
         // We are using backward-compatible keys initial_time and end_time.
         // No need to document backward-compatible keys, as no wild models (should) have them.

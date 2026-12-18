@@ -16,11 +16,11 @@
 /// Runtime IDs are not persisted within the library and it is not recommended to store them.
 ///
 ///
-/// - SeeAlso: ``DesignEntityID``, ``World/spawn(_:)->RuntimeEntity``
+/// - SeeAlso: ``PersistentID``, ``World/spawn(_:)->RuntimeEntity``
 ///
 /// - Note: The `RuntimeID` type is semantically equivalent to `EntityID` types in other
 ///   Entity-Component-System libraries. We are calling it `RuntimeID` to prevent naming
-///   ambiguity with ``DesignEntityID``.
+///   ambiguity with ``PersistentID``.
 ///   
 public struct RuntimeID:
     Hashable,
@@ -80,11 +80,11 @@ public struct RuntimeEntity: CustomDebugStringConvertible {
     ///
     /// - SeeAlso: ``objectID``
     ///
-    public var designObject: ObjectSnapshot? {
+    public var designObject: ObjectVersion? {
         guard let reference = world._getComponent(ObjectReference.self, for: runtimeID)
         else { return nil }
 
-        return world.plane?[reference.objectID]
+        return world.version?[reference.objectID]
     }
     
     internal init(runtimeID: RuntimeID, world: World) {

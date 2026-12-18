@@ -31,10 +31,10 @@
 /// An application is responsible for constraint validity of the design and should prevent further
 /// manipulation of an invalid design.
 ///
-/// ## Design Plane Acceptance
+/// ## Composite Version Acceptance
 ///
-/// Before a ``DesignPlane`` is accepted into a ``Design``, it must pass constraint validation.
-/// Planes that violate the metamodel are considered structurally invalid and should not be
+/// Before a ``CompositeVersion`` is accepted into a ``Design``, it must pass constraint validation.
+/// Versions that violate the metamodel are considered structurally invalid and should not be
 /// persisted without repair. See ``Design/accept(_:appendHistory:)`` and ``ConstraintChecker``.
 ///
 /// ## Metamodel Composition
@@ -134,8 +134,8 @@ public final class Metamodel: Sendable {
     
     /// List of constraints.
     ///
-    /// Constraints are validated before a plane is accepted to the design.
-    /// Design must not contain design planes that violate any of the
+    /// Constraints are validated before a composite version is accepted to the design.
+    /// Design must not contain composite versions that violate any of the
     /// constraints.
     ///
     public let constraints: [Constraint]

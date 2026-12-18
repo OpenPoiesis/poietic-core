@@ -5,27 +5,27 @@
 //  Created by Stefan Urbanek on 21/08/2023.
 //
 
-extension TransientPlane /* MutableGraph (no longer formally present) */ {
+extension CompositeDraft /* MutableGraph (no longer formally present) */ {
     /// Convenience method to create an edge.
     ///
     /// If the object name is provided, then attribute `name` of the
     /// object is set. Replaces `name` attribute in the `attributes` dictionary.
     ///
-    /// - SeeAlso: ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)``
+    /// - SeeAlso: ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``
     /// - Precondition: Plane must contain objects with given origin and target object IDs.
     /// - Precondition: The object type must have structural type ``TopologyType/edge``.
     @discardableResult
     public func createEdge(_ type: ObjectType,
                            origin: ObjectID,
                            target: ObjectID,
-                           attributes: [String:Variant] = [:]) -> TransientObject {
+                           attributes: [String:Variant] = [:]) -> ObjectDraft {
         precondition(type.topologyType == .edge, "Structural type mismatch")
         precondition(contains(origin), "Missing edge origin")
         precondition(contains(target), "Missing edge target")
 
-        let snapshot = create(type, topology: .edge(origin, target), attributes: attributes)
+        let draft = create(type, topology: .edge(origin, target), attributes: attributes)
         
-        return snapshot
+        return draft
     }
                      
     /// Convenience method to a new node.
@@ -41,7 +41,7 @@ extension TransientPlane /* MutableGraph (no longer formally present) */ {
     @discardableResult
     public func createNode(_ type: ObjectType,
                            name: String? = nil,
-                           attributes: [String:Variant] = [:]) -> TransientObject {
+                           attributes: [String:Variant] = [:]) -> ObjectDraft {
             precondition(type.topologyType == .node, "Structural type mismatch")
 
         var actualAttributes = attributes
@@ -50,9 +50,9 @@ extension TransientPlane /* MutableGraph (no longer formally present) */ {
             actualAttributes["name"] = Variant(name)
         }
         
-        let snapshot = create(type, topology: .node, attributes: actualAttributes)
+        let draft = create(type, topology: .node, attributes: actualAttributes)
 
-        return snapshot
+        return draft
     }
 
     public func remove(node nodeID: ObjectID) {

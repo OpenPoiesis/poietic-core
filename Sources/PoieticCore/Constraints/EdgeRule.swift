@@ -98,8 +98,8 @@ extension EdgeRuleViolation: IssueConvertible {
 ///
 /// - **Pre-validation** (``ConstraintChecker/canConnect(type:from:to:in:)``): Checks if a new
 ///   edge *could* be created. Used in interactive UIs before creating the edge.
-/// - **Validation** (``ConstraintChecker/validate(edge:in:)``): Checks existing edges in a plane.
-///   Used when accepting planes into the design.
+/// - **Validation** (``ConstraintChecker/validate(edge:in:)``): Checks existing edges in a composite.
+///   Used when accepting composites into the design.
 ///
 /// To collect all issues with edges (and other constraints) within a design you can use
 /// ``ConstraintChecker/diagnose(_:)``.
@@ -238,18 +238,18 @@ public struct EdgeRule: Sendable, CustomStringConvertible {
     /// - SeeAlso: ``ConstraintChecker/canConnect(type:from:to:in:)``, ``ConstraintChecker/validate(edge:in:)``
     ///
     @inlinable
-    public func match(_ type: ObjectType, origin: ObjectSnapshot, target: ObjectSnapshot, in plane: some Plane) -> Bool {
+    public func match(_ type: ObjectType, origin: ObjectVersion, target: ObjectVersion, in composite: some CompositeContent) -> Bool {
         guard type.matches(self.type) else {
             return false
         }
         if let predicate = originPredicate {
-            if !predicate.match(origin, in: plane) {
+            if !predicate.match(origin, in: composite) {
                 return false
             }
         }
         
         if let predicate = targetPredicate {
-            if !predicate.match(target, in: plane) {
+            if !predicate.match(target, in: composite) {
                 return false
             }
         }

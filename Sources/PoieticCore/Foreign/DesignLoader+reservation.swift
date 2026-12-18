@@ -35,251 +35,181 @@ extension DesignLoader { // Reservation of identities
     /// Orphaned snapshots will be ignored. Objects with orphaned object identity will be preserved.
     ///
     /// - Precondition: The context must be in the initialization phase.
-    internal func resolveIdentities(resolution: ValidationResolution,
+    internal func resolveIdentities(rawDesign: RawDesign,
                                     identityStrategy: IdentityStrategy,
-                                    unavailableIDs: Set<DesignEntityID> = Set())
+                                    identityManager: IdentityManager,
+                                    unavailableIDs: Set<PersistentID> = Set())
         throws (DesignLoaderError) -> IdentityResolution
     {
         var reservation = ReservationContext(unavailableIDs: unavailableIDs)
+        var completed = false
+        defer {
+            if !completed {
+                identityManager.freeReservations(reservation.reserved)
+            }
+        }
+        
+        let historyPoints: [RawHistoryPoint] = rawDesign.history?.points ?? []
+        
+        let collections = [
+            IdentityCollection(kind: .compositeVersion,
+                               uniqueness: .unique,
+                               collection: .composites,
+                               rawIDs: rawDesign.composites.map(\.versionID)),
+            IdentityCollection(kind: .composite,
+                               uniqueness: .shared,
+                               collection: .composites,
+                               rawIDs: rawDesign.composites.map(\.compositeID)),
+            IdentityCollection(kind: .objectVersion,
+                               uniqueness: .unique,
+                               collection: .objects,
+                               rawIDs: rawDesign.objects.map(\.versionID)),
+            IdentityCollection(kind: .object,
+                               uniqueness: .shared,
+                               collection: .objects,
+                               rawIDs: rawDesign.objects.map(\.objectID)),
+            IdentityCollection(kind: .historyPoint,
+                               uniqueness: .unique,
+                               collection: .history,
+                               rawIDs: historyPoints.map(\.id)),
+        ]
         
         // Reservation Phase 1: Reserve those IDs we can
-        switch identityStrategy {
-        case .createNew:
-            break // Nothing to create, all identities will be new
-        case .preserveOrCreate:
-            try reserveIdentitiesWithAutoStrategy(resolution, reservation: &reservation)
-        case .requireProvided:
-            try reserveIdentitiesWithRequireStrategy(resolution, reservation: &reservation)
+        for collection in collections {
+            switch identityStrategy {
+            case .createNew:
+                break // Nothing to create, all identities will be new
+            case .preserveOrCreate:
+                reserveAvailable(collection,
+                                 reservation: &reservation,
+                                 identityManager: identityManager)
+            case .requireProvided:
+                try reserveRequired(collection,
+                                    reservation: &reservation,
+                                    identityManager: identityManager)
+            }
         }
-
+        
         // Reservation Phase 2: Create those IDs we do not have
-        let rawPlaneIDs: [RawEntityID?]
-        if options == .collectOrphans && resolution.rawPlanes.isEmpty {
-            rawPlaneIDs = [nil] // Request one new ID for the orphan's plane
+        var resolved: [IdentityKind:[PersistentID]] = [:]
+        for collection in collections {
+            let ids = finaliseReservation(
+                ids: collection.rawIDs,
+                type: collection.kind,
+                reservation: &reservation,
+                identityManager: identityManager
+            )
+            assert(resolved[collection.kind] == nil)
+            resolved[collection.kind] = ids
         }
-        else {
-            rawPlaneIDs = resolution.rawPlanes.map { $0.id }
-        }
-        let rawSnapshotIDs = resolution.rawSnapshots.map { $0.snapshotID }
-        let rawObjectIDs = resolution.rawSnapshots.map { $0.objectID }
+        
+        guard let compositeIDs = resolved[.composite],
+              let compositeVersionIDs = resolved[.compositeVersion],
+              let objectIDs = resolved[.object],
+              let objectVersionIDs = resolved[.objectVersion],
+              let historyPointIDs = resolved[.historyPoint]
+        else { fatalError("Malformed identity collections") }
 
-        let planeIDs: [PlaneID] = finaliseReservation(
-            ids: rawPlaneIDs,
-            type: .plane,
-            reservation: &reservation,
-            identityManager: resolution.identityManager
-        )
-        let snapshotIDs: [ObjectSnapshotID] = finaliseReservation(
-            ids: rawSnapshotIDs,
-            type: .objectSnapshot,
-            reservation: &reservation,
-            identityManager: resolution.identityManager
-        )
-        let objectIDs: [ObjectID] = finaliseReservation(
-            ids: rawObjectIDs,
-            type: .object,
-            reservation: &reservation,
-            identityManager: resolution.identityManager
-        )
-        // Sanity checks
-        assert(planeIDs.count == rawPlaneIDs.count)
-        assert(snapshotIDs.count == rawSnapshotIDs.count)
-        assert(objectIDs.count == rawObjectIDs.count)
+        assert(compositeIDs.count == compositeVersionIDs.count)
+        assert(objectIDs.count == objectVersionIDs.count)
+        
+        let compositeIdentities = zip(compositeVersionIDs, compositeIDs).map { CompositeIdentity(versionID: $0.0, compositeID: $0.1)}
+        let objectIdentities = zip(objectVersionIDs, objectIDs).map { ObjectIdentity(versionID: $0.0, objectID: $0.1)}
 
-        // Create snapshot index – used for resolving planes
-        var snapshotIndex: [ObjectSnapshotID:Int] = [:]
-        for (index, id) in snapshotIDs.enumerated() {
-            assert(snapshotIndex[id] == nil, "Duplicate snapshot ID \(id)")
-            snapshotIndex[id] = index
-        }
-
-        return IdentityResolution(
+        let result = IdentityResolution(
             reserved: reservation.reserved,
             rawIDMap: reservation.rawIDMap,
-            planeIDs: planeIDs,
-            snapshotIDs: snapshotIDs,
-            objectIDs: objectIDs,
-            snapshotIndex: snapshotIndex
+            compositeIdentities: compositeIdentities,
+            objectIdentities: objectIdentities,
+            historyPointIDs: historyPointIDs
         )
+        completed = true
+        return result
     }
-    
-    internal func reserveIdentitiesWithAutoStrategy(_ context: ValidationResolution,
-                                                    reservation: inout ReservationContext)
-        throws (DesignLoaderError)
-    {
-        let planeIDs = context.rawPlanes.compactMap { $0.id }
-        let snapshotIDs = context.rawSnapshots.compactMap { $0.snapshotID }
-        let objectIDs = context.rawSnapshots.compactMap { $0.objectID }
-
-        reserveAvailable(ids: planeIDs,
-                         type: .plane,
-                         reservation: &reservation,
-                         identityManager: context.identityManager)
-        reserveAvailable(ids: snapshotIDs,
-                         type: .objectSnapshot,
-                         reservation: &reservation,
-                         identityManager: context.identityManager)
-        reserveAvailableObjectIDs(ids: objectIDs,
-                         reservation: &reservation,
-                         identityManager: context.identityManager)
-    }
-
-    internal func reserveIdentitiesWithRequireStrategy(_ context: ValidationResolution,
-                                                       reservation: inout ReservationContext)
-        throws (DesignLoaderError)
-    {
-        let rawPlaneIDs = context.rawPlanes.map { $0.id }
-        let rawSnapshotIDs = context.rawSnapshots.map { $0.snapshotID }
-        let rawObjectIDs = context.rawSnapshots.map { $0.objectID }
-
-        // Reservation Phase 1: Reserve those IDs we can
-        do {
-            try reserveRequired(
-                ids: rawSnapshotIDs,
-                type: .objectSnapshot,
-                reservation: &reservation,
-                identityManager: context.identityManager
-            )
-        }
-        catch {
-            throw .item(.objectSnapshots, error.index, error.error)
-        }
-
-        do {
-            try reserveRequired(
-                ids: rawPlaneIDs,
-                type: .plane,
-                reservation: &reservation,
-                identityManager: context.identityManager
-            )
-        }
-        catch {
-            throw .item(.planes, error.index, error.error)
-        }
-
-        do {
-            try reserveRequiredObjectIDs(
-                ids: rawObjectIDs,
-                reservation: &reservation,
-                identityManager: context.identityManager
-            )
-        }
-        catch {
-            throw .item(.objectSnapshots, error.index, error.error)
-        }
-    }
-
-    /// Reserve IDs from the list of foreign IDs if possible.
-    ///
-    /// Only IDs that are convertible to ``EntityID/RawValue`` are considered, non-convertible
-    /// are ignored.
-    ///
-    /// The reserved ID is stored in the context ID map (``LoadingContext/rawIDMap``)
-    ///
+   
     internal func reserveAvailable(
-        ids foreignIDs: some Collection<RawEntityID>,
-        type: DesignEntityType,
+        _ collection: IdentityCollection,
         reservation: inout ReservationContext,
         identityManager: IdentityManager)
     {
-        for foreignID in foreignIDs {
-            guard let entityID = foreignID.designEntityID() else { continue }
-            if identityManager.reserve(entityID, type: type) {
-                precondition(reservation.rawIDMap[foreignID] == nil) // Validation failed
-                reservation.rawIDMap[foreignID] = entityID
-                reservation.reserved.append(entityID)
+        switch collection.uniqueness {
+        case .unique:
+            for rawID in collection.rawIDs {
+                guard let rawID else { continue }
+                guard let persistentID = rawID.designEntityID() else { continue }
+                if identityManager.reserve(persistentID, type: collection.kind) {
+                    precondition(reservation.rawIDMap[rawID] == nil) // Validation failed
+                    reservation.rawIDMap[rawID] = persistentID
+                    reservation.reserved.append(persistentID)
+                }
+            }
+        case .shared:
+            for rawID in collection.rawIDs {
+                guard let rawID else { continue }
+                guard let sharedID = rawID.designEntityID() else { continue }
+                guard !reservation.unavailableIDs.contains(sharedID) else { continue }
+                if let existing = reservation.rawIDMap[rawID],
+                   identityManager.type(existing) == collection.kind {
+                    continue
+                }
+                if identityManager.reserveIfNeeded(sharedID, type: collection.kind) {
+                    precondition(reservation.rawIDMap[rawID] == nil) // Validation failed
+                    reservation.rawIDMap[rawID] = sharedID
+                    reservation.reserved.append(sharedID)
+                }
             }
         }
     }
-
-    internal func reserveAvailableObjectIDs(
-        ids foreignIDs: some Collection<RawEntityID>,
-        reservation: inout ReservationContext,
-        identityManager: IdentityManager)
-    {
-        for foreignID in foreignIDs {
-            guard let objectID = foreignID.designEntityID() else { continue }
-            guard !reservation.unavailableIDs.contains(objectID) else { continue }
-            if identityManager.reserveIfNeeded(objectID, type: .object) {
-                precondition(reservation.rawIDMap[foreignID] == nil) // Validation failed
-                reservation.rawIDMap[foreignID] = objectID
-                reservation.reserved.append(objectID)
-            }
-        }
-    }
-
     /// Reserve IDs from the list of foreign IDs if possible.
     ///
     /// Only IDs that are convertible to ``EntityID/RawValue`` are considered, non-convertible
     /// are ignored.
-    ///
-    /// - Returns: `nil` if all possible reservations went through, otherwise an index of first ID
-    ///   that is convertible but can not be reserved.
     ///
     internal func reserveRequired(
-        ids foreignIDs: some Collection<RawEntityID?>,
-        type: DesignEntityType,
+        _ collection: IdentityCollection,
         reservation: inout ReservationContext,
         identityManager: IdentityManager)
-    throws (DesignLoaderError.IndexedItemError)
+    throws (DesignLoaderError)
     {
-        // TODO: Rethink the error signalling. Returning first offensive seems a bit weird and not very intuitive.
-        for (index, foreignID) in foreignIDs.enumerated() {
-            guard let foreignID,
-                  let entityID = foreignID.designEntityID()
-            else { continue }
-            
-            precondition(reservation.rawIDMap[foreignID] == nil, "Failed validation")
-
-            guard identityManager.reserve(entityID, type: type) else {
-                throw DesignLoaderError.IndexedItemError(index, .reservationConflict(type, foreignID))
+        switch collection.uniqueness {
+        case .unique:
+            for (index, rawID) in collection.rawIDs.enumerated() {
+                guard let rawID,
+                      let persistentID = rawID.designEntityID()
+                        else { continue }
+                
+                precondition(reservation.rawIDMap[rawID] == nil, "Failed validation")
+                
+                guard identityManager.reserve(persistentID, type: collection.kind) else {
+                    throw .item(collection.collection, index, .reservationConflict(collection.kind, rawID))
+                }
+                reservation.rawIDMap[rawID] = persistentID
+                reservation.reserved.append(persistentID)
             }
-            reservation.rawIDMap[foreignID] = entityID
-            reservation.reserved.append(entityID)
+        case .shared:
+            for (index, rawID) in collection.rawIDs.enumerated() {
+                guard let rawID,
+                      let sharedID = rawID.designEntityID()
+                else { continue }
+                
+                if let existing = reservation.rawIDMap[rawID],
+                   identityManager.type(existing) == collection.kind
+                {
+                    continue
+                }
+                
+                else if !reservation.unavailableIDs.contains(sharedID),
+                        identityManager.reserve(sharedID, type: collection.kind) {
+                }
+                else {
+                    throw .item(collection.collection, index, .reservationConflict(collection.kind, rawID))
+                }
+                reservation.rawIDMap[rawID] = sharedID
+                reservation.reserved.append(sharedID)
+            }
         }
     }
     
-    /// Reserve IDs as object IDs from the list of foreign IDs if possible.
-    ///
-    /// Only IDs that are convertible to ``EntityID/RawValue`` are considered, non-convertible
-    /// are ignored.
-    ///
-    /// Foreign IDs that are contained in the unavailable list (``LoadingContext/unavailableIDs``)
-    /// do not satisfy requirement for reservation.
-    ///
-    /// Otherwise the foreign ID will be ignored.
-    ///
-    /// - Returns: `nil` if all possible reservations went through, otherwise an index of first ID
-    ///   that is convertible but can not be reserved.
-    ///
-    internal func reserveRequiredObjectIDs(
-        ids foreignIDs: some Collection<RawEntityID?>,
-        reservation: inout ReservationContext,
-        identityManager: IdentityManager)
-    throws (DesignLoaderError.IndexedItemError)
-    {
-        for (index, foreignID) in foreignIDs.enumerated() {
-            guard let foreignID,
-                  let objectID = foreignID.designEntityID()
-            else { continue }
-            
-            if let existing = reservation.rawIDMap[foreignID],
-               identityManager.type(existing) == .object
-            {
-                continue
-            }
-            
-            else if !reservation.unavailableIDs.contains(objectID),
-                    identityManager.reserve(objectID, type: .object) {
-            }
-            else {
-                throw DesignLoaderError.IndexedItemError(index, .reservationConflict(.object, foreignID))
-            }
-            reservation.rawIDMap[foreignID] = objectID
-            reservation.reserved.append(objectID)
-        }
-    }
-
     /// Reserve IDs from the list of foreign IDs if possible.
     ///
     /// Only IDs that are convertible to ``EntityID/RawValue`` are considered, non-convertible
@@ -291,14 +221,14 @@ extension DesignLoader { // Reservation of identities
     @discardableResult
     internal func finaliseReservation(
         ids foreignIDs: some Collection<RawEntityID?>,
-        type: DesignEntityType,
+        type: IdentityKind,
         reservation: inout ReservationContext,
-        identityManager: IdentityManager) -> [DesignEntityID]
+        identityManager: IdentityManager) -> [PersistentID]
     {
-        var result: [DesignEntityID] = []
+        var result: [PersistentID] = []
         
         for foreignID in foreignIDs {
-            let id: DesignEntityID
+            let id: PersistentID
             if let foreignID {
                 if let reservedID = reservation.rawIDMap[foreignID] {
                     assert(identityManager.type(reservedID) == type)

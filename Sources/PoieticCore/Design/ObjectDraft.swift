@@ -1,96 +1,97 @@
 //
-//  TransientObject.swift
+//  ObjectDraft.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 10/11/2024.
 //
 
 @usableFromInline
-class _TransientSnapshotBox:  RCTableElement {
+class _ObjectDraftBox: RCTableElement {
     var isOriginal: Bool
 
     enum Content {
-        case stable(ObjectSnapshot)
-        case transient(TransientObject)
+        case version(ObjectVersion)
+        case draft(ObjectDraft)
     }
     
     var content: Content
     
     public var storageKey: ObjectID {
         switch content {
-        case .stable(let obj): obj.objectID
-        case .transient(let obj): obj.objectID
+        case .version(let obj): obj.objectID
+        case .draft(let obj): obj.objectID
         }
     }
 
-    init(_ snapshot: ObjectSnapshot, isOriginal: Bool) {
+    init(_ object: ObjectVersion, isOriginal: Bool) {
         self.isOriginal = isOriginal
-        self.content = .stable(snapshot)
+        self.content = .version(object)
     }
-    init(_ mutable: TransientObject, isOriginal: Bool) {
+    init(_ draft: ObjectDraft, isOriginal: Bool) {
         self.isOriginal = isOriginal
-        self.content = .transient(mutable)
+        self.content = .draft(draft)
     }
     
-    var isMutable: Bool {
+    var isDraft: Bool {
         switch content {
-        case .stable(_): false
-        case .transient(_): true
+        case .version(_): false
+        case .draft(_): true
         }
     }
     var hasChanges: Bool {
         guard isOriginal else { return true }
         switch content {
-        case .transient(let object): return object.hasChanges
-        case .stable(_): return false
+        case .draft(let object): return object.hasChanges
+        case .version(_): return false
         }
     }
     
     var objectID: ObjectID {
         switch content {
-        case let .stable(snapshot): snapshot.objectID
-        case let .transient(object): object.objectID
+        case let .version(object): object.objectID
+        case let .draft(object): object.objectID
         }
     }
 
-    var snapshotID: ObjectSnapshotID {
+    var versionID: ObjectVersionID {
         switch content {
-        case let .stable(snapshot): snapshot.snapshotID
-        case let .transient(object): object.snapshotID
+        case let .version(object): object.versionID
+        case let .draft(object): object.versionID
         }
     }
     
     var topology: Topology {
         switch content {
-        case let .stable(snapshot): snapshot.topology
-        case let .transient(object): object.topology
+        case let .version(object): object.topology
+        case let .draft(object): object.topology
         }
     }
     // TODO: Verify usage and usefulness of this
-    func asSnapshot() -> ObjectSnapshot {
+    func asVersion() -> ObjectVersion {
         switch content {
-        case let .stable(object): object
-        case let .transient(snapshot):
-            ObjectSnapshot(snapshotID: snapshot.snapshotID, body: snapshot._body)
+        case let .version(object): object
+        case let .draft(draft):
+            ObjectVersion(versionID: draft.versionID, body: draft._body)
         }
     }
 }
 
-/// An object that can be modified before being inserted into a plane.
+/// An object that can be modified before being inserted into a composite version.
 ///
-/// Transient objects have short life time and should exist only for the purpose of constructing
+/// Drafts have short life time and should exist only for the purpose of constructing
 /// a transaction for a change. New objects are created within a ``TransientPlane`` using
-/// ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)``.
-/// Mutable versions of existing stable objects are created with``TransientPlane/mutate(_:)``.
+/// ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``.
+/// Drafts of existing object versions are created with ``TransientPlane/mutate(_:)``.
 ///
-/// Transient objects are converted to stable objects in ``Design/accept(_:appendHistory:)``.
+/// Drafts are converted to object versions in ``Design/accept(_:appendHistory:)``.
 ///
 /// - SeeAlso: ``TransientPlane``, ``Design/accept(_:appendHistory:)``
 ///
-public class TransientObject: ObjectProtocol {
+public class ObjectDraft: ObjectProtocol {
+    // TODO: Allow object type change. Precondition: same topology
     
     @usableFromInline
-    package var snapshotID: ObjectSnapshotID
+    package var versionID: ObjectVersionID
     @usableFromInline
     package var _body: ObjectBody
     
@@ -104,12 +105,12 @@ public class TransientObject: ObjectProtocol {
     var hasChanges: Bool { !changedAttributes.isEmpty }
     
     public init(type: ObjectType,
-                snapshotID: ObjectSnapshotID,
+                versionID: ObjectVersionID,
                 objectID: ObjectID,
                 topology: Topology = .unstructured,
                 attributes: [String:Variant] = [:])
     {
-        self.snapshotID = snapshotID
+        self.versionID = versionID
         self._body = ObjectBody(id: objectID,
                                 type: type,
                                 topology: topology,
@@ -117,8 +118,8 @@ public class TransientObject: ObjectProtocol {
         self.changedAttributes = Set()
     }
 
-    init(original: ObjectSnapshot, snapshotID: ObjectSnapshotID) {
-        self.snapshotID = snapshotID
+    init(original: ObjectVersion, versionID: ObjectVersionID) {
+        self.versionID = versionID
         self._body = original._body
         self.changedAttributes = Set()
     }

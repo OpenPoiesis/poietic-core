@@ -90,7 +90,7 @@ extension Relationship {
     // TODO: Add incomingCardinality once needed. Currently not expressible.
     // NOTE: The relationships in the world are orthogonal to relationships as specified in the
     //       metamodel. Therefore if there is incoming cardinality `one` in the metamodel, it is
-    //       handled at structural integrity of a design plane through the metamodel, not here.
+    //       handled at structural integrity of a composite version through the metamodel, not here.
     // public static var incomingCardinality: Cardinality { .many }
 }
 

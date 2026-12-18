@@ -13,6 +13,8 @@ public enum RawDesignWriterError: Error {
 
 /// Utility class.
 ///
+/// - Note: The writer uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
+///
 /// - Note: This is just a prototype of a functionality.
 ///
 public class JSONDesignWriter {
@@ -33,7 +35,7 @@ public class JSONDesignWriter {
     }
 
     public func write(_ design: RawDesign) -> Data {
-        let currentFormat: RawDesignV0_2 = RawDesignV0_2(rawDesign: design)
+        let currentFormat: RawDesignV0_3 = RawDesignV0_3(rawDesign: design)
         let encoder = JSONEncoder()
         let data: Data
 

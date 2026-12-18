@@ -10,90 +10,72 @@ extension DesignLoader {
     ///
     /// The method validates:
     ///
-    /// - Whether the object snapshot IDs and plane IDs, if provided, are unique
+    /// - Whether the object version IDs are unique
+    /// - Whether the composite version IDs are unique
+    /// - Whether the history point IDs are unique
     ///
-    /// - Returns: Validated context that is meant to be used as an input for identity resolution.
+    /// - Throws: ``DesignLoaderError`` when validation fails.
     /// - Note: This is just preliminary validation required for identity resolution, it does not
     ///         validate structural integrity. It is not possible to validate structural integrity
     ///         at this stage, because we do not have all necessary information about object
     ///         references.
     ///
-    internal func validate(rawDesign: RawDesign, identityManager: IdentityManager)
-        throws (DesignLoaderError) -> ValidationResolution
+    internal func validate(rawDesign: RawDesign)
+        throws (DesignLoaderError)
     {
-        // 1. Validate duplicate IDs.
-        var seen: Set<RawEntityID> = Set()
+        // TODO: Validation compares equal ID cases, should probably compare their strings.
         
-        for (index, snapshot) in rawDesign.snapshots.enumerated() {
-            guard let id = snapshot.snapshotID else { continue }
-            if seen.contains(id) {
-                throw .item(.objectSnapshots, index, .duplicateForeignID(id))
+        var seen: [RawEntityID:IdentityKind] = [:]
+        
+        for (index, object) in rawDesign.objects.enumerated() {
+            if let versionID = object.versionID {
+                if seen[versionID] != nil {
+                    throw .item(.objects, index, .duplicateForeignID(versionID))
+                }
+                else {
+                    seen[versionID] = .objectVersion
+                }
             }
-            seen.insert(id)
+
+            if let id = object.objectID {
+                if let existing = seen[id], existing != .object {
+                    throw .item(.objects, index, .duplicateForeignID(id))
+                }
+                else {
+                    seen[id] = .object
+                }
+            }
         }
 
-        for (index, plane) in rawDesign.planes.enumerated() {
-            guard let id = plane.id else { continue }
-            if seen.contains(id) {
-                throw .item(.planes, index, .duplicateForeignID(id))
+        for (index, composite) in rawDesign.composites.enumerated() {
+            if let versionID = composite.versionID {
+                if seen[versionID] != nil {
+                    throw .item(.composites, index, .duplicateForeignID(versionID))
+                }
+                else {
+                    seen[versionID] = .compositeVersion
+                }
             }
-            seen.insert(id)
-        }
-        
-        // 2. Validate Named References and Lists
-        var seenNames: Set<String> = Set()
-        
-        for (index, ref) in rawDesign.systemReferences.enumerated() {
-            guard self.entityType(ref.type) != nil else {
-                throw .item(.systemReferences, index, .unknownEntityType(ref.type))
+
+            if let id = composite.compositeID {
+                if let existing = seen[id], existing != .composite {
+                    throw .item(.composites, index, .duplicateForeignID(id))
+                }
+                else {
+                    seen[id] = .composite
+                }
             }
-            guard !seenNames.contains(ref.name) else {
-                throw .item(.systemReferences, index, .duplicateName(ref.name))
-            }
-            seenNames.insert(ref.name)
-        }
-        
-        seenNames.removeAll()
-        
-        for (index, ref) in rawDesign.userReferences.enumerated() {
-            guard self.entityType(ref.type) != nil  else {
-                throw .item(.userReferences, index, .unknownEntityType(ref.type))
-            }
-            guard !seenNames.contains(ref.name) else {
-                throw .item(.userReferences, index, .duplicateName(ref.name))
-            }
-            seenNames.insert(ref.name)
         }
 
-        seenNames.removeAll()
-
-        for (listIndex, list) in rawDesign.systemLists.enumerated() {
-            guard self.entityType(list.itemType) != nil  else {
-                throw .item(.systemLists, listIndex, .unknownEntityType(list.itemType))
+        if let history = rawDesign.history {
+            for (index, point) in history.points.enumerated() {
+                guard let id = point.id else { continue }
+                if seen[id] != nil {
+                    throw .item(.history, index, .duplicateForeignID(id))
+                }
+                seen[id] = .historyPoint
             }
-            guard !seenNames.contains(list.name) else {
-                throw .item(.systemLists, listIndex, .duplicateName(list.name))
-            }
-            seenNames.insert(list.name)
         }
-
-        seenNames.removeAll()
-
-        for (listIndex, list) in rawDesign.userLists.enumerated() {
-            guard self.entityType(list.itemType) != nil  else {
-                throw .item(.userLists, listIndex, .unknownEntityType(list.itemType))
-            }
-            guard !seenNames.contains(list.name) else {
-                throw .item(.userLists, listIndex, .duplicateName(list.name))
-            }
-            seenNames.insert(list.name)
-        }
-
-
-        return ValidationResolution(identityManager: identityManager,
-                                    rawSnapshots: rawDesign.snapshots,
-                                    rawPlanes: rawDesign.planes)
-        
     }
 
 }

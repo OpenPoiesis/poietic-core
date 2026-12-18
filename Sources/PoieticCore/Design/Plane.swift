@@ -5,45 +5,42 @@
 //  Created by Stefan Urbanek on 13/02/2023.
 //
 
-/// Protocol for version planes.
+/// Protocol for composite content.
 ///
-/// Fame Base is a protocol for all version plane types: ``TransientPlane`` and
-/// ``DesignPlane``
+/// Shared read-only content of ``CompositeVersion`` and ``TransientPlane``.
 ///
-public protocol Plane:
+public protocol CompositeContent:
     GraphProtocol where NodeKey == ObjectID,
                         EdgeKey == ObjectID,
                         Edge == DesignObjectEdge {
-    /// Design to which the plane belongs.
-    var design: Design { get }
     
-    var id: PlaneID { get }
+    var id: CompositeVersionID { get }
     
-    /// Get a list of all snapshots in the plane.
+    /// Get a list of all object versions in the content.
     ///
-    var snapshots: [ObjectSnapshot] { get }
+    var objects: [ObjectVersion] { get }
     
-    /// Get a list of object IDs in the plane.
+    /// Get a list of object IDs in the content.
     var objectIDs: [ObjectID] { get }
 
-    /// Check whether the plane contains an object with given ID.
+    /// Check whether the content contains an object with given ID.
     ///
-    /// - Returns: `true` if the plane contains the object, otherwise `false`.
+    /// - Returns: `true` if the content contains the object, otherwise `false`.
     ///
     func contains(_ objectID: ObjectID) -> Bool
     
-    /// Return an object with given ID from the plane or `nil` if the plane
+    /// Return an object with given ID from the content or `nil` if the content
     /// does not contain such object.
     ///
-    func object(_ objectID: ObjectID) -> ObjectSnapshot?
+    func object(_ objectID: ObjectID) -> ObjectVersion?
     
     /// Get an object by an ID.
     ///
-    subscript(objectID: ObjectID) -> ObjectSnapshot? { get }
+    subscript(objectID: ObjectID) -> ObjectVersion? { get }
     
     /// Get objects of given type.
     ///
-    func filter(type: ObjectType) -> [ObjectSnapshot]
+    func filter(type: ObjectType) -> [ObjectVersion]
     
     /// Get distinct values of an attribute.
     func distinctAttribute(_ attributeName: String, ids: some Collection<ObjectID>) -> Set<Variant>
@@ -54,9 +51,9 @@ public protocol Plane:
     /// Get shared traits of a list of objects.
     func sharedTraits(_ ids: some Collection<ObjectID>) -> [Trait]
     
-    /// Filter IDs and keep only those that are contained in the plane.
+    /// Filter IDs and keep only those that are contained in the content.
     ///
-    /// Use this function to sanitise a selection between plane changes, if you want to preserve
+    /// Use this function to sanitise a selection between version changes, if you want to preserve
     /// the selection between edits.
     ///
     /// - SeeAlso: ``Selection``
@@ -66,8 +63,8 @@ public protocol Plane:
 
 // MARK: - Default Implementations
 
-extension Plane {
-    public subscript(id: ObjectID) -> ObjectSnapshot? {
+extension CompositeContent {
+    public subscript(id: ObjectID) -> ObjectVersion? {
         get {
             self.object(id)
         }
@@ -77,16 +74,16 @@ extension Plane {
     /// This method is used to find singleton objects, for example
     /// design info object.
     ///
-    public func first(type: ObjectType) -> ObjectSnapshot? {
-        return snapshots.first { $0.type.matches(type) }
+    public func first(type: ObjectType) -> ObjectVersion? {
+        return objects.first { $0.type.matches(type) }
     }
     
-    /// Filter snapshots by object type.
+    /// Filter objects by object type.
     ///
     /// - Note: The type is compared my name matching. See ``ObjectType/matches(_:)-(ObjectType)``
     ///
-    public func filter(type: ObjectType) -> [ObjectSnapshot] {
-        return snapshots.filter { $0.type.matches(type) }
+    public func filter(type: ObjectType) -> [ObjectVersion] {
+        return objects.filter { $0.type.matches(type) }
     }
     
     /// Filter objects with given trait.
@@ -95,16 +92,16 @@ extension Plane {
     ///
     /// - Note: The trait is compared my name matching. See ``Trait/matches(_:)-(Trait)``
     ///
-    public func filter(trait: Trait) -> [ObjectSnapshot] {
-        return snapshots.filter {
+    public func filter(trait: Trait) -> [ObjectVersion] {
+        return objects.filter {
             $0.type.traits.contains { $0.matches(trait) }
         }
     }
     
     /// Filter objects by a closure.
     ///
-    public func filter(_ test: (ObjectSnapshot) -> Bool) -> [ObjectSnapshot] {
-        return snapshots.filter(test)
+    public func filter(_ test: (ObjectVersion) -> Bool) -> [ObjectVersion] {
+        return objects.filter(test)
     }
     
     /// Get the first object satisfying the condition.
@@ -112,8 +109,8 @@ extension Plane {
     /// If multiple objects satisfy the condition, then which one is
     /// returned is undefined.
     ///
-    public func first(where predicate: (ObjectSnapshot) -> Bool) -> ObjectSnapshot? {
-        return snapshots.first(where: predicate)
+    public func first(where predicate: (ObjectVersion) -> Bool) -> ObjectVersion? {
+        return objects.first(where: predicate)
     }
     
     /// Get the first object with given trait.
@@ -123,12 +120,12 @@ extension Plane {
     ///
     /// Use this only for traits of singletons.
     ///
-    public func first(trait: Trait) -> ObjectSnapshot? {
-        return snapshots.first { $0.type.hasTrait(trait) }
+    public func first(trait: Trait) -> ObjectVersion? {
+        return objects.first { $0.type.hasTrait(trait) }
     }
     
-    public func filter(_ predicate: Predicate) -> [ObjectSnapshot] {
-        return snapshots.filter {
+    public func filter(_ predicate: Predicate) -> [ObjectVersion] {
+        return objects.filter {
             predicate.match($0, in: self)
         }
     }
@@ -170,11 +167,11 @@ extension Plane {
 
 // MARK: - Graph Implementations
 
-extension Plane {
+extension CompositeContent {
     /// First object with exact name match or with normalised name match.
     ///
-    /// If the plane contains multiple objects with the same name,
-    /// then one is returned arbitrarily. Plane-level names can not assure uniqueness;
+    /// If the content contains multiple objects with the same name,
+    /// then one is returned arbitrarily. Content-level names can not assure uniqueness;
     /// uniqueness is a domain-level concern.
     ///
     /// - Returns: First object found with given name or `nil` if no object
@@ -182,9 +179,9 @@ extension Plane {
     ///
     /// - Complexity: O(n)
     ///
-    public func object(named name: String) -> ObjectSnapshot? {
+    public func object(named name: String) -> ObjectVersion? {
         // TODO: Add a convenience map [normalised key: [ObjectID]]
-        let exactFirst = snapshots.first {
+        let exactFirst = objects.first {
             guard let objectName = $0.name else { return false }
             return objectName == name
         }
@@ -193,7 +190,7 @@ extension Plane {
         }
         
         let key = NormalizedName.normalize(name)
-        return snapshots.first {
+        return objects.first {
             guard let objectName = $0.name else { return false }
             return NormalizedName.normalize(objectName) == key
         }
@@ -208,12 +205,12 @@ extension Plane {
     /// 2. Try exact name match.
     /// 3. Normalise the reference and match to normalising object name.
     ///
-    /// - Note: If the plane contains multiple objects with matching name, then the one is
+    /// - Note: If the content contains multiple objects with matching name, then the one is
     ///   returned arbitrarily. Subsequent calls do not guarantee that the same object is returned.
     ///
     /// - Complexity: O(n)
     ///
-    public func object(stringReference: String) -> ObjectSnapshot? {
+    public func object(stringReference: String) -> ObjectVersion? {
         if let id = ObjectID(stringReference), contains(id) {
             return self[id]
         }
@@ -225,7 +222,7 @@ extension Plane {
 
 // MARK: Distinct queries
 
-extension Plane {
+extension CompositeContent {
     public func distinctAttribute(_ attributeName: String, ids: some Collection<ObjectID>) -> Set<Variant> {
         // TODO: Use ordered set here
         var values: Set<Variant> = Set()
@@ -240,7 +237,7 @@ extension Plane {
 
     /// Get distinct object types of a list of objects.
     ///
-    /// IDs that do not have corresponding objects in the plane are ignored.
+    /// IDs that do not have corresponding objects in the content are ignored.
     ///
     public func distinctTypes(_ ids: some Collection<ObjectID>) -> [ObjectType] {
         var types: [ObjectType] = []

@@ -24,9 +24,9 @@ public struct ParsedExpressionComponent: Component {
 ///
 public struct ExpressionParserSystem: System {
     public static func update(_ world: World) throws (InternalSystemError) {
-        guard let plane = world.plane else { return }
+        guard let composite = world.version else { return }
         
-        for object in plane.filter(trait: SimulationDomain.Traits.Formula) {
+        for object in composite.filter(trait: SimulationDomain.Traits.Formula) {
             guard let formula: String = object["formula"],
                   let entity = world.entity(object.objectID)
             else { continue }
@@ -35,7 +35,7 @@ public struct ExpressionParserSystem: System {
         }
     }
 
-    static func parseExpression(_ formula: String, object: ObjectSnapshot, entity: RuntimeEntity) {
+    static func parseExpression(_ formula: String, object: ObjectVersion, entity: RuntimeEntity) {
         let expr: UnboundExpression
         let component: ParsedExpressionComponent
         let parser = ExpressionParser(string: formula)

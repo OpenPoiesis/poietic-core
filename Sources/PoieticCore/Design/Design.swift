@@ -21,87 +21,72 @@
 /// The _Metamodel_ defines types of objects, constraints and other properties
 /// of the design, which are used to validate design's integrity.
 ///
-/// Different versions of design objects is organised in _version planes_. Each version plane
+/// Different versions of design objects are organised in _composite versions_. Each composite version
 /// represents a change, which can be thought as a change in time or as an alternative version.
 ///
 /// Each design object, as a logical entity, has a unique identity within the whole design:
 /// ``ObjectProtocol/objectID``. The _objectID_ refers to an object including
-/// all its versions – object snapshots. Within a plane, the object ID is unique.
+/// all its versions – object versions. Within the design, the object ID is unique.
 ///
-/// The design distinguishes between two states of a version plane:
-/// ``DesignPlane`` – immutable version snapshot of a plane, that is guaranteed
+/// The design distinguishes between two states of a composite version:
+/// ``CompositeVersion`` – immutable version of a composite, that is guaranteed
 /// to be valid and follow all required constraints. The ``TransientPlane``
-/// represents a transaction of plane. The integrity is enforced once the
-/// plane is accepted using ``Design/accept(_:appendHistory:)``.
+/// represents a transaction. The integrity is enforced once the
+/// version is accepted using ``Design/accept(_:appendHistory:)``.
 ///
-/// Design planes are immutable and they are persisted. They are guaranteed to follow requirements
+/// Composite versions are immutable and persisted. They are guaranteed to follow requirements
 /// of the metamodel.
 ///
 /// ``TransientPlane``s can be changed, they do not have to follow requirements
-/// of the metamodel. They are _not_ persisted. See _Archiving_ below.
+/// of the metamodel. They are _not_ persisted.
 ///
-/// The concept of planes allows us to have functionality like undo/redo,
+/// The concept of composites and versions allows us to have functionality like undo/redo,
 /// version branching, different timelines, sub-system specific annotations
-/// without disturbing the original planes, etc.
+/// without disturbing the original versions, etc.
 ///
 ///
 /// ## Editing (Mutating)
 ///
 /// Objects of the design are always changed in a relationship with all
-/// other objects within the same plane. When a single change requires mutating
+/// other objects within the same composite version. When a single change requires mutating
 /// multiple objects, all the object changes are grouped into a single change
-/// that results in a new plane.
+/// that results in a new composite version.
 ///
-/// To make a change and produce a new plane:
+/// To make a change and produce a new version:
 ///
-/// 1. Derive a new plane from an existing one or create a new plane using
-///   ``createPlane(deriving:id:)``.
-/// 2. Add objects to the derived plane using ``TransientPlane/create(_:objectID:snapshotID:topology:attributes:)``
+/// 1. Derive a new version from an existing one or create a new version using
+///   ``createVersion(deriving:id:)``.
+/// 2. Add objects to the derived version using ``TransientPlane/create(_:objectID:versionID:topology:attributes:)``
 ///    or ``TransientPlane/insert(_:)``.
-/// 3. To mutate existing objects in the plane, first derive an new mutable
-///    snapshot of the object using ``TransientPlane/mutate(_:)`` and
-///    make changes using the returned new snapshot.
-/// 4. Conclude all the changes by accepting the plane ``accept(_:appendHistory:)``.
+/// 3. To mutate existing objects in the version, first derive a new draft
+///    of the object using ``TransientPlane/mutate(_:)`` and
+///    make changes using the returned new draft.
+/// 4. Conclude all the changes by accepting the version ``accept(_:appendHistory:)``.
 ///
-/// Plane can be accepted only if the constraints are satisfied. When the plane
-/// violates ant of the constraints the `accept()` method throws a
+/// Version can be accepted only if the constraints are satisfied. When the version
+/// violates any of the constraints the `accept()` method throws a
 /// ``ConstraintViolation`` with more details about which objects violated
 /// which constraints.
 ///
-/// If mutable plane for some reason is not going to be used further, for
+/// If a transient version for some reason is not going to be used further, for
 /// example if it contains domain errors, it can be discarded using
-/// ``discard(_:)``. Discarded plane and its derived object will be removed from
+/// ``discard(_:)``. Discarded version and its derived objects will be removed from
 /// the design.
 ///
-/// ## Named Planes
+/// ## Named Composites
 ///
-/// Named planes are used to store design-wide, non-versioned content. For example, application
-/// state such as current view position. Named planes can not be included in the undo/redo history.
+/// Named composites are used to store design-wide, non-versioned content. For example, application
+/// state such as current view position. Named composites can not be included in the undo/redo history.
 ///
-///
-/// ## Archiving
-///
-/// The design can be archived (in the future incrementally synchronised)
-/// to a persistent store. All stable planes are stored. Transient planes are not
-/// included in the archive and therefore not restored after unarchiving.
-/// Therefore one can rely on the archive containing only planes that maintain integrity as defined by the
-/// metamodel.
 ///
 /// ## Garbage Collection
 ///
-/// The design keeps only those object snapshots which are contained in planes,
-/// be it a transient plane or a stable plane. If a plane is removed, all objects
-/// that are referred to only by that plane and no other plane, are removed
-/// from the design as well.
-///
-/// - Remark: The concepts of mutable plane, accept and discard are somewhat
-///   analogous to a transaction, commit and rollback respectively. However,
-///   accepted planes are not immediately put into a single historical
-///   timeline and they might organised into different arrangements. "Rollback"
-///   would not make sense, since there might be nothing to go back from, if
-///   we are not appending the plane to a history timeline.
+/// The design keeps only those object versions which are contained in composite versions or
+/// transient planes. If a composite version is removed, all objects that are referred to only by
+/// that version and no other are removed from the design as well.
 ///
 public class Design {
+    public static let MainCompositeName = "main"
     /// Meta-model that the design conforms to.
     ///
     /// The metamodel is used for validation of the model contained within the
@@ -116,532 +101,233 @@ public class Design {
     ///
     public let identityManager: IdentityManager
     
-    var _objectSnapshots: RCTable<ObjectSnapshot>
-
-    /// Planes that have been accepted and are in fact validated with the metamodel.
-    var _validatedPlanes: RCTable<DesignPlane>
     var _objects: RCTable<LogicalObject>
-    var _transientPlanes: [PlaneID: TransientPlane]
+    var _objectVersions: RCTable<ObjectVersion>
 
-    var _namedPlanes: [String: DesignPlane]
-    public var namedPlanes: [String: DesignPlane] { _namedPlanes }
-    
-    
-    /// Chronological list of design snapshots.
-    ///
-    /// - SeeAlso: ``accept(_:appendHistory:)``,``redoList``, ``undo(to:)``, ``redo(to:)``
-    ///
-    public var versionHistory: [PlaneID] {
-        guard let currentPlaneID else {
-            return []
+    /// Versions that have been accepted and are in fact validated with the metamodel.
+    var _composites: RCTable<Composite>
+    var _compositeVersions: RCTable<CompositeVersion>
+
+    var _roots: [String: CompositeID]
+    public var roots: [String: Composite] {
+        var result: [String: Composite] = [:]
+        for (name, id) in _roots {
+            guard let composite = _composites[id] else { continue }
+            result[name] = composite
         }
-        return undoList + [currentPlaneID] + redoList
+        return result
     }
-    
-    /// ID of the current plane from the history perspective.
-    ///
-    /// - Note: `currentPlaneID` is guaranteed not to be `nil` when there is
-    ///   a history.
-    ///
-    public internal(set) var currentPlaneID: PlaneID?
 
-    /// Get the current stable plane.
+    /// ID of the main composite – a composite that contains the main model.
+    // TODO: Make this top-level, not a roots entry
+    public var mainCompositeID: CompositeID? { _roots[Self.MainCompositeName] }
+
+    /// Pending transaction.
     ///
-    /// - Note: It is a programming error to get current plane when there is no
+    /// Design can have only one pending transaction at a time.
+    ///
+    var _transaction: Transaction? = nil
+    
+    var _history: History
+        
+    /// ID of the current version from the history perspective.
+    ///
+    public var currentVersionID: CompositeVersionID? {
+        guard let head = _history.head,
+              let main = mainCompositeID
+        else { return nil }
+        
+        return head.state[main]
+    }
+
+    /// Get the current version of design composite.
+    ///
+    /// - Note: It is a programming error to get current version when there is no
     ///         history.
     ///
-    public var currentPlane: DesignPlane? {
-        guard let currentPlaneID,
-              let plane = _validatedPlanes[currentPlaneID] else { return nil }
-        return plane
+    public var currentVersion: CompositeVersion? {
+        guard let currentVersionID,
+              let composite = _compositeVersions[currentVersionID] else { return nil }
+        return composite
     }
-
-    /// List of IDs of planes in chronological order of acceptance, that can be removed from
-    /// history.
-    ///
-    /// - SeeAlso: ``redoList``, ``undo(to:)``, ``redo(to:)``
-    ///
-    public internal(set) var undoList: [PlaneID] = []
-
-    /// List of IDs of undone planes can be re-done.
-    ///
-    /// When a new plane is appended to the version history, the list
-    /// of re-doable planes is emptied.
-    ///
-    /// - SeeAlso: ``undoList``, ``undo(to:)``, ``redo(to:)``
-    ///
-    public internal(set) var redoList: [PlaneID] = []
 
     // MARK: - Creation
     /// Create a new design that conforms to the given metamodel.
     ///
-    /// The new design will be empty, it will not have any design planes. Typical next step is to
-    /// create and populated first plane:
+    /// The new design will be empty, it will not have any design versions. Typical next step is to
+    /// create and populated first version:
     ///
     /// ```swift
     /// let design = Design(metamodel: Metamodel.Basic)
-    /// let trans = design.createPlane()
+    /// let trans = design.createVersion()
     /// let object = trans.create(ObjectType.DesignInfo)
     /// object["title"] = "My Design"
     ///
     /// try design.accept(trans)
     /// ```
-    /// - SeeAlso: ``createPlane(deriving:id:)``
+    /// - SeeAlso: ``createVersion(deriving:id:)``
     ///
     public init(metamodel: Metamodel = Metamodel()) {
-        self._objectSnapshots = RCTable()
-        self._validatedPlanes = RCTable()
         self._objects = RCTable()
-        self._transientPlanes = [:]
-        self._namedPlanes = [:]
-        self.undoList = []
-        self.redoList = []
+        self._objectVersions = RCTable()
+        self._composites = RCTable()
+        self._compositeVersions = RCTable()
+        
+        self._roots = [:]
+        self._history = History()
         self.metamodel = metamodel
         self.identityManager = IdentityManager()
     }
     
-    // MARK: - Snapshots
-    /// True if the design does not contain any stable planes nor object snapshots.
+    // FIXME: Remove this function when multi-composite design is implemented.
+    /// A workaround function to allocate main composite ID before we get
+    /// multi-composite Designs.
     ///
-    /// - Note: Design might contain orphaned snapshots but no planes. Despite such design is
-    ///         unusual, it is not considered empty, as the snapshots are still persisted.
-    /// - Note: Transient planes are not counted as they are not persisted.
+    /// Should be called on first attempt to create composite version, regardless of success.
+    ///
+    /// - Important: Main composite must not be allocated at Design.init()
+    ///
+    func _initialiseMainComposite() -> CompositeID {
+        precondition(mainCompositeID == nil)
+        let id = identityManager.reserveNew(type: .composite)
+        identityManager.use(reserved: id)
+        self._roots[Self.MainCompositeName] = id
+        return id
+    }
+    
+    // MARK: - Query: Objects
+    /// True if the design does not contain any composite versions nor object versions.
+    ///
+    /// - Note: Design might contain orphaned object versions but no composite versions. Despite such design is
+    ///         unusual, it is not considered empty, as the object versions are still persisted.
+    /// - Note: Composite drafts are not counted as they are not persisted.
     ///
     public var isEmpty: Bool {
-        return _objectSnapshots.isEmpty && _validatedPlanes.isEmpty
+        return _objectVersions.isEmpty && _compositeVersions.isEmpty
     }
    
-    /// Get a collection of all stable snapshots in all stable planes.
+    /// Get a collection of all object versions in all composite versions.
     ///
-    public var objectSnapshots: some Collection<ObjectSnapshot> {
-        return _objectSnapshots
+    public var objectVersions: some Collection<ObjectVersion> {
+        return _objectVersions
     }
 
-    /// Get a snapshot by snapshot ID.
+    /// Get an object version by version ID.
     ///
-    func snapshot(_ id: ObjectSnapshotID) -> ObjectSnapshot? {
-        return _objectSnapshots[id]
-    }
-
-    public func contains(snapshot id: ObjectSnapshotID) -> Bool {
-        return _objectSnapshots.contains(id)
+    public func objectVersion(_ id: ObjectVersionID) -> ObjectVersion? {
+        return _objectVersions[id]
     }
     
-    func referenceCount(_ snapshotID: ObjectSnapshotID) -> Int? {
-        return _objectSnapshots.referenceCount(snapshotID)
+    public func contains(objectVersion id: ObjectVersionID) -> Bool {
+        return _objectVersions.contains(id)
     }
+
+    func referenceCount(_ objectVersionID: ObjectVersionID) -> Int? {
+        return _objectVersions.referenceCount(objectVersionID)
+    }
+
+    // MARK: - Query: Composites
     
-    // MARK: - Planes
-    
-    /// List of all stable planes in the design.
-    ///
-    public var planes: some Collection<DesignPlane> {
-        return _validatedPlanes.items
-    }
-    
-    /// Get a stable plane with given ID.
-    ///
-    /// - Returns: A stable plane, if it is contained in the design and is stable (not transient),
-    ///   otherwise `nil`.
-    ///
-    public func plane(_ id: PlaneID) -> DesignPlane? {
-        guard let plane = _validatedPlanes[id] else { return nil }
-        return plane
+    public var composites: some Collection<Composite>  { self._composites }
+    public func composite(_ id: CompositeVersionID) -> Composite? {
+        guard let composite = _composites[id] else { return nil }
+        return composite
     }
 
-    /// Test whether the design contains a stable plane with given ID.
-    ///
-    public func containsPlane(_ id: PlaneID) -> Bool {
-        return _validatedPlanes[id] != nil
+    public func contains(composite id: CompositeID) -> Bool {
+        return _composites.contains(id)
     }
-    
-    /// Get a plane from the list of named planes.
+    // MARK: - Query: Composite Versions
+
+    /// List of all composite versions in the design.
     ///
-    /// See the discussion in the ``Design`` about named planes.
-    ///
-    /// - SeeAlso: ``accept(_:replacingName:)``
-    ///
-    public func plane(name: String) -> DesignPlane? {
-        guard let plane = _namedPlanes[name] else { return nil }
-        return plane
+    public var compositeVersions: some Collection<CompositeVersion> {
+        return _compositeVersions.items
     }
 
-    /// Create a new plane or derive a plane from an existing plane.
+    /// Test whether the design contains a composite version with given ID.
     ///
-    /// - Parameters:
-    ///     - original: A stable plane to derive new plane from. If not provided,
-    ///       a new plane will be created.
-    ///     - id: Proposed ID of the new plane. Must be unique and must not
-    ///       already exist in the design. If not provided, a new unique ID
-    ///       is generated.
-    ///
-    /// The newly derived plane will not own any of the objects from the
-    /// original plane.
-    /// See ``TransientPlane/init(design:id:snapshots:)`` for more information
-    /// about how the objects from the original plane are going to be treated.
-    ///
-    /// - Precondition: The `original` plane must exist in the design.
-    /// - Precondition: The design must not contain a plane with `id`.
-    ///
-    /// - SeeAlso: ``accept(_:appendHistory:)``, ``discard(_:)``
-    ///
-    @discardableResult
-    public func createPlane(deriving original: (any Plane)? = nil,
-                            id: PlaneID? = nil) -> TransientPlane {
-        // TODO: Throw some identity error here
-        let actualID: PlaneID
-        if let id {
-            let success = identityManager.reserve(id, type: .plane)
-            precondition(success, "ID already used (\(id)")
-            actualID = id
-        }
-        else {
-            actualID = identityManager.reserveNew(type: .plane)
-        }
-        
-        let derived: TransientPlane
-        if let original {
-            precondition(original.design === self, "Trying to clone a plane from different design")
-            derived = TransientPlane(design: self, id: actualID, snapshots: original.snapshots)
-        }
-        else {
-            derived = TransientPlane(design: self, id: actualID)
-        }
-
-        _transientPlanes[actualID] = derived
-        return derived
+    public func contains(compositeVersion id: CompositeVersionID) -> Bool {
+        return _compositeVersions.contains(id)
+    }
+    public func contains(compositeVersion versionID: CompositeVersionID, inComposite compositeID: CompositeID) -> Bool {
+        let versions = self.compositeVersions(of: compositeID)
+        return versions.contains { $0.id == versionID }
     }
 
-    /// Discards the mutable plane that is associated with the design.
+    /// Get a composite version with given ID.
     ///
-    public func discard(_ plane: TransientPlane) {
-        precondition(isPending(plane))
-
-        identityManager.freeReservation(plane.id)
-        identityManager.freeReservations(Array(plane._reservations))
-        _transientPlanes[plane.id] = nil
-        plane.discard()
+    /// - Returns: A composite version, if it is contained in the design, otherwise `nil`.
+    ///
+    public func compositeVersion(_ id: CompositeVersionID) -> CompositeVersion? {
+        guard let composite = _compositeVersions[id] else { return nil }
+        return composite
     }
-    
-    /// Return `true` if the transient plane is owned by the design and is in transient state.
-    /// 
-    public func isPending(_ trans: TransientPlane) -> Bool {
-        return trans.design === self
-                && trans.state == .transient
-                && _transientPlanes[trans.id] != nil
-    }
-    
-    /// Remove a plane from the design.
-    ///
-    /// The plane will also be removed from named planes, undoable plane list and redo-able plane
-    /// list. If the plane was the current plane, then the current plane will be the last plane in
-    /// the undo list, if the list is not empty. Otherwise, the current plane will be nil.
-    ///
-    /// - Parameters:
-    ///     - id: ID of a stable plane owned by the design.
-    ///
-    /// - Precondition: The plane with given ID must exist in the design.
-    ///
-    public func removePlane(_ id: PlaneID) {
-        guard let plane = _validatedPlanes[id] else {
-            preconditionFailure("Unknown plane ID \(id)")
-        }
-        // Currently no one can retain a plane.
-        assert(_validatedPlanes.referenceCount(id) == 1)
-
-        undoList.removeAll { $0 == id }
-        redoList.removeAll { $0 == id }
-
-        if currentPlaneID == id {
-            if undoList.isEmpty {
-                currentPlaneID = nil
-            }
-            else {
-                currentPlaneID = undoList.removeLast()
-            }
-        }
-
-        let removeKeys = _namedPlanes.compactMap {
-            if $0.value.id == id { $0.key }
-            else { nil }
-        }
-        for key in removeKeys {
-            _namedPlanes[key] = nil
-        }
-
-        for snapshot in plane.snapshots {
-            _release(snapshot: snapshot.snapshotID)
-        }
-
-        _validatedPlanes.remove(id)
-        identityManager.free(id)
-    }
-    
-    /// Release a snapshot.
-    ///
-    /// This method is called when a plane containing a snapshot is removed from the design. If
-    /// there are no planes referring to a snapshot, then the snapshot is removed from the design.
-    ///
-    /// - SeeAlso: ``removePlane(_:)``
-    ///
-    internal func _release(snapshot id: ObjectSnapshotID) {
-        guard let snapshot = _objectSnapshots[id] else {
-            preconditionFailure("Unknown snapshot ID \(id)")
-        }
-        if _objectSnapshots.release(id) {
-            identityManager.free(id)
-            if _objects.release(snapshot.objectID) {
-                identityManager.free(snapshot.objectID)
-            }
-        }
-    }
-    
-    /// Accepts a transient plane if valid, make it a stable plane.
-    ///
-    /// Accepting a plane is analogous to a transaction commit in a database.
-    ///
-    /// Before the plane is accepted it is validated using
-    /// ``ConstraintChecker/validate(_:)``.
-    /// If the plane does not violate any constraints and has referential
-    /// integrity, then it is frozen: all owned objects in the plane are
-    /// frozen.
-    ///
-    /// A new ``DesignPlane`` is created with all objects from the original
-    /// plane. The new plane is added to the list of stable planes.
-    ///
-    /// If `appendHistory` is `true` then the plane is also added at the end
-    /// of the undo list. If there are any redo-able planes, they are all
-    /// removed.
-    ///
-    /// - Returns: The newly created stable plane.
-    /// - Throws: `PlaneValidationError` when the plane contents violates
-    ///   constraints of the design.
-    ///
-    /// - SeeAlso: ``ConstraintChecker/validate(_:)``,
-    ///     ``StructuralValidator/validate(_:in:)``
-    ///
-    /// - Precondition: Plane must belong to the design.
-    /// - Precondition: Plane must be in transient state.
-    /// - Precondition: Plane with give ID must not be already accepted and must
-    ///   exist as a transient plane in the design.
-    ///
-    @discardableResult
-    public func accept(_ plane: TransientPlane, appendHistory: Bool = true)
-    throws (PlaneValidationError) -> DesignPlane {
-        let validated = try validateAndInsert(plane)
-
-        if appendHistory {
-            if let currentPlaneID {
-                undoList.append(currentPlaneID)
-            }
-            for id in redoList {
-                removePlane(id)
-            }
-            redoList.removeAll()
-        }
-        currentPlaneID = validated.id
-
-        return validated
+    public func compositeVersions(of compositeID: CompositeID) -> [CompositeVersion] {
+        // TODO: Move to Composite.versions
+        return compositeVersions.filter { $0.compositeID == compositeID }
     }
 
-    /// Accept a plane as a named plane, replacing the previous plane with the same name.
-    ///
-    /// Example:
-    ///
-    /// ```swift
-    /// let original = design.plane(name: "settings")
-    /// let trans = design.createPlane(deriving: original)
-    /// let settings: TransientObject
-    ///
-    /// if let obj = trans.first(type: .DiagramSettings) {
-    ///    settings = trans.mutate(obj.id)
-    /// }
-    /// else {
-    ///    settings = trans.create(.DiagramSettings)
-    /// }
-    ///
-    /// settings["view_position"] = Variant(Point(100, 100))
-    /// settings["view_zoom"] = Variant(2.0)
-    ///
-    /// try design.accept(trans, replacingName: "settings")
-    /// ```
-    ///
-    /// - SeeAlso: ``plane(name:)``
-    ///
-    @discardableResult
-    public func accept(_ plane: TransientPlane, replacingName name: String)
-    throws (PlaneValidationError) -> DesignPlane {
-        let old = _namedPlanes[name]
-        let stable = try validateAndInsert(plane)
-
-        if let old {
-            removePlane(old.id)
-        }
-        _namedPlanes[name] = stable
-        return stable
-    }
-    
-    /// Unsafely create a named plane.
-    ///
-    /// Used by the design loader when finalising loading.
-    ///
-    internal func unsafeAssignName(name: String, planeID: PlaneID) {
-        _namedPlanes[name] = plane(planeID)
-    }
-
-    internal func validateAndInsert(_ plane: TransientPlane) throws (PlaneValidationError) -> DesignPlane {
-        precondition(plane.design === self)
-        precondition(plane.state == .transient)
-        precondition(!_validatedPlanes.contains(plane.id), "Duplicate plane ID \(plane.id)")
-        precondition(_transientPlanes[plane.id] != nil, "No transient plane with ID \(plane.id)")
-        
-        let snapshots: [ObjectSnapshot] = plane.snapshots
-        do {
-            try StructuralValidator.validate(snapshots: snapshots, in: plane)
-        }
-        catch {
-            throw .brokenStructuralIntegrity(error)
-        }
-        
-        let stablePlane = DesignPlane(design: self, id: plane.id, snapshots: snapshots)
-
-        let checker = ConstraintChecker(metamodel)
-        try checker.validate(stablePlane)
-
-        _transientPlanes[plane.id] = nil
-
-        unsafeInsert(stablePlane)
-        identityManager.use(reserved: plane.id)
-        identityManager.use(reserved: plane._reservations)
-        plane.accept()
-        return stablePlane
-    }
-
-    /// Insert a plane without topological or snapshot reference validation.
-    ///
-    /// This method is used internally by transactions and by the loader.
-    ///
-    /// The caller is responsible for:
-    ///
-    /// 1. Validating the plane for structural integrity. See ``StructuralValidator/validate(_:in:)``.
-    /// 2. Validating constraints with ``ConstraintChecker/validate(_:)``.
-    /// 3. Making sure that the identities are properly marked as used with the
-    ///    ``Design/identityManager``.
-    ///
-    /// - Parameters:
-    ///   - plane: Plane to be inserted.
-    ///
-    /// - Precondition: The plane ID must be reserved.
-    /// - Precondition: The design must not contain a plane with given ID.
-    ///
-    public func unsafeInsert(_ plane: DesignPlane) {
-        precondition(plane.design === self)
-        precondition(!_validatedPlanes.contains(plane.id), "Duplicate plane ID \(plane.id)")
-        precondition(_transientPlanes[plane.id] == nil)
-
-        for snapshot in plane.snapshots {
-            if _objects.contains(snapshot.objectID) {
-                _objects.retain(snapshot.objectID)
-            }
-            else {
-                _objects.insert(LogicalObject(id: snapshot.objectID))
-            }
-            _objectSnapshots.insertOrRetain(snapshot)
-        }
-
-        _validatedPlanes.insert(plane)
-    }
-    
-    /// Flag whether the design has any un-doable planes.
+    /// Flag whether the design has any un-doable versions.
     ///
     /// - SeeAlso: ``undo(to:)``, ``redo(to:)``, ``canRedo``
     ///
     public var canUndo: Bool {
-        return !undoList.isEmpty
+        return _history.canUndo
     }
 
-    /// Flag whether the design has any re-doable planes.
+    /// Flag whether the design has any re-doable versions.
     ///
     /// - SeeAlso: ``undo(to:)``, ``redo(to:)``, ``canUndo``
     ///
     public var canRedo: Bool {
-        return !redoList.isEmpty
+        return _history.canRedo
     }
-
-    /// Change the current plane to `planeID` which is one of the previous
-    /// planes in the undo history.
+    
+    /// Change the current version to `versionID` which is one of the previous
+    /// versions in the undo history.
     ///
-    /// It is up to the caller to verify whether the provided plane ID is part
+    /// It is up to the caller to verify whether the provided version ID is part
     /// of undoable history.
     ///
     /// - Returns: `true` if there was anything to undo, `false` if there was nothing to undo.
-    /// - Precondition: `planeID` must exist in the undo history.
+    /// - Precondition: `versionID` must exist in the undo history.
     /// - SeeAlso: ``redo(to:)``, ``canUndo``, ``canRedo``
     ///
     @discardableResult
-    public func undo(to planeID: PlaneID? = nil) -> Bool {
-        guard !undoList.isEmpty else {
-            return false
-        }
-        
-        let actualPlaneID = planeID ?? undoList.last!
-        guard let index = undoList.firstIndex(of: actualPlaneID) else {
-            fatalError("Trying to undo to plane \(actualPlaneID), which does not exist in the history")
-        }
-
-        var suffix = undoList.suffix(from: index)
-
-        let newCurrentPlaneID = suffix.removeFirst()
-
-        undoList = Array(undoList.prefix(upTo: index))
-        redoList = suffix + [currentPlaneID!] + redoList
-
-        currentPlaneID = newCurrentPlaneID
-        return true
+    public func undo(to newHeadID: HistoryPointID? = nil) -> Bool {
+        precondition(_transaction == nil)
+        return _history.undo(to: newHeadID)
     }
     
-    /// Change the current plane to `planeID` which is one of the previously
-    /// undone planes.
+    /// Change the current version to `versionID` which is one of the previously
+    /// undone versions.
     ///
-    /// The redo history is emptied when a new plane is derived from the current
-    /// plane.
+    /// The redo history is emptied when a new version is derived from the current
+    /// version.
     ///
-    /// It is up to the caller to verify whether the provided plane ID is part
+    /// It is up to the caller to verify whether the provided version ID is part
     /// of redoable history, otherwise it is a programming error.
     ///
     /// - Returns: `true` if there was anything to redo, `false` if there was nothing to redo.
-    /// - Precondition: `planeID` must exist in the redo history.
+    /// - Precondition: `versionID` must exist in the redo history.
     /// - SeeAlso: ``undo(to:)``, ``canUndo``, ``canRedo``
     ///
     @discardableResult
-    public func redo(to planeID: PlaneID? = nil) -> Bool {
-        guard !redoList.isEmpty else {
-            return false
-        }
-        
-        let actualPlaneID = planeID ?? redoList.first!
-
-        guard let index = redoList.firstIndex(of: actualPlaneID) else {
-            fatalError("Trying to redo to plane \(actualPlaneID), which does not exist in the history")
-        }
-        var prefix = redoList.prefix(through: index)
-
-        let newCurrentPlaneID = prefix.removeLast()
-        undoList = undoList + [currentPlaneID!] + prefix
-        let after = redoList.index(after: index)
-        redoList = Array(redoList.suffix(from: after))
-        currentPlaneID = newCurrentPlaneID
-        return true
+    public func redo(to newHeadID: HistoryPointID? = nil) -> Bool {
+        precondition(_transaction == nil)
+        return _history.redo(to: newHeadID)
     }
+
     
-    /// Check constraints for the given plane.
+    /// Check constraints for the given version.
     ///
     /// - Returns: List of constraint violations.
     /// 
-    public func checkConstraints(_ plane: some Plane) -> [ConstraintViolation] {
+    public func checkConstraints(_ composite: some CompositeContent) -> [ConstraintViolation] {
         var violations: [ConstraintViolation] = []
         for constraint in metamodel.constraints {
-            let violators = constraint.check(plane)
+            let violators = constraint.check(composite)
             if violators.isEmpty {
                 continue
             }

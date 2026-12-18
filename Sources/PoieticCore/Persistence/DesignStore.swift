@@ -20,7 +20,7 @@ import Foundation
 /// 
 /// - Note: This is a thin ``JSONDesignReader``/``JSONDesignWriter`` for separation.
 ///
-///
+/// - Note: The store uses the legacy interchange vocabulary: `plane` means composite version and `snapshot` means object version. The names are kept until the interchange format is migrated.
 public class DesignStore {
     let data: Data?
     public let url: URL?
@@ -72,7 +72,7 @@ public class DesignStore {
             throw .readingError(error)
         }
         
-        let loader = DesignLoader(metamodel: metamodel, options: .collectOrphans)
+        let loader = DesignLoader(metamodel: metamodel)
         do {
             design = try loader.load(rawDesign)
         }

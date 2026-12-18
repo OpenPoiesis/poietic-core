@@ -11,17 +11,17 @@ public typealias AttributeKey = String
 /// Protocol for design objects.
 ///
 /// Design objects are the main entities of the design. Each object can have
-/// multiple versions and each version is called an _object snapshot_. In the
+/// multiple versions and each version is called an _object version_. In the
 /// design process the object might exist in different states, based on its
 /// mutability and validity. The ``ObjectProtocol`` protocol provides unified
 /// interface for all of those state representations.
 ///
 /// The different representations that the object might be in are:
 ///
-/// - ``ObjectSnapshot``: Object that has been validated and can not be modified.
-///   They are the items of a``DesignPlane`` and can be shared by multiple planes.
-/// - ``TransientObject``: Object of a temporary nature, that can be modified. The
-///   Mutable object is then turned into a ``ObjectSnapshot`` when valid.
+/// - ``ObjectVersion``: Object that has been validated and can not be modified.
+///   They are the items of a ``CompositeVersion`` and can be shared by multiple composite versions.
+/// - ``ObjectDraft``: Object of a temporary nature, that can be modified. The
+///   draft is then turned into an ``ObjectVersion`` when valid.
 ///
 /// Each object object has a unique identity, collection of attributes
 /// and might have topological relationships. Identity serves as a handle of an
@@ -38,9 +38,9 @@ public protocol ObjectProtocol {
     ///
     /// The object ID defines the main identity of an object within a design.
     /// One object can share multiple snapshots, which are identified by their
-    /// ``ObjectSnapshot/snapshotID``.
+    /// ``ObjectVersion/versionID``.
     ///
-    /// Objects within a ``Plane`` have unique ``objectID``, however there
+    /// Objects within a ``CompositeContent`` have unique ``objectID``, however there
     /// might be multiple snapshots with the same ``objectID`` within the design.
     ///
     /// The ID is generated using internal identity manager and is
@@ -49,9 +49,9 @@ public protocol ObjectProtocol {
     /// requested, however the programmer is responsible for checking its
     /// uniqueness within given context.
     ///
-    /// - SeeAlso: ``ObjectSnapshot``,
-    ///    ``Plane/object(_:)``,
-    ///    ``Plane/contains(_:)``,
+    /// - SeeAlso: ``ObjectVersion``,
+    ///    ``CompositeContent/object(_:)``,
+    ///    ``CompositeContent/contains(_:)``,
     ///    ``ConstraintChecker/validate(_:conformsTo:)-(_,ObjectType)``
     ///
     var objectID: ObjectID { get }
@@ -68,7 +68,7 @@ public protocol ObjectProtocol {
     ///
     /// - SeeAlso:
     ///     ``ObjectType``, ``Metamodel``
-    ///     ``Plane/filter(type:)``,
+    ///     ``CompositeContent/filter(type:)``,
     ///     ``Predicate/isType(_:)``
     ///
     var type: ObjectType { get }

@@ -19,7 +19,7 @@ public enum BasicDomain {
         /// For some types of models, the name might be unique within the whole
         /// model.
         ///
-        /// - SeeAlso: ``Plane/object(named:)``, ``ObjectProtocol/name``
+        /// - SeeAlso: ``CompositeContent/object(named:)``, ``ObjectProtocol/name``
         ///
         public static let Name = Trait(
             name: "Name",
