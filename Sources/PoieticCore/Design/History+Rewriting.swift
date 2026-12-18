@@ -18,15 +18,20 @@ extension HistoryPoint {
                 newState[compositeID] = originalID
             }
         }
-        return HistoryPoint(base: base, id: id, sequence: sequence, state: newState)
+        return HistoryPoint(id: id, sequence: sequence, base: base, state: newState)
     }
 }
 
 extension History {
+    /// Rewrite history after the given versions of a composite are pruned.
+    ///
+    /// - Returns: History points removed by the rewrite, in sequence order.
+    ///   Points whose state was rewritten but that survived are not included.
+    @discardableResult
     public func rewrite(pruning compositeID: CompositeID,
-                        versions pruneIDs: [CompositeVersionID])
+                        versions pruneIDs: [CompositeVersionID]) -> [HistoryPointID]
     {
-        guard !pruneIDs.isEmpty else { return }
+        guard !pruneIDs.isEmpty else { return [] }
 
         let pruneSet = Set(pruneIDs)
 
@@ -71,20 +76,26 @@ extension History {
             survivors.insert(headID)
         }
 
+        let removedPointIDs = self.points.filter {
+            !survivors.contains($0.id)
+        }.map(\.id)
+
         // 3. Repairing base references of surviving points.
         var newPoints: [HistoryPointID: HistoryPoint] = [:]
         for (pointID, point) in rewritten {
             guard survivors.contains(pointID) else { continue }
 
             let baseID = nearestBase(of: pointID, among: survivors)
-            newPoints[pointID] = HistoryPoint(base: baseID,
-                                              id: point.id,
+            newPoints[pointID] = HistoryPoint(id: point.id,
                                               sequence: point.sequence,
+                                              base: baseID,
                                               state: point.state)
         }
 
         self._points = newPoints
-        self.redoPoints.removeAll { !survivors.contains($0) }
+        self.removeRedoPoints(notIn: survivors)
+
+        return removedPointIDs
     }
 
     /// Nearest point in the old base chain that is in `survivors`.

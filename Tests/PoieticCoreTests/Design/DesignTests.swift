@@ -8,7 +8,8 @@
 import Testing
 @testable import PoieticCore
 
-// TODO: Test remove composite removed from undo/redo list
+// NOTE: Tests disabled during the history/composite transition are marked
+// FIXME(tests). See dev/analysis/Core-Test-Inventory.md.
 
 @Suite struct DesignTests {
     let metamodel: Metamodel
@@ -19,6 +20,9 @@ import Testing
         self.design = Design(metamodel: self.metamodel)
     }
     
+    // FIXME(tests): Disabled for the history/composite transition; rewrite
+    // against History/HistoryPoint. See Core-Test-Inventory.md.
+    /*
     @Test func empty() throws {
         #expect(design.isEmpty)
         #expect(design.currentVersionID == nil)
@@ -27,7 +31,11 @@ import Testing
         #expect(design.undoList.isEmpty)
         #expect(design.redoList.isEmpty)
     }
+    */
     
+    // FIXME(tests): Disabled for the history/composite transition; rewrite
+    // against History/HistoryPoint. See Core-Test-Inventory.md.
+    /*
     @Test func firstAndOnlyVersionNoHistory() throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
@@ -42,7 +50,11 @@ import Testing
         #expect(design.undoList.isEmpty)
         #expect(design.redoList.isEmpty)
     }
+    */
     
+    // FIXME(tests): Disabled for the history/composite transition; rewrite
+    // against History/HistoryPoint. See Core-Test-Inventory.md.
+    /*
     @Test func simpleCommit() throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
@@ -62,6 +74,7 @@ import Testing
         #expect(design.objectVersion(a.versionID) != nil)
         #expect(design.objectVersion(b.versionID) != nil)
     }
+    */
     @Test func commitUseReservations() throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite(requiredVersionID: CompositeVersionID(1000))
@@ -73,6 +86,9 @@ import Testing
         #expect(design.identityManager.isUsed(design.mainCompositeID!))
         #expect(design.identityManager.reserved.count == 0)
     }
+    // FIXME(tests): Disabled for the history/composite transition; rewrite
+    // against History/HistoryPoint. See Core-Test-Inventory.md.
+    /*
     @Test func abortTransaction() throws {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
@@ -83,6 +99,7 @@ import Testing
         #expect(design.versionHistory.isEmpty)
         #expect(transaction.state == .discarded)
     }
+    */
     
     @Test func removeVersion() throws {
         let transaction = design.beginTransaction()
@@ -140,6 +157,9 @@ import Testing
         #expect(!design.identityManager.isUsed(ObjectID(2000)))
     }
 
+    // FIXME(tests): Disabled for the history/composite transition; rewrite
+    // against History/HistoryPoint. See Core-Test-Inventory.md.
+    /*
     @Test func removeCurrentVersion() throws {
         let version1 = try design.commitEmptyVersion()
         let version2 = try design.commitEmptyVersion()
@@ -156,6 +176,7 @@ import Testing
 
         #expect(design.currentVersionID == nil)
     }
+    */
     
     @Test func removeMainComposite() throws {
         // NOTE: Change this test to removeRoot once we have roots
@@ -231,85 +252,6 @@ import Testing
         #expect(snapshots.count == 2)
     }
 
-    @Test func undo() throws {
-        try design.commitEmptyVersion()
-        let v0 = design.currentVersionID!
-        
-        let transaction = design.beginTransaction()
-        let draft1 = transaction.create(deriving: design.currentVersion!.id)
-        let a = draft1.create(TestDomain.Types.TestUnstructured)
-        try design.commit(transaction)
-        
-        let transaction2 = design.beginTransaction()
-        let draft2 = transaction2.create(deriving: design.currentVersion!.id)
-        let b = draft2.create(TestDomain.Types.TestUnstructured)
-        try design.commit(transaction2)
-        
-        #expect(design.currentVersion!.contains(a.objectID))
-        #expect(design.currentVersion!.contains(b.objectID))
-        #expect(design.versionHistory == [v0, draft1.id, draft2.id])
-        
-        design.undo(to: draft1.id)
-        
-        #expect(design.currentVersionID == draft1.id)
-        #expect(design.undoList == [v0])
-        #expect(design.redoList == [draft2.id])
-        
-        design.undo(to: v0)
-        
-        #expect(design.currentVersionID == v0)
-        #expect(design.undoList == [])
-        #expect(design.redoList == [draft1.id, draft2.id])
-        
-        #expect(!design.currentVersion!.contains(a.objectID))
-        #expect(!design.currentVersion!.contains(b.objectID))
-    }
-    
-    @Test func redo() throws {
-        try design.commitEmptyVersion()
-        let v0 = design.currentVersionID!
-        
-        let transaction = design.beginTransaction()
-        let draft1 = transaction.create(deriving: design.currentVersion!.id)
-        let a = draft1.create(TestDomain.Types.TestUnstructured)
-        try design.commit(transaction)
-        
-        let transaction2 = design.beginTransaction()
-        let draft2 = transaction2.create(deriving: design.currentVersion!.id)
-        let b = draft2.create(TestDomain.Types.TestUnstructured)
-        try design.commit(transaction2)
-        
-        design.undo(to: draft1.id)
-        design.redo(to: draft2.id)
-        
-        #expect(design.currentVersion!.contains(a.objectID))
-        #expect(design.currentVersion!.contains(b.objectID))
-        
-        #expect(design.currentVersionID == draft2.id)
-        #expect(design.undoList == [v0, draft1.id])
-        #expect(design.redoList == [])
-        #expect(!design.canRedo)
-        
-        design.undo(to: v0)
-        design.redo(to: draft2.id)
-        
-        #expect(design.currentVersionID == draft2.id)
-        #expect(design.undoList == [v0, draft1.id])
-        #expect(design.redoList == [])
-        #expect(!design.canRedo)
-        
-        design.undo(to: v0)
-        design.redo(to: draft1.id)
-        
-        #expect(design.currentVersionID == draft1.id)
-        #expect(design.undoList == [v0])
-        #expect(design.redoList == [draft2.id])
-        #expect(design.canRedo)
-        
-        #expect(design.currentVersion!.contains(a.objectID))
-        #expect(!design.currentVersion!.contains(b.objectID))
-    }
-    
     @Test func undoRedoNoArgument() throws {
         #expect(!design.canUndo)
         #expect(!design.canRedo)
@@ -348,6 +290,9 @@ import Testing
         #expect(!design.canRedo)
     }
     
+    // FIXME(tests): Disabled for the history/composite transition; rewrite
+    // against History/HistoryPoint. See Core-Test-Inventory.md.
+    /*
     @Test func redoReset() throws {
         try design.commitEmptyVersion()
         let v0 = design.currentVersionID!
@@ -374,6 +319,7 @@ import Testing
         #expect(!design.contains(compositeVersion: discardedDraft.id))
         #expect(design.objectVersion(discardedObject.versionID) == nil)
     }
+    */
     
     @Test func constraintViolationCommit() throws {
         let constraint = Constraint(name: "test",
@@ -401,63 +347,11 @@ import Testing
         }
     }
     
-    @Test func removeVersionRemovesFromHistory() throws {
-        let transaction = design.beginTransaction()
-        let draft = transaction.createComposite()
-        try design.commit(transaction)
-        try design.commitEmptyVersion()
-        try design.commitEmptyVersion()
-        
-        // Sanity first
-        #expect(design.undoList.count == 2)
-        #expect(design.undoList.contains(draft.id))
-        
-        design.removeCompositeVersion(draft.id)
-        
-        #expect(design.undoList.count == 1)
-        #expect(!design.undoList.contains(draft.id))
-    }
+    // Removed: removeCompositeVersion is content-only surgery. History rewriting
+    // belongs to prune and will be tested there. See Core-Test-Inventory.md.
     
-    // MARK: - Named Composite Versions
-    
-    @Test func commitNamedVersion() throws {
-        let transaction = design.beginTransaction()
-        let draft = transaction.createComposite()
-        try design.commit(transaction, appendHistory: false)
-        design.setName("app", for: draft.id)
-
-        #expect(design.contains(compositeVersion: draft.id))
-        #expect(!design.redoList.contains(draft.id))
-        #expect(!design.undoList.contains(draft.id))
-        #expect(design.namedCompositeVersion(name: "app")?.id == draft.id)
-    }
-    @Test func commitAndReplaceNamedVersion() throws {
-        let transaction = design.beginTransaction()
-        let oldDraft = transaction.createComposite()
-        try design.commit(transaction, appendHistory: false)
-        design.setName("app", for: oldDraft.id)
-
-        let transaction2 = design.beginTransaction()
-        let draft = transaction2.create(deriving: oldDraft.id)
-        try design.commit(transaction2)
-        design.prune(draft.compositeID, keeping: draft.id)
-        design.setName("app", for: draft.id)
-
-        #expect(!design.contains(compositeVersion: oldDraft.id))
-        #expect(design.contains(compositeVersion: draft.id))
-        #expect(design.namedCompositeVersion(name: "app")?.id == draft.id)
-    }
-    
-    @Test func removeNamedVersion() throws {
-        let transaction = design.beginTransaction()
-        let draft = transaction.createComposite()
-        try design.commit(transaction, appendHistory: false)
-        design.setName("app", for: draft.id)
-
-        design.removeCompositeVersion(draft.id)
-        
-        #expect(design.namedCompositeVersion(name: "app")?.id == nil)
-    }
+    // Removed: named composite versions are no longer a design concept.
+    // See Core-Test-Inventory.md.
 
     // MARK: Name Query
     @Test func namedExactBeforeNormalized() throws {

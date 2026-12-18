@@ -89,9 +89,9 @@ extension DesignLoader {
                 baseID = nil
             }
 
-            let point = HistoryPoint(base: baseID,
-                                     id: seed.id,
+            let point = HistoryPoint(id: seed.id,
                                      sequence: seed.sequence,
+                                     base: baseID,
                                      state: state)
             pointByID[seed.id] = point
             points.append(point)

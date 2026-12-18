@@ -8,20 +8,20 @@
 public class HistoryPoint {
     public typealias State = [CompositeID : CompositeVersionID]
 
-    public let base: HistoryPointID?
     public let id: HistoryPointID
     public let sequence: Int
+    public let base: HistoryPointID?
     public let state: State
     // TODO: Add (not now): let note: String? = nil
 
-    public init(base: HistoryPointID? = nil,
-                id: HistoryPointID,
+    public init(id: HistoryPointID,
                 sequence: Int,
+                base: HistoryPointID? = nil,
                 state: State)
     {
-        self.base = base
         self.id = id
         self.sequence = sequence
+        self.base = base
         self.state = state
     }
     
@@ -36,12 +36,11 @@ public class History {
     }
     var _points: [HistoryPointID:HistoryPoint]
     var points: [HistoryPoint] { _points.values.sorted { (lhs, rhs) in lhs.sequence < rhs.sequence } }
-    var redoPoints: [HistoryPointID]
+    public private(set) var redoPoints: [HistoryPointID]
     
     public init(points: [HistoryPoint] = [], redo: [HistoryPointID] = [], head: HistoryPointID? = nil) {
         var maxSequence = 0
         
-        // TODO: Check for cycles and duplicities in the chain
         var _points: [HistoryPointID:HistoryPoint] = [:]
         for point in points {
             precondition(_points[point.id] == nil, "Duplicate history point ID \(point.id)")
@@ -69,6 +68,9 @@ public class History {
         self._sequence = maxSequence + 1
         self._points = _points
         self.redoPoints = redo
+
+        // Validate that the base relation is acyclic.
+        _ = self.sortedByBase()
     }
     
     func ancestorIDs(from baseID: HistoryPointID) -> [HistoryPointID] {
@@ -106,9 +108,9 @@ public class History {
         }
 
         let point = HistoryPoint(
-                base: baseID,
                 id: pointID,
                 sequence: nextSequence(),
+                base: baseID,
                 state: state)
 
         _points[point.id] = point
@@ -126,13 +128,13 @@ public class History {
     
     /// List of undo-able time points.
     ///
-    /// - SeeAlso: ``redoList``, ``undo(to:)``, ``redo(to:)``
+    /// - SeeAlso: ``redoPoints``, ``undo(to:)``, ``redo(to:)``
     ///
-    public var undoPoints: [HistoryPoint] {
+    public var undoPoints: [HistoryPointID] {
         guard var head else { return [] }
-        var list: [HistoryPoint] = []
+        var list: [HistoryPointID] = []
         while let baseID = head.base, let point = _points[baseID] {
-            list.append(point)
+            list.append(baseID)
             head = point
         }
         return list
@@ -150,6 +152,11 @@ public class History {
         return !redoPoints.isEmpty
     }
 
+    /// Remove redo entries that are not in the given set of surviving points.
+    func removeRedoPoints(notIn survivors: Set<HistoryPointID>) {
+        redoPoints.removeAll { !survivors.contains($0) }
+    }
+
     /// Change the current version to `versionID` which is one of the previous
     /// versions in the undo history.
     ///
@@ -165,16 +172,19 @@ public class History {
         if let newHeadID {
             var redoList: [HistoryPointID] = []
             var newHead: HistoryPoint? = nil
-            for point in undoPoints {
-                if point.id == newHeadID {
-                    newHead = point
+            for pointID in undoPoints {
+                if pointID == newHeadID {
+                    newHead = _points[pointID]
                     break
                 }
-                redoList.append(point.id)
+                redoList.append(pointID)
             }
             
             guard let newHead else {
                 preconditionFailure("Trying to undo to point \(newHeadID) not in undoable history")
+            }
+            if let oldHeadID = self.headID {
+                redoList.append(oldHeadID)
             }
             self.headID = newHead.id
             self.redoPoints = redoList + self.redoPoints
@@ -182,7 +192,7 @@ public class History {
         }
         else if let head = self.head, let previous = head.base {
             self.headID = previous
-            self.redoPoints.insert(previous, at: 0)
+            self.redoPoints.insert(head.id, at: 0)
             return true
         }
         else {
