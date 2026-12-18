@@ -353,7 +353,7 @@ public struct RawHistory: Equatable {
             let point = RawHistoryPoint(id: pointID,
                                         sequence: sequence,
                                         base: previousPointID,
-                                        selection: selection)
+                                        state: selection)
             points.append(point)
             previousPointID = pointID
             sequence += 1
@@ -363,7 +363,7 @@ public struct RawHistory: Equatable {
         let point = RawHistoryPoint(id: Self.LegacyHeadID,
                                     sequence: sequence,
                                     base: previousPointID,
-                                    selection: selection)
+                                    state: selection)
         points.append(point)
         previousPointID = Self.LegacyHeadID
         sequence += 1
@@ -373,7 +373,7 @@ public struct RawHistory: Equatable {
             let point = RawHistoryPoint(id: pointID,
                                         sequence: sequence,
                                         base: previousPointID,
-                                        selection: selection)
+                                        state: selection)
             points.append(point)
             historyRedo.append(pointID)
             previousPointID = pointID
@@ -410,10 +410,10 @@ public struct RawHistoryPoint: Equatable {
         self.state = state
     }
     
-    public init(id: RawEntityID? = nil, sequence: Int? = nil, base: RawEntityID? = nil, selection: [RawEntityID : RawEntityID] = [:]) {
+    public init(id: RawEntityID? = nil, sequence: Int? = nil, base: RawEntityID? = nil, state: [RawEntityID : RawEntityID] = [:]) {
         self.id = id
         self.sequence = sequence
         self.base = base
-        self.state = selection
+        self.state = state
     }
 }

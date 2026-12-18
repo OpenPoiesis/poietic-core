@@ -1,5 +1,5 @@
 //
-//  JSONDesignReaderTests.swift
+//  JSONDesignReaderV0_1Tests.swift
 //  poietic-core
 //
 //  Created by Stefan Urbanek on 10/05/2025.
@@ -14,11 +14,7 @@ import Testing
 // TODO: Test ID=name, attrs no name
 // TODO: Test ID=name, attrs have name -> keep attrs name, not ID name
 
-// FIXME(tests): Disabled because these tests still read the pre-v0.3 raw
-// design shape. Rewrite against the current raw format and reader in the
-// loader/persistence test pass. See dev/analysis/Core-Test-Inventory.md.
-/*
-@Suite struct JSONDesignReaderTests {
+@Suite struct LegacyJSONDesignReaderV0_1Tests {
     
     let design: Design
     let reader: JSONDesignReader
@@ -59,7 +55,7 @@ import Testing
                    }
                    """.data(using:.utf8)!
         let design = try reader.read(data: data)
-        #expect(design.snapshots.isEmpty)
+        #expect(design.objects.isEmpty)
     }
     @Test func loadEmptyWithMetamodelVersion() throws {
         let data = """
@@ -70,7 +66,7 @@ import Testing
                    }
                    """.data(using:.utf8)!
         let design = try reader.read(data: data)
-        #expect(design.snapshots.isEmpty)
+        #expect(design.objects.isEmpty)
         #expect(design.metamodelName == "StockFlow")
         #expect(design.metamodelVersion == SemanticVersion(0, 1, 0))
     }
@@ -106,11 +102,11 @@ import Testing
                    """.data(using:.utf8)!
         let design = try reader.read(data: data)
         
-        #expect(design.snapshots.count == 1)
+        #expect(design.objects.count == 1)
         #expect(design.composites.count == 1)
         let rawPlane = try #require(design.composites.first)
-        #expect(rawPlane.id == .id(1000))
-        #expect(rawPlane.snapshots == [.string("first")])
+        #expect(rawPlane.versionID == .id(1000))
+        #expect(rawPlane.members == [.string("first")])
     }
     @Test func readSnapshotBasic() throws {
         let data = """
@@ -129,13 +125,13 @@ import Testing
 
         let design = try reader.read(data: data)
 
-        #expect(design.snapshots.count == 1)
+        #expect(design.objects.count == 1)
         
-        let snapshot = try #require(design.snapshots.first)
+        let snapshot = try #require(design.objects.first)
         #expect(snapshot.typeName == "Some")
         #expect(snapshot.topology == RawTopology("node", references: []))
         #expect(snapshot.objectID == .string("first"))
-        #expect(snapshot.snapshotID == .id(10))
+        #expect(snapshot.versionID == .id(10))
     }
     @Test func readSnapshotStructure() throws {
         let data = """
@@ -152,22 +148,22 @@ import Testing
                    """.data(using:.utf8)!
         let design = try reader.read(data: data)
 
-        #expect(design.snapshots.count == 5)
+        #expect(design.objects.count == 5)
 
-        #expect(design.snapshots[0].objectID == .string("i"))
-        #expect(design.snapshots[0].topology == RawTopology(nil, references: []))
+        #expect(design.objects[0].objectID == .string("i"))
+        #expect(design.objects[0].topology == RawTopology(nil, references: []))
 
-        #expect(design.snapshots[1].objectID == .string("u"))
-        #expect(design.snapshots[1].topology == RawTopology("unstructured", references: []))
+        #expect(design.objects[1].objectID == .string("u"))
+        #expect(design.objects[1].topology == RawTopology("unstructured", references: []))
 
-        #expect(design.snapshots[2].objectID == .string("n"))
-        #expect(design.snapshots[2].topology == RawTopology("node", references: []))
+        #expect(design.objects[2].objectID == .string("n"))
+        #expect(design.objects[2].topology == RawTopology("node", references: []))
 
-        #expect(design.snapshots[3].objectID == .string("e"))
-        #expect(design.snapshots[3].topology == RawTopology("edge", references: [.id(10), .id(20)]))
+        #expect(design.objects[3].objectID == .string("e"))
+        #expect(design.objects[3].topology == RawTopology("edge", references: [.id(10), .id(20)]))
 
-        #expect(design.snapshots[4].objectID == .string("ie"))
-        #expect(design.snapshots[4].topology == RawTopology("edge", references: [.id(30), .id(40)]))
+        #expect(design.objects[4].objectID == .string("ie"))
+        #expect(design.objects[4].topology == RawTopology("edge", references: [.id(30), .id(40)]))
 
     }
 
@@ -188,9 +184,9 @@ import Testing
                    """.data(using:.utf8)!
         let design = try reader.read(data: data)
 
-        #expect(design.snapshots.count == 1)
+        #expect(design.objects.count == 1)
         
-        let snapshot = try #require(design.snapshots.first)
+        let snapshot = try #require(design.objects.first)
         #expect(snapshot.attributes["value"] == Variant(10))
         #expect(snapshot.attributes["position"] == Variant(Point(0.1, 0.2)))
         #expect(snapshot.attributes["midpoints"] == Variant([Point(1.1, 1.2), Point(2.1, 2.2)]))
@@ -218,9 +214,11 @@ import Testing
                    """.data(using:.utf8)!
         let design = try reader.read(data: data)
         
-        #expect(design.userReferences == [RawNamedReference("config", type: "plane", id: .id(10))])
-        #expect(design.systemReferences == [RawNamedReference("current_plane", type: "plane", id: .id(20))])
+        let history = try #require(design.history)
+        let points = history.points
+        
+        #expect(points.count == 5)
+        let head = try #require(history.head)
+        #expect(head == points[2].id)
     }
 }
-
-*/

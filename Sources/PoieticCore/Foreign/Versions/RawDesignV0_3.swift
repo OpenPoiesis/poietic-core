@@ -97,21 +97,15 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
     // -- MARK: RawDesignConvertible
     
     required init(rawDesign: RawDesign) {
-        fatalError("Not implemented")
-//        self.metamodelName = rawDesign.metamodelName
-//        self.metamodelVersion = rawDesign.metamodelVersion
-//        
-//        self.snapshots = rawDesign.snapshots.map { RawSnapshotV0_2(fromRaw: $0) }
-//        self.planes = rawDesign.planes.map { RawPlaneV0_2(fromRaw: $0) }
-//
-//        self.userReferences = rawDesign.userReferences.map { RawNamedReferenceV0_2(fromRaw: $0)}
-//        self.userLists = rawDesign.userLists.map { RawNamedListV0_2(fromRaw: $0)}
-//        self.systemReferences = rawDesign.systemReferences.map { RawNamedReferenceV0_2(fromRaw: $0)}
-//        self.systemLists = rawDesign.systemLists.map { RawNamedListV0_2(fromRaw: $0)}
+        self.metamodelName = rawDesign.metamodelName
+        self.metamodelVersion = rawDesign.metamodelVersion
+        self.objects = rawDesign.objects.map { RawObjectV0_3(fromRaw: $0) }
+        self.composites = rawDesign.composites.map { RawCompositeV0_3(fromRaw: $0) }
+        self.history = rawDesign.history.map { RawHistoryV0_3(fromRaw: $0) }
+        self.roots = rawDesign.roots
     }
     
     func asRawDesign() -> RawDesign {
-        fatalError("Not implemented")
         let objects: [RawObject] = objects.map { $0.asRaw() }
         let composites: [RawComposite] = self.composites.map { $0.asRaw() }
        
@@ -120,7 +114,8 @@ class RawDesignV0_3: Codable, RawDesignConvertible, RawDesignWriteable {
             metamodelVersion: self.metamodelVersion,
             objects: objects,
             composites: composites,
-            history: self.history?.asRaw()
+            history: self.history?.asRaw(),
+            roots: roots
         )
         return result
     }
@@ -238,7 +233,7 @@ struct RawTopologyV0_3: Equatable {
 }
 
 class RawHistoryV0_3: Codable {
-    let head: RawEntityID
+    let head: RawEntityID?
     let points: [RawHistoryPointV0_3]
     let redoList: [RawEntityID]
 
@@ -246,6 +241,12 @@ class RawHistoryV0_3: Codable {
         case head
         case points
         case redoList = "redo"
+    }
+    
+    init(fromRaw raw: RawHistory) {
+        self.head = raw.head
+        self.points = raw.points.map { RawHistoryPointV0_3(fromRaw: $0) }
+        self.redoList = raw.redo
     }
 
     init(head: RawEntityID, points: [RawHistoryPointV0_3], redoList: [RawEntityID]) {
@@ -266,17 +267,29 @@ class RawHistoryV0_3: Codable {
 struct RawHistoryPointV0_3: Codable {
     let id: RawEntityID?
     let sequence: Int?
-    let selection: [RawEntityID:RawEntityID]
+    let base: RawEntityID?
+    let state: [RawEntityID:RawEntityID]
 
-    init(id: RawEntityID? = nil, sequence: Int? = nil, selection: [RawEntityID : RawEntityID] = [:]) {
+    init(fromRaw raw: RawHistoryPoint) {
+        self.id = raw.id
+        self.sequence = raw.sequence
+        self.base = raw.base
+        self.state = raw.state
+    }
+    init(id: RawEntityID? = nil,
+         sequence: Int? = nil,
+         base: RawEntityID? = nil,
+         state: [RawEntityID : RawEntityID] = [:])
+    {
         self.id = id
         self.sequence = sequence
-        self.selection = selection
+        self.base = base
+        self.state = state
     }
     
     func asRaw() -> RawHistoryPoint {
         return RawHistoryPoint(
-            id: id, sequence: sequence, selection: selection
+            id: id, sequence: sequence, base: base, state: state
         )
     }
 }
