@@ -217,6 +217,28 @@ import Testing
         }
     }
 
+    @Test func draftLoadDoesNotMutateDesignBeforeCommit() throws {
+        let design = Design(metamodel: TestDomain.TestMetamodel)
+        let initialTransaction = design.beginTransaction()
+        let initialDraft = initialTransaction.createComposite()
+        try design.commit(initialTransaction)
+        let initialVersionID = initialDraft.id
+
+        let transaction = design.beginTransaction()
+        let draft = transaction.create(deriving: initialVersionID)
+        _ = try loader.load(
+            RawDesign(objects: [RawObject(typeName: "TestNode", objectID: .id(10))]),
+            into: draft
+        )
+
+        #expect(draft.objects.count == 1)
+        #expect(design.currentVersionID == initialVersionID)
+        #expect(design.currentVersion?.objects.isEmpty == true)
+        #expect(design.compositeVersion(draft.id) == nil)
+
+        design.abortTransaction(transaction)
+    }
+
     @Test func createNewIgnoresProvidedIdentities() throws {
         let design = Design(metamodel: TestDomain.TestMetamodel)
         let transaction = design.beginTransaction()
