@@ -1,5 +1,5 @@
 //
-//  MutableGraph.swift
+//  CompositeDraft+Graph.swift
 //  
 //
 //  Created by Stefan Urbanek on 21/08/2023.

@@ -156,7 +156,6 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
     }
     
     public enum DesignError: Error, Equatable, Sendable, CustomStringConvertible {
-        case missingCurrentPlane
         case namedReferenceTypeMismatch(String)
         case unknownCompositeVersion(RawEntityID)
         case unknownHistoryHead(RawEntityID)
@@ -170,7 +169,6 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
 
         public var description: String {
             switch self {
-            case .missingCurrentPlane: "The raw design does not select a current composite version"
             case .namedReferenceTypeMismatch(let name): "Named reference '\(name)' is of different type than existing ID"
             case .unknownCompositeVersion(let id): "Unknown composite version '\(id)'"
             case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"

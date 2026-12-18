@@ -1,5 +1,5 @@
 //
-//  Plane.swift
+//  CompositeContent.swift
 //
 //
 //  Created by Stefan Urbanek on 13/02/2023.

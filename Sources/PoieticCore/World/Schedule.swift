@@ -17,7 +17,10 @@ public protocol ScheduleLabel {
 
 /// Schedule label for systems that are run when the composite version did change.
 ///
+/// - Note: This type keeps its legacy name for compatibility and is scheduled for renaming.
+///
 /// - SeeAlso: ``World/run(schedule:cleanIntermediates:)``
+// TODO: Rename PlaneChangeSchedule to CompositeChangeSchedule.
 public enum PlaneChangeSchedule: ScheduleLabel {}
 
 /// Schedule label for systems that are run during interactive session, for example
