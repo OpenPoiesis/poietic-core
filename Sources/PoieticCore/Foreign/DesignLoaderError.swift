@@ -93,6 +93,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case duplicateSequence(Int)
         case duplicateCompositeSelection(RawEntityID)
         case unknownBaseHistoryPoint(RawEntityID)
+        case baseHistoryPointNotEarlier(RawEntityID)
 
         public var description: String {
             switch self {
@@ -119,6 +120,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case let .duplicateSequence(seq): "Duplicate sequence number \(seq)"
             case let .duplicateCompositeSelection(id): "Duplicate composite selection for version '\(id)'"
             case let .unknownBaseHistoryPoint(id): "Unknown base history point \(id)"
+            case let .baseHistoryPointNotEarlier(id): "Base history point \(id) is not earlier than its dependent point"
             }
         }
         
@@ -146,6 +148,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case .duplicateSequence(_): nil
             case .duplicateCompositeSelection(_): nil
             case .unknownBaseHistoryPoint(_): nil
+            case .baseHistoryPointNotEarlier(_): "A history point's base must refer to an earlier point"
             }
         }
 

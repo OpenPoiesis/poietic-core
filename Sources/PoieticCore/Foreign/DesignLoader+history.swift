@@ -74,9 +74,13 @@ extension DesignLoader {
 
             let baseID: HistoryPointID?
             if let rawBaseID = seed.raw.base {
-                guard let id = identities[rawBaseID]
+                guard let id = identities[rawBaseID],
+                      identities.historyPointIDs.contains(id)
                 else {
                     throw .item(.history, seed.index, .unknownBaseHistoryPoint(rawBaseID))
+                }
+                guard pointByID[id] != nil else {
+                    throw .item(.history, seed.index, .baseHistoryPointNotEarlier(rawBaseID))
                 }
                 baseID = id
             }
