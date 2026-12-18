@@ -25,7 +25,31 @@ public class HistoryPoint {
         self.base = base
         self.state = state
     }
+
+    public func contains(version versionID: CompositeVersionID) -> Bool {
+        return state.values.contains(versionID)
+    }
     
+}
+
+public struct HistoryView {
+    private let history: History
+    
+    internal init(_ history: History) {
+        self.history = history
+    }
+    
+    public var headID: HistoryPointID? { history.headID }
+    public var head: HistoryPoint? { history.head }
+    public var points: [HistoryPoint] { history.points }
+    public var redoPoints: [HistoryPointID] { history.redoPoints }
+    public var undoPoints: [HistoryPointID] { history.undoPoints }
+    public func firstUndoPoint(withVersion versionID: CompositeVersionID) -> HistoryPoint? {
+        history.firstUndoPoint(withVersion: versionID)
+    }
+    public func firstRedoPoint(withVersion versionID: CompositeVersionID) -> HistoryPoint? {
+        history.firstRedoPoint(withVersion: versionID)
+    }
 }
 
 public class History {
@@ -37,8 +61,22 @@ public class History {
     }
     var _points: [HistoryPointID:HistoryPoint]
     var points: [HistoryPoint] { _points.values.sorted { (lhs, rhs) in lhs.sequence < rhs.sequence } }
+
+    /// List of redo-able time points.
+    ///
+    /// - SeeAlso: ``undoPoints``, ``undo(to:)``, ``redo(to:)``
+    ///
     public private(set) var redoPoints: [HistoryPointID]
-    
+
+    /// List of undo-able time points.
+    ///
+    /// - SeeAlso: ``redoPoints``, ``undo(to:)``, ``redo(to:)``
+    ///
+    public var undoPoints: [HistoryPointID] {
+        guard let headID = self.headID else { return [] }
+        return self.ancestorIDs(from: headID)
+    }
+
     public init(points: [HistoryPoint] = [], redo: [HistoryPointID] = [], head: HistoryPointID? = nil) {
         var maxSequence = 0
         
@@ -99,6 +137,26 @@ public class History {
         return list
     }
 
+    func firstUndoPoint(withVersion versionID: CompositeVersionID) -> HistoryPoint? {
+        guard let head else { return nil }
+        
+        let ancestors = self.ancestors(from: head.id)
+        let first = ancestors.first { $0.contains(version: versionID) }
+        return first
+    }
+
+    func firstRedoPoint(withVersion versionID: CompositeVersionID) -> HistoryPoint? {
+        for id in self.redoPoints {
+            guard let point = self._points[id] else {
+                preconditionFailure("No history point \(id)")
+            }
+            if point.contains(version: versionID) {
+                return point
+            }
+        }
+        return nil
+    }
+
     func record(id pointID: HistoryPointID, base baseID: HistoryPointID?, state: HistoryPoint.State) -> HistoryPoint {
         precondition(_points[pointID] == nil)
 
@@ -127,20 +185,6 @@ public class History {
         return seq
     }
     
-    /// List of undo-able time points.
-    ///
-    /// - SeeAlso: ``redoPoints``, ``undo(to:)``, ``redo(to:)``
-    ///
-    public var undoPoints: [HistoryPointID] {
-        guard var head else { return [] }
-        var list: [HistoryPointID] = []
-        while let baseID = head.base, let point = _points[baseID] {
-            list.append(baseID)
-            head = point
-        }
-        return list
-    }
-
     public var canUndo: Bool {
         if let head {
             return head.base != nil
@@ -184,6 +228,7 @@ public class History {
             guard let newHead else {
                 preconditionFailure("Trying to undo to point \(newHeadID) not in undoable history")
             }
+            redoList.reverse()
             if let oldHeadID = self.headID {
                 redoList.append(oldHeadID)
             }

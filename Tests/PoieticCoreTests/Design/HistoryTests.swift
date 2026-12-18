@@ -272,6 +272,27 @@ private func makeChain(_ states: [HistoryPoint.State]) -> (History, [HistoryPoin
         #expect(history.redoPoints == [points[1].id, points[2].id, points[3].id])
     }
 
+    @Test func undoToDistantTargetOrdersRedoStack() {
+        let (history, points) = makeChain([
+            [compositeA: versionA1],
+            [compositeA: versionA2],
+            [compositeA: versionA3],
+            [compositeA: versionA4],
+        ])
+
+        #expect(history.undo(to: points[0].id))
+        #expect(history.headID == points[0].id)
+        #expect(history.redoPoints == [points[1].id, points[2].id, points[3].id])
+
+        #expect(history.redo())
+        #expect(history.headID == points[1].id)
+        #expect(history.redoPoints == [points[2].id, points[3].id])
+
+        #expect(history.redo(to: points[3].id))
+        #expect(history.headID == points[3].id)
+        #expect(history.redoPoints.isEmpty)
+    }
+
     @Test func redoMovesHeadOneStep() {
         let first = HistoryPoint(id: HistoryPointID(1), sequence: 1, state: [compositeA: versionA1])
         let second = HistoryPoint(id: HistoryPointID(2), sequence: 2, base: first.id, state: [compositeA: versionA2])

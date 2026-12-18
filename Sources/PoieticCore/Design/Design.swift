@@ -129,6 +129,7 @@ public class Design {
     var _transaction: Transaction? = nil
     
     var _history: History
+    public var history: HistoryView { HistoryView(_history) }
         
     /// ID of the current version from the history perspective.
     ///
@@ -262,9 +263,16 @@ public class Design {
     /// - Returns: A composite version, if it is contained in the design, otherwise `nil`.
     ///
     public func compositeVersion(_ id: CompositeVersionID) -> CompositeVersion? {
-        guard let composite = _compositeVersions[id] else { return nil }
-        return composite
+        return _compositeVersions[id]
     }
+    
+    public func currentCompositeVersion(of compositeID: CompositeID) -> CompositeVersion? {
+        guard let head = _history.head,
+              let versionID = head.state[compositeID]
+        else { return nil }
+        return _compositeVersions[versionID]
+    }
+    
     public func compositeVersions(of compositeID: CompositeID) -> [CompositeVersion] {
         // TODO: Move to Composite.versions
         return compositeVersions.filter { $0.compositeID == compositeID }
