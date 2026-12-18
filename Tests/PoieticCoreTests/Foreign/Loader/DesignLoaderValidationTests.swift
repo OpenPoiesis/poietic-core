@@ -7,146 +7,93 @@ import Testing
 @testable import PoieticCore
 
 @Suite struct DesignLoaderValidationTests {
-    @Test func acceptsEmptyRawDesign() {
-    }
-
-    @Test func duplicateObjectVersionID() {
-    }
-
-    @Test func duplicateCompositeVersionID() {
-    }
-
-    @Test func duplicateHistoryPointID() {
-    }
-
-    @Test func duplicateIDAcrossEntityKinds() {
-        // One raw ID shared by different entity collections is a duplicate.
-    }
-}
-
-// Legacy tests retained commented for rewrite.
-// Do not uncomment as-is; the API and raw model have changed since they were written.
-// Old validation suite
-/*
-@Suite("Design Loader: raw design validation")
-struct DesignLoaderValidationTest {
-    let strayIdentityManager: IdentityManager
     let loader: DesignLoader
-    
+
     init() {
         self.loader = DesignLoader(metamodel: TestDomain.TestMetamodel)
-        self.strayIdentityManager = IdentityManager()
     }
-    
-    @Test func validateEmpty() async throws {
-        let rawDesign = RawDesign()
-        let result = try loader.validate(rawDesign: rawDesign,
-                                         identityManager: strayIdentityManager)
-        #expect(result.objects.isEmpty)
-        #expect(result.composites.isEmpty)
+
+    @Test func acceptsEmptyRawDesign() throws {
+        try loader.validate(rawDesign: RawDesign())
     }
-    
-    @Test func duplicateSnapshotID() async throws {
-        let rawDesign = RawDesign(snapshots: [
-            RawObject(snapshotID: .int(10)),
-            RawObject(snapshotID: .int(20)),
-            RawObject(snapshotID: .int(10)),
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.objectSnapshots, 2, .duplicateForeignID(.int(10)))) {
-            _ = try loader.validate(rawDesign: rawDesign,
-                                    identityManager: strayIdentityManager)
-        }
-    }
-    @Test func duplicatePlaneID() async throws {
-        let rawDesign = RawDesign(planes: [
-            RawComposite(id: .int(11)),
-            RawComposite(id: .int(21)),
-            RawComposite(id: .int(11)),
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.planes, 2, .duplicateForeignID(.int(11)))) {
-            _ = try loader.validate(rawDesign: rawDesign,
-                                    identityManager: strayIdentityManager)
+
+    @Test func duplicateObjectVersionID() throws {
+        let raw = RawDesign(
+            objects: [
+                RawObject(versionID: .id(10)),
+                RawObject(versionID: .id(20)),
+                RawObject(versionID: .id(10))
+            ]
+        )
+
+        #expect(throws: DesignLoaderError.item(.objects, 2, .duplicateForeignID(.id(10)))) {
+            try loader.validate(rawDesign: raw)
         }
     }
 
-    @Test func unknownEntityType() async throws {
-        let rawDesign1 = RawDesign(userReferences: [
-            RawNamedReference("", type: "carrots", id: .int(1))
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.userReferences, 0, .unknownEntityType("carrots"))) {
-            _ = try loader.validate(rawDesign: rawDesign1,
-                                    identityManager: strayIdentityManager)
-        }
-        let rawDesign2 = RawDesign(systemReferences: [
-            RawNamedReference("", type: "carrots", id: .int(1))
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.systemReferences, 0, .unknownEntityType("carrots"))) {
-            _ = try loader.validate(rawDesign: rawDesign2,
-                                    identityManager: strayIdentityManager)
-        }
+    @Test func duplicateCompositeVersionID() throws {
+        let raw = RawDesign(
+            composites: [
+                RawComposite(versionID: .id(11)),
+                RawComposite(versionID: .id(21)),
+                RawComposite(versionID: .id(11))
+            ]
+        )
 
-        let rawDesign3 = RawDesign(userLists: [
-            RawNamedList("", itemType: "carrots", ids: [])
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.userLists, 0, .unknownEntityType("carrots"))) {
-            _ = try loader.validate(rawDesign: rawDesign3,
-                                    identityManager: strayIdentityManager)
-        }
-
-        let rawDesign4 = RawDesign(systemLists: [
-            RawNamedList("", itemType: "carrots", ids: [])
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.systemLists, 0, .unknownEntityType("carrots"))) {
-            _ = try loader.validate(rawDesign: rawDesign4,
-                                    identityManager: strayIdentityManager)
-        }
-    }
-    @Test func duplicateName() async throws {
-        let rawDesign1 = RawDesign(userReferences: [
-            RawNamedReference("ref", type: "object", id: .int(1)),
-            RawNamedReference("ref", type: "object", id: .int(1)),
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.userReferences, 1, .duplicateName("ref"))) {
-            _ = try loader.validate(rawDesign: rawDesign1,
-                                    identityManager: strayIdentityManager)
-        }
-        let rawDesign2 = RawDesign(systemReferences: [
-            RawNamedReference("ref", type: "object", id: .int(1)),
-            RawNamedReference("ref", type: "object", id: .int(1)),
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.systemReferences, 1, .duplicateName("ref"))) {
-            _ = try loader.validate(rawDesign: rawDesign2,
-                                    identityManager: strayIdentityManager)
-        }
-
-        let rawDesign3 = RawDesign(userLists: [
-            RawNamedList("list", itemType: "object", ids: []),
-            RawNamedList("list", itemType: "object", ids: [])
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.userLists, 1, .duplicateName("list"))) {
-            _ = try loader.validate(rawDesign: rawDesign3,
-                                    identityManager: strayIdentityManager)
-        }
-
-        let rawDesign4 = RawDesign(systemLists: [
-            RawNamedList("list", itemType: "object", ids: []),
-            RawNamedList("list", itemType: "object", ids: [])
-        ])
-        
-        #expect(throws: DesignLoaderError.item(.systemLists, 1, .duplicateName("list"))) {
-            _ = try loader.validate(rawDesign: rawDesign4,
-                                    identityManager: strayIdentityManager)
+        #expect(throws: DesignLoaderError.item(.composites, 2, .duplicateForeignID(.id(11)))) {
+            try loader.validate(rawDesign: raw)
         }
     }
 
+    @Test func duplicateHistoryPointID() throws {
+        let raw = RawDesign(
+            history: RawHistory(
+                points: [
+                    RawHistoryPoint(id: .id(30), sequence: 1),
+                    RawHistoryPoint(id: .id(40), sequence: 2),
+                    RawHistoryPoint(id: .id(30), sequence: 3)
+                ],
+                head: .id(30),
+                redo: []
+            )
+        )
+
+        #expect(throws: DesignLoaderError.item(.history, 2, .duplicateForeignID(.id(30)))) {
+            try loader.validate(rawDesign: raw)
+        }
+    }
+
+    @Test func duplicateIDAcrossEntityKinds() throws {
+        let objectAndComposite = RawDesign(
+            objects: [RawObject(versionID: .id(10))],
+            composites: [RawComposite(versionID: .id(10))]
+        )
+        #expect(throws: DesignLoaderError.item(.composites, 0, .duplicateForeignID(.id(10)))) {
+            try loader.validate(rawDesign: objectAndComposite)
+        }
+
+        let objectAndHistory = RawDesign(
+            objects: [RawObject(versionID: .id(20))],
+            history: RawHistory(
+                points: [RawHistoryPoint(id: .id(20), sequence: 1)],
+                head: .id(20),
+                redo: []
+            )
+        )
+        #expect(throws: DesignLoaderError.item(.history, 0, .duplicateForeignID(.id(20)))) {
+            try loader.validate(rawDesign: objectAndHistory)
+        }
+
+        let compositeAndHistory = RawDesign(
+            composites: [RawComposite(versionID: .id(30))],
+            history: RawHistory(
+                points: [RawHistoryPoint(id: .id(30), sequence: 1)],
+                head: .id(30),
+                redo: []
+            )
+        )
+        #expect(throws: DesignLoaderError.item(.history, 0, .duplicateForeignID(.id(30)))) {
+            try loader.validate(rawDesign: compositeAndHistory)
+        }
+    }
 }
-*/
