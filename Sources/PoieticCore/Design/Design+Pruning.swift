@@ -16,7 +16,7 @@ extension Design {
         for versionID in Set(pruneIDs) {
             removeCompositeVersion(versionID)
         }
-        if self.versions(of: compositeID).isEmpty {
+        if self.compositeVersions(of: compositeID).isEmpty {
             self.finalizeComposite(compositeID)
         }
     }
@@ -31,12 +31,12 @@ extension Design {
     /// 
     @discardableResult
     public func prune(_ compositeID: CompositeID, keeping keepID: CompositeVersionID) -> [CompositeVersionID] {
-        guard let existingID = version(keepID)?.compositeID else {
+        guard let existingID = compositeVersion(keepID)?.compositeID else {
             preconditionFailure("No composite \(compositeID)")
         }
         precondition(existingID == compositeID, "Composite and version mismatch for pruning")
 
-        let toRemove = versions(of: compositeID).compactMap {
+        let toRemove = compositeVersions(of: compositeID).compactMap {
             if $0.id != keepID { $0.id }
             else { nil }
         }
@@ -51,7 +51,7 @@ extension Design {
             preconditionFailure("Unknown composite ID \(compositeID)")
         }
 
-        let versions = self.versions(of: compositeID)
+        let versions = self.compositeVersions(of: compositeID)
         for version in versions {
             removeCompositeVersion(version.id)
         }

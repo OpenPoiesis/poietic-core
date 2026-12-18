@@ -13,7 +13,7 @@ private func commitMainVersion(_ design: Design) throws -> CompositeVersion {
     let transaction = design.beginTransaction()
     let draft = transaction.create(deriving: current.id)
     try design.commit(transaction)
-    return try #require(design.version(draft.id))
+    return try #require(design.compositeVersion(draft.id))
 }
 
 private func makeMainHistory(_ count: Int) throws -> (Design, [CompositeVersion]) {
@@ -33,7 +33,7 @@ private func commitComposite(_ design: Design,
     let draft = transaction.createComposite(requiredCompositeID: compositeID,
                                            requiredVersionID: versionID)
     try design.commit(transaction)
-    return try #require(design.version(draft.id))
+    return try #require(design.compositeVersion(draft.id))
 }
 
 @Suite struct PruningTests {
@@ -77,7 +77,7 @@ private func commitComposite(_ design: Design,
         design.prune(mainID, versions: versions.map(\.id))
 
         #expect(!design.contains(composite: mainID))
-        #expect(design.versions(of: mainID).isEmpty)
+        #expect(design.compositeVersions(of: mainID).isEmpty)
         #expect(design.mainCompositeID == nil)
         #expect(design.roots.isEmpty)
         #expect(design.currentVersionID == nil)
@@ -97,7 +97,7 @@ private func commitComposite(_ design: Design,
         #expect(!design.contains(compositeVersion: versions[0].id))
         #expect(!design.contains(compositeVersion: versions[1].id))
         
-        #expect(design.versions(of: mainID).map(\.id) == [versions[2].id])
+        #expect(design.compositeVersions(of: mainID).map(\.id) == [versions[2].id])
         #expect(design.currentVersionID == versions[2].id)
         #expect(design.roots["main"]?.compositeID == mainID)
     }
@@ -110,7 +110,7 @@ private func commitComposite(_ design: Design,
 
         #expect(Set(removed) == Set([versions[1].id, versions[2].id]))
         #expect(design.currentVersionID == versions[0].id)
-        #expect(design.versions(of: mainID).map(\.id) == [versions[0].id])
+        #expect(design.compositeVersions(of: mainID).map(\.id) == [versions[0].id])
     }
 
     @Test func pruneContentOnlyVersionLeavesHistoryUnchanged() throws {
@@ -123,7 +123,7 @@ private func commitComposite(_ design: Design,
         let transaction = design.beginTransaction()
         let draft = transaction.create(deriving: first.id)
         try design.commit(transaction, appendHistory: false)
-        let unselected = try #require(design.version(draft.id))
+        let unselected = try #require(design.compositeVersion(draft.id))
 
         #expect(design.currentVersionID == first.id)
         #expect(design._history.headID == headID)
@@ -169,7 +169,7 @@ private func commitComposite(_ design: Design,
         design.removeComposite(mainID)
 
         #expect(!design.contains(composite: mainID))
-        #expect(design.versions(of: mainID).isEmpty)
+        #expect(design.compositeVersions(of: mainID).isEmpty)
         #expect(design.mainCompositeID == nil)
         #expect(design.roots.isEmpty)
         #expect(design.currentVersionID == nil)
@@ -185,7 +185,7 @@ private func commitComposite(_ design: Design,
 
         design.prune(mainID, versions: [])
 
-        #expect(design.versions(of: mainID).count == 2)
+        #expect(design.compositeVersions(of: mainID).count == 2)
         #expect(design.currentVersionID == versions[1].id)
         #expect(design._history.headID == headID)
         #expect(design.mainCompositeID == mainID)

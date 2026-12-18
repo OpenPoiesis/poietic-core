@@ -29,7 +29,7 @@ public class DesignExtractor {
             let raw = extract(object)
             objects.append(raw)
         }
-        for composite in design.versions {
+        for composite in design.compositeVersions {
             let raw = extract(composite)
             composites.append(raw)
         }

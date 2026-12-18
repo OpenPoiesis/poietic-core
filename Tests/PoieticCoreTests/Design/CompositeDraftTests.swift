@@ -124,12 +124,12 @@ import Testing
         #expect(draft2.hasChanges)
 
         try design.commit(transaction2)
-        let changedComposite = try #require(design.version(draft2.id))
+        let changedComposite = try #require(design.compositeVersion(draft2.id))
         let changedObject2 = try #require(changedComposite[object.objectID])
         
         #expect(changedObject2["text"] == "after")
         
-        let originalObject = try #require(design.version(draft.id)![object.objectID])
+        let originalObject = try #require(design.compositeVersion(draft.id)![object.objectID])
         #expect(originalObject["text"] == "before")
     }
     

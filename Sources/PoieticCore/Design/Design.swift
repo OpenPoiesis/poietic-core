@@ -105,7 +105,6 @@ public class Design {
     var _objectVersions: RCTable<ObjectVersion>
 
     /// Versions that have been accepted and are in fact validated with the metamodel.
-    // FIXME: [COMPOSITES] Empty for now, placeholder
     var _composites: RCTable<Composite>
     var _compositeVersions: RCTable<CompositeVersion>
 
@@ -132,9 +131,6 @@ public class Design {
     var _history: History
         
     /// ID of the current version from the history perspective.
-    ///
-    /// - Note: `currentVersionID` is guaranteed not to be `nil` when there is
-    ///   a history.
     ///
     public var currentVersionID: CompositeVersionID? {
         guard let head = _history.head,
@@ -199,7 +195,7 @@ public class Design {
         return id
     }
     
-    // MARK: - Object Versions
+    // MARK: - Query: Objects
     /// True if the design does not contain any composite versions nor object versions.
     ///
     /// - Note: Design might contain orphaned object versions but no composite versions. Despite such design is
@@ -218,60 +214,58 @@ public class Design {
 
     /// Get an object version by version ID.
     ///
-    func objectVersion(_ id: ObjectVersionID) -> ObjectVersion? {
+    public func objectVersion(_ id: ObjectVersionID) -> ObjectVersion? {
         return _objectVersions[id]
     }
-
-    public func contains(compositeVersion versionID: CompositeVersionID, inComposite compositeID: CompositeID) -> Bool {
-        let versions = self.versions(of: compositeID)
-        return versions.contains { $0.id == versionID }
-    }
-    public func contains(version versionID: ObjectVersionID, in compositeID: CompositeID) -> Bool {
-        _compositeVersions.contains { $0.id == versionID && $0.compositeID == compositeID }
-    }
+    
     public func contains(objectVersion id: ObjectVersionID) -> Bool {
         return _objectVersions.contains(id)
-    }
-    public func contains(composite id: CompositeID) -> Bool {
-        return _composites.contains(id)
-    }
-    /// Test whether the design contains a composite version with given ID.
-    ///
-    public func contains(compositeVersion id: CompositeVersionID) -> Bool {
-        return _compositeVersions.contains(id)
     }
 
     func referenceCount(_ objectVersionID: ObjectVersionID) -> Int? {
         return _objectVersions.referenceCount(objectVersionID)
     }
+
+    // MARK: - Query: Composites
     
-    // MARK: - Composite Versions
-    
-    // FIXME: [COMPOSITES] Return only main composite versions or rename to allCompositeVersions
-    /// List of all composite versions in the design.
-    ///
-    public var versions: some Collection<CompositeVersion> {
-        return _compositeVersions.items
-    }
-    
-    /// Get a composite version with given ID.
-    ///
-    /// - Returns: A composite version, if it is contained in the design, otherwise `nil`.
-    ///
-    public func version(_ id: CompositeVersionID) -> CompositeVersion? {
-        guard let composite = _compositeVersions[id] else { return nil }
+    public var composites: some Collection<Composite>  { self._composites }
+    public func composite(_ id: CompositeVersionID) -> Composite? {
+        guard let composite = _composites[id] else { return nil }
         return composite
     }
-    public func versions(of id: CompositeID) -> [CompositeVersion] {
-        // TODO: Move to Composite.versions
-        return versions.filter { $0.compositeID == id }
+
+    public func contains(composite id: CompositeID) -> Bool {
+        return _composites.contains(id)
+    }
+    // MARK: - Query: Composite Versions
+
+    /// List of all composite versions in the design.
+    ///
+    public var compositeVersions: some Collection<CompositeVersion> {
+        return _compositeVersions.items
     }
 
     /// Test whether the design contains a composite version with given ID.
     ///
-    @available(*, deprecated, renamed: "contains(compositeVersion:)", message: "Spell full parameter name compositeVersion")
-    public func contains(version id: CompositeVersionID) -> Bool {
+    public func contains(compositeVersion id: CompositeVersionID) -> Bool {
         return _compositeVersions.contains(id)
+    }
+    public func contains(compositeVersion versionID: CompositeVersionID, inComposite compositeID: CompositeID) -> Bool {
+        let versions = self.compositeVersions(of: compositeID)
+        return versions.contains { $0.id == versionID }
+    }
+
+    /// Get a composite version with given ID.
+    ///
+    /// - Returns: A composite version, if it is contained in the design, otherwise `nil`.
+    ///
+    public func compositeVersion(_ id: CompositeVersionID) -> CompositeVersion? {
+        guard let composite = _compositeVersions[id] else { return nil }
+        return composite
+    }
+    public func compositeVersions(of compositeID: CompositeID) -> [CompositeVersion] {
+        // TODO: Move to Composite.versions
+        return compositeVersions.filter { $0.compositeID == compositeID }
     }
 
     /// Flag whether the design has any un-doable versions.

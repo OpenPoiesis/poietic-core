@@ -240,7 +240,7 @@ public class World {
     ///   for unchanged and mutated objects.
     ///
     public func setVersion(_ newVersion: CompositeVersion) {
-        precondition(self.design.contains(version: newVersion.id))
+        precondition(self.design.contains(compositeVersion: newVersion.id))
         
         self.removeComponentForAll(ObjectTouched.self)
         var trash: [RuntimeID] = []

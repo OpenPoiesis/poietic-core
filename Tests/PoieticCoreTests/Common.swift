@@ -186,6 +186,6 @@ enum TestSupport {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
         try design.commit(transaction)
-        return try #require(design.version(draft.id))
+        return try #require(design.compositeVersion(draft.id))
     }
 }

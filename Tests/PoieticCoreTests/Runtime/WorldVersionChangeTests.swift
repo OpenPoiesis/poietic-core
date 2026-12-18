@@ -30,7 +30,7 @@ import Testing
         let transaction0 = design.beginTransaction()
         let draft0 = transaction0.createComposite()
         try design.commit(transaction0)
-        self.emptyVersion = try #require(design.version(draft0.id))
+        self.emptyVersion = try #require(design.compositeVersion(draft0.id))
 
         // --- versionWithTwo ---
         let transaction1 = design.beginTransaction()
@@ -41,7 +41,7 @@ import Testing
         self.secondObjectID = obj2.objectID
 
         try design.commit(transaction1)
-        self.versionWithTwo = try #require(design.version(draft1.id))
+        self.versionWithTwo = try #require(design.compositeVersion(draft1.id))
 
         // --- versionWithMutation: first object text changed ---
         let transaction2 = design.beginTransaction()
@@ -49,14 +49,14 @@ import Testing
         let mutated = draft2.mutate(firstObjectID)
         mutated["text"] = "Changed"
         try design.commit(transaction2)
-        self.versionWithMutation = try #require(design.version(draft2.id))
+        self.versionWithMutation = try #require(design.compositeVersion(draft2.id))
 
         // --- versionWithRemoval: second object removed ---
         let transaction3 = design.beginTransaction()
         let draft3 = transaction3.create(deriving: versionWithTwo.id)
         draft3.removeCascading(secondObjectID)
         try design.commit(transaction3)
-        self.versionWithRemoval = try #require(design.version(draft3.id))
+        self.versionWithRemoval = try #require(design.compositeVersion(draft3.id))
     }
 
     // MARK: - Survival of non-composite version entities

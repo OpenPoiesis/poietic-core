@@ -27,7 +27,7 @@ import Testing
         let edge = draft.createEdge(TestDomain.Types.Arrow, origin: stock.objectID, target: flow.objectID)
         try design.commit(transaction)
 
-        let result = try #require(design.version(draft.id))
+        let result = try #require(design.compositeVersion(draft.id))
         
         try checker.validate(edge: result.edge(edge.objectID)!, in: result)
     }
@@ -157,7 +157,7 @@ import Testing
         let _ = draft.createEdge(TestDomain.Types.Flow, origin: stock.objectID, target: rate.objectID)
         try design.commit(transaction)
         
-        let result = try #require(design.version(draft.id))
+        let result = try #require(design.compositeVersion(draft.id))
         
         #expect(checker.canConnect(type: TestDomain.Types.Arrow, from: stock.objectID, to: rate.objectID, in: result))
         #expect(!checker.canConnect(type: TestDomain.Types.IllegalEdge, from: stock.objectID, to: rate.objectID, in: result))

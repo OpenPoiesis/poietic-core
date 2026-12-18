@@ -71,7 +71,7 @@ extension DesignLoader {
         var versions: [CompositeVersion] = []
         
         for (i, resolved) in resolvedComposites.enumerated() {
-            precondition(!design.contains(version: resolved.versionID))
+            precondition(!design.contains(compositeVersion: resolved.versionID))
             let objects = resolved.members.compactMap { objectVersionMap[$0] }
             
             let version = CompositeVersion(compositeID: resolved.compositeID,

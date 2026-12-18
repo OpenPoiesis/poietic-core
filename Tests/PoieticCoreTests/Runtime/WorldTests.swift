@@ -38,7 +38,7 @@ struct ManyRelationship: Relationship, Sendable {
         let draft1 = transaction1.createComposite()
         
         try design.commit(transaction1)
-        self.emptyVersion = try #require(design.version(draft1.id))
+        self.emptyVersion = try #require(design.compositeVersion(draft1.id))
         
         let transaction2 = design.beginTransaction()
         let draft2 = transaction2.createComposite()
@@ -49,7 +49,7 @@ struct ManyRelationship: Relationship, Sendable {
         let obj3 = draft2.create(TestDomain.Types.Stock, topology: .node)
         self.objectIDs = [obj1.objectID, obj2.objectID, obj3.objectID]
         try design.commit(transaction2)
-        self.testVersion = try #require(design.version(draft2.id))
+        self.testVersion = try #require(design.compositeVersion(draft2.id))
     }
     
     // MARK: - Basics

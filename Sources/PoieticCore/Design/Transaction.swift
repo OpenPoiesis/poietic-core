@@ -187,7 +187,7 @@ public final class Transaction {
     {
         precondition(state == .open)
         
-        guard let original = design.version(originalID) else {
+        guard let original = design.compositeVersion(originalID) else {
             preconditionFailure("Unknown composite version ID \(originalID) to derive from")
         }
 
