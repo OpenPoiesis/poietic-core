@@ -86,21 +86,6 @@ public struct HistoryView {
         }
         return result
     }
-
-    public func compositeSelection(at pointID: HistoryPointID? = nil) -> [Composite] {
-        guard let point = point(at: pointID) else { return [] }
-
-        var result: [Composite] = []
-
-        for (compositeID) in point.state.keys {
-            guard let composite = design.composite(compositeID) else {
-                preconditionFailure("No composite version \(compositeID)")
-            }
-            result.append(composite)
-        }
-        return result
-    }
-
 }
 
 public class History {
