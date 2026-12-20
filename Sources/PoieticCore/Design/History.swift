@@ -29,14 +29,19 @@ public class HistoryPoint {
     public func contains(version versionID: CompositeVersionID) -> Bool {
         return state.values.contains(versionID)
     }
-    
+    public func contains(composite compositeID: CompositeID) -> Bool {
+        return state[compositeID] != nil
+    }
+
 }
 
 public struct HistoryView {
     private let history: History
+    let design: Design
     
-    internal init(_ history: History) {
+    internal init(history: History, in design: Design) {
         self.history = history
+        self.design = design
     }
     
     public var headID: HistoryPointID? { history.headID }
@@ -50,6 +55,52 @@ public struct HistoryView {
     public func firstRedoPoint(withVersion versionID: CompositeVersionID) -> HistoryPoint? {
         history.firstRedoPoint(withVersion: versionID)
     }
+    
+    /// - Returns: Finds a point by given ID or head if set.
+    /// - Precondition: If the point ID is provided, the point must exist.
+    func point(at pointID: HistoryPointID? = nil) -> HistoryPoint? {
+        if let pointID {
+            guard let existing = self.history._points[pointID] else {
+                preconditionFailure("No history point \(pointID)")
+            }
+            return existing
+        }
+        else if let head = history.head {
+            return head
+        }
+        else {
+            return nil
+        }
+    }
+    
+    public func state(at pointID: HistoryPointID? = nil) -> [CompositeID:CompositeVersion] {
+        guard let point = point(at: pointID) else { return [:] }
+
+        var result: [CompositeID:CompositeVersion] = [:]
+
+        for (compositeID, versionID) in point.state {
+            guard let version = design.compositeVersion(versionID) else {
+                preconditionFailure("No composite version \(versionID)")
+            }
+            result[compositeID] = version
+        }
+        return result
+    }
+
+    public func compositeSelection(at pointID: HistoryPointID? = nil) -> [Composite] {
+        guard let point = point(at: pointID) else { return [] }
+
+        var result: [Composite] = []
+
+        for (compositeID) in point.state.keys {
+            guard let composite = design.composite(compositeID) else {
+                preconditionFailure("No composite version \(compositeID)")
+            }
+            result.append(composite)
+        }
+        return result
+    }
+
 }
 
 public class History {

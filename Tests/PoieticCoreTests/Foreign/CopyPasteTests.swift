@@ -77,7 +77,7 @@ import Testing
         try target.commit(transaction)
 
         #expect(pastedIDs == [ObjectID(10), ObjectID(11), ObjectID(12)])
-        let current = try #require(target.currentVersion)
+        let current = try #require(target.compositeVersion(draft.id))
         #expect(current.objects.count == 3)
         #expect(current.object(ObjectID(12))?.topology == .edge(ObjectID(10), ObjectID(11)))
         #expect(current.object(ObjectID(10))?.attributes["name"] == Variant("a"))
@@ -102,7 +102,8 @@ import Testing
         node["name"] = Variant("new")
         try source.commit(transaction2)
 
-        #expect(source.currentVersion?.object(ObjectID(10))?.attributes["name"] == Variant("new"))
+        let current = try #require(source.compositeVersion(draft2.id))
+        #expect(current.object(ObjectID(10))?.attributes["name"] == Variant("new"))
 
         let payload = try clipboardPayload(
             from: source,
@@ -165,7 +166,8 @@ import Testing
         try loader.load(payload, into: targetDraft)
         try target.commit(targetTransaction)
 
-        #expect(target.currentVersion?.objects.count == 3)
+        let current = try #require(target.compositeVersion(targetDraft.id))
+        #expect(current.objects.count == 3)
         #expect(target.objectVersion(ObjectVersionID(102)) == nil)
         #expect(target.objectVersion(ObjectVersionID(104)) == nil)
         #expect(target.objectVersion(ObjectVersionID(103))?.topology == .edge(ObjectID(10), ObjectID(11)))
@@ -189,7 +191,7 @@ import Testing
         #expect(pastedIDs[1] != 11)
         #expect(pastedIDs[2] != 12)
 
-        let current = try #require(design.currentVersion)
+        let current = try #require(design.compositeVersion(draft.id))
         #expect(current.objects.count == 6)
         #expect(current.object(pastedIDs[2])?.topology
                 == .edge(pastedIDs[0], pastedIDs[1]))
@@ -215,7 +217,7 @@ import Testing
         let pasted2 = try loader.load(payload, into: draft2)
         try design.commit(transaction2)
 
-        let current = try #require(design.currentVersion)
+        let current = try #require(design.compositeVersion(draft2.id))
         #expect(current.objects.count == 9)
         #expect(current.object(pasted1[2])?.topology == .edge(pasted1[0], pasted1[1]))
         #expect(current.object(pasted2[2])?.topology == .edge(pasted2[0], pasted2[1]))
@@ -301,9 +303,8 @@ import Testing
                             attributes: ["name": Variant("existing")])
         try target.commit(targetTransaction1)
 
-        let targetVersionID = try #require(target.currentVersionID)
         let targetTransaction2 = target.beginTransaction()
-        let targetDraft2 = targetTransaction2.create(deriving: targetVersionID)
+        let targetDraft2 = targetTransaction2.create(deriving: targetDraft1.id)
         let pastedIDs = try loader.load(payload, into: targetDraft2)
         try target.commit(targetTransaction2)
 
@@ -315,7 +316,7 @@ import Testing
         #expect(target.objectVersion(ObjectVersionID(1000))?.objectID == pastedIDs[0])
         #expect(target.objectVersion(ObjectVersionID(500))?.objectID == 100)
 
-        let current = try #require(target.currentVersion)
+        let current = try #require(target.compositeVersion(targetDraft2.id))
         #expect(current.objects.count == 4)
         #expect(current.object(pastedIDs[2])?.topology
                 == .edge(pastedIDs[0], ObjectID(200)))

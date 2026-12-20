@@ -196,26 +196,19 @@ public final class CompositeDraft: CompositeContent {
                        attributes: [String:Variant]=[:]) -> ObjectDraft {
         // IMPORTANT: Sync the logic (especially preconditions) as in RawDesignLoader.create(...)
        
-        let actualVersionID: ObjectVersionID
         if let versionID {
             let success = transaction.reserve(versionID, kind: .objectVersion)
             precondition(success, "Duplicate snapshot ID: \(versionID)")
-            actualVersionID = versionID
         }
-        else {
-            actualVersionID = transaction.reserveNew(kind: .objectVersion)
+        if let objectID {
+            let success = transaction.reserveIfNeeded(objectID, kind: .object)
+            precondition(success, "Entity type mismatch for ID \(objectID)")
+            precondition(!self.contains(objectID), "Duplicate ID \(objectID)")
         }
 
-        let actualID: ObjectID
-        if let id = objectID {
-            let success = transaction.reserveIfNeeded(id, kind: .object)
-            precondition(success, "Entity type mismatch for ID \(id)")
-            precondition(!self.contains(id), "Duplicate ID \(id)")
-            actualID = id
-        }
-        else {
-            actualID = transaction.reserveNew(kind: .object)
-        }
+        // Phase 2: generate what was not requested.
+        let actualVersionID = versionID ?? transaction.reserveNew(kind: .objectVersion)
+        let actualID = objectID ?? transaction.reserveNew(kind: .object)
 
         let actualTopology = topology ?? .unstructured
         var actualAttributes = attributes

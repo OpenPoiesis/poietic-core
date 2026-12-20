@@ -182,7 +182,7 @@ extension PersistentID: ExpressibleByIntegerLiteral {
 enum TestSupport {
     /// Test helper: create a new composite and commit its empty first version.
     @discardableResult
-    static func commitNewEmptyComposite(in design: Design) throws -> CompositeVersion {
+    static func createEmptyComposite(in design: Design) throws -> CompositeVersion {
         let transaction = design.beginTransaction()
         let draft = transaction.createComposite()
         try design.commit(transaction)

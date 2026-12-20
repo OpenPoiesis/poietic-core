@@ -17,6 +17,14 @@ import Testing
         self.design = Design(metamodel: self.metamodel)
     }
 
+    @discardableResult
+    func createEmptyComposite() throws -> CompositeVersion {
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+        return try #require(design.compositeVersion(draft.id))
+    }
+
     // MARK: - Design lifecycle
 
     @Test func emptyDesign() throws {
@@ -35,60 +43,18 @@ import Testing
         #expect(design._history.points.isEmpty)
     }
 
-    @Test func firstCompositeBecomesMain() throws {
-        let version = try TestSupport.commitNewEmptyComposite(in: design)
-        let compositeID = try #require(design.mainCompositeID)
-
-        #expect(design.contains(composite: compositeID))
-        #expect(design.contains(compositeVersion: version.id))
-        #expect(version.compositeID == compositeID)
-        #expect(design.composites.count == 1)
-        #expect(design.compositeVersions.count == 1)
-        #expect(design.compositeVersions(of: compositeID).map(\.id) == [version.id])
-        #expect(design.roots["main"]?.compositeID == compositeID)
-        #expect(design.currentVersionID == version.id)
-        #expect(design.currentVersion?.id == version.id)
-        #expect(!design.isEmpty)
-    }
-
-    @Test func additionalCompositeDoesNotReplaceMain() throws {
-        let first = try TestSupport.commitNewEmptyComposite(in: design)
-        let mainID = try #require(design.mainCompositeID)
-        let otherID = CompositeID(500)
-        let otherVersionID = CompositeVersionID(501)
-
-        let transaction = design.beginTransaction()
-        let draft = transaction.createComposite(requiredCompositeID: otherID,
-                                               requiredVersionID: otherVersionID)
-        try design.commit(transaction)
-        let other = try #require(design.compositeVersion(draft.id))
-
-        #expect(design.mainCompositeID == mainID)
-        #expect(design.roots["main"]?.compositeID == mainID)
-        #expect(design.currentVersionID == first.id)
-        #expect(design.contains(composite: otherID))
-        #expect(design.contains(compositeVersion: other.id))
-        #expect(design.composites.count == 2)
-        #expect(design.compositeVersions(of: mainID).map(\.id) == [first.id])
-        #expect(design.compositeVersions(of: otherID).map(\.id) == [other.id])
-        #expect(design.roots.count == 1)
-    }
-
     @Test func createVersionOfExistingComposite() throws {
-        let first = try TestSupport.commitNewEmptyComposite(in: design)
-        let mainID = try #require(design.mainCompositeID)
+        let first = try self.createEmptyComposite()
 
         let transaction = design.beginTransaction()
-        let draft = transaction.create(versionOf: mainID)
+        let draft = transaction.create(versionOf: first.compositeID)
         try design.commit(transaction)
         let second = try #require(design.compositeVersion(draft.id))
 
-        #expect(second.compositeID == mainID)
-        #expect(design.mainCompositeID == mainID)
-        #expect(design.roots["main"]?.compositeID == mainID)
+        #expect(second.compositeID == first.compositeID)
         #expect(design.composites.count == 1)
-        #expect(design.compositeVersions(of: mainID).map(\.id) == [first.id, second.id])
-        #expect(design.currentVersionID == second.id)
+        let versions = design.compositeVersions(of: first.compositeID).map(\.id)
+        #expect(versions == [first.id, second.id])
     }
 
     // MARK: - Transactions and commit
@@ -100,50 +66,44 @@ import Testing
         let b = draft.create(TestDomain.Types.TestUnstructured)
         try design.commit(transaction)
 
-        let version = try #require(design.currentVersion)
+        let version = try #require(design.compositeVersion(draft.id))
         #expect(version.id == draft.id)
         #expect(version.compositeID == draft.compositeID)
         #expect(version.contains(a.objectID))
         #expect(version.contains(b.objectID))
         #expect(design.objectVersion(a.versionID) != nil)
         #expect(design.objectVersion(b.versionID) != nil)
-        #expect(design.currentVersionID == draft.id)
-        #expect(design.mainCompositeID == draft.compositeID)
     }
 
     @Test func commitContentOnly() throws {
-        let first = try TestSupport.commitNewEmptyComposite(in: design)
-        let mainID = try #require(design.mainCompositeID)
+        let first = try self.createEmptyComposite()
         let headID = design._history.headID
 
         let transaction = design.beginTransaction()
-        let draft = transaction.create(versionOf: mainID)
+        let draft = transaction.create(versionOf: first.compositeID)
         let object = draft.create(TestDomain.Types.TestUnstructured)
         try design.commit(transaction, appendHistory: false)
         let second = try #require(design.compositeVersion(draft.id))
 
         #expect(design.contains(compositeVersion: second.id))
         #expect(design.objectVersion(object.versionID) != nil)
-        #expect(design.currentVersionID == first.id)
         #expect(design._history.headID == headID)
         #expect(design._history.points.count == 1)
-        #expect(design.compositeVersions(of: mainID).map(\.id) == [first.id, second.id])
+        #expect(design.compositeVersions(of: first.compositeID).map(\.id) == [first.id, second.id])
     }
 
     @Test func commitRecordsHistoryPoint() throws {
-        _ = try TestSupport.commitNewEmptyComposite(in: design)
-        let mainID = try #require(design.mainCompositeID)
+        let first = try self.createEmptyComposite()
         let oldHeadID = design._history.headID
 
         let transaction = design.beginTransaction()
-        let draft = transaction.create(versionOf: mainID)
+        let draft = transaction.create(versionOf: first.compositeID)
         try design.commit(transaction)
 
         let newHead = try #require(design._history.head)
         #expect(newHead.id != oldHeadID)
         #expect(newHead.base == oldHeadID)
-        #expect(newHead.state[mainID] == draft.id)
-        #expect(design.currentVersionID == draft.id)
+        #expect(newHead.state[draft.compositeID] == draft.id)
         #expect(design._history.points.count == 2)
     }
 
@@ -166,8 +126,8 @@ import Testing
     }
 
     @Test func abortTransaction() throws {
-        let first = try TestSupport.commitNewEmptyComposite(in: design)
-        let mainID = try #require(design.mainCompositeID)
+        let first = try self.createEmptyComposite()
+        design.setMain(composite: first.compositeID)
         let headID = design._history.headID
 
         let transaction = design.beginTransaction()
@@ -183,9 +143,10 @@ import Testing
         #expect(design.composites.count == 1)
         #expect(design.compositeVersions.count == 1)
         #expect(design.objectVersions.isEmpty)
-        #expect(design.mainCompositeID == mainID)
-        #expect(design.currentVersionID == first.id)
         #expect(design._history.headID == headID)
+        #expect(design.objectVersions.isEmpty)
+        #expect(design.mainCompositeID == first.compositeID)
+        #expect(design.currentVersionID == first.id)
     }
 
     @Test func commitUseReservations() throws {
@@ -196,7 +157,6 @@ import Testing
         #expect(design.identityManager.isUsed(ObjectID(10)))
         #expect(design.identityManager.isUsed(ObjectVersionID(20)))
         #expect(design.identityManager.isUsed(ObjectID(1000)))
-        #expect(design.identityManager.isUsed(design.mainCompositeID!))
         #expect(design.identityManager.reserved.count == 0)
     }
 
@@ -226,6 +186,74 @@ import Testing
         }
     }
 
+    // MARK: - Main (Root)
+    @Test func noImplicitMainAssignment() throws {
+        #expect(design.mainCompositeID == nil)
+        #expect(design.roots["main"] == nil)
+
+        let transaction = design.beginTransaction()
+        let _ = transaction.createComposite()
+        try design.commit(transaction)
+
+        #expect(design.mainCompositeID == nil)
+        #expect(design.roots["main"] == nil)
+        #expect(design.currentVersion == nil)
+        #expect(design.currentVersionID == nil)
+    }
+    
+    @Test func setMain() throws {
+        let main = try self.createEmptyComposite()
+        design.setMain(composite: main.compositeID)
+        
+        #expect(design.mainCompositeID == main.compositeID)
+        #expect(design.roots["main"]?.compositeID == main.compositeID)
+        #expect(design.currentVersion?.id == main.id)
+        #expect(design.currentVersionID == main.id)
+    }
+
+    @Test func deriveMain() throws {
+        let main = try self.createEmptyComposite()
+        design.setMain(composite: main.compositeID)
+        
+        let transaction = design.beginTransaction()
+        let version = transaction.deriveMainVersion()
+        #expect(version.compositeID == main.compositeID)
+        #expect(version.id != main.id)
+        try design.commit(transaction)
+
+        #expect(design.mainCompositeID == main.compositeID)
+        #expect(design.currentVersionID == version.id)
+    }
+
+    @Test func additionalCompositeDoesNotReplaceMain() throws {
+        let main = try self.createEmptyComposite()
+        design.setMain(composite: main.compositeID)
+        
+        // This is a regression test
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+        #expect(draft.compositeID != main.compositeID)
+        #expect(draft.id != main.id)
+
+        #expect(design.mainCompositeID == main.compositeID)
+        #expect(design.roots["main"]?.compositeID == main.compositeID)
+    }
+    
+    @Test func removeMainComposite() throws {
+        // NOTE: Change this test to removeRoot once we have roots
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+        design.setMain(composite: draft.compositeID)
+
+        #expect(design.mainCompositeID == draft.compositeID)
+        design.removeComposite(draft.compositeID)
+        #expect(design.mainCompositeID == nil)
+        #expect(design.currentVersion == nil)
+        #expect(design.currentVersionID == nil)
+    }
+
     // MARK: - Content and object lifecycle
 
     @Test func removeObject() throws {
@@ -234,25 +262,25 @@ import Testing
         
         let a = originalDraft.create(TestDomain.Types.TestUnstructured)
         try design.commit(transaction)
-        
-        let originalVersion = design.currentVersionID
-        
+                
         let transaction2 = design.beginTransaction()
         let removalDraft = transaction2.create(deriving: originalDraft.id)
-        #expect(design.currentVersion!.contains(a.objectID))
+
+        #expect(removalDraft.contains(a.objectID))
         
         removalDraft.removeCascading(a.objectID)
         #expect(removalDraft.hasChanges)
         #expect(!removalDraft.contains(a.objectID))
         
         try design.commit(transaction2)
-        #expect(design.currentVersion!.id == removalDraft.id)
-        #expect(!design.currentVersion!.contains(a.objectID))
-        
+
+        let removalVersion = try #require(design.compositeVersion(removalDraft.id))
+        #expect(removalVersion.id == removalDraft.id)
+        #expect(!removalVersion.contains(a.objectID))
         #expect(design.objectVersion(a.versionID) != nil)
         
-        let original2 = design.compositeVersion(originalVersion!)!
-        #expect(original2.contains(a.objectID))
+        let originalVersion = try #require(design.compositeVersion(originalDraft.id))
+        #expect(originalVersion.contains(a.objectID))
     }
 
     @Test func iterateAllDesignSnapshots() throws {
@@ -316,19 +344,6 @@ import Testing
 
         #expect(composite.object(stringReference: "30") == nil)
         #expect(composite.object(stringReference: "unknown") == nil)
-    }
-
-    // MARK: - Composite identity and roots
-
-    @Test func removeMainComposite() throws {
-        // NOTE: Change this test to removeRoot once we have roots
-        let transaction = design.beginTransaction()
-        let draft = transaction.createComposite()
-        try design.commit(transaction)
-
-        #expect(design.mainCompositeID == draft.compositeID)
-        design.removeComposite(draft.compositeID)
-        #expect(design.mainCompositeID == nil)
     }
 
     // MARK: - Low-level content surgery (pending GC decision)
@@ -419,7 +434,8 @@ import Testing
         #expect(!design.canRedo)
         #expect(!design.undo())
         #expect(!design.redo())
-        try TestSupport.commitNewEmptyComposite(in: design)
+        let version = try self.createEmptyComposite()
+        design.setMain(composite: version.compositeID)
         
         // Still can not undo, we have only one composite.
         #expect(!design.canUndo)
@@ -431,7 +447,8 @@ import Testing
         
         let originalID = design.currentVersionID!
         let transaction = design.beginTransaction()
-        _ = transaction.create(deriving: design.currentVersion!.id)
+        let currentVersion = try #require(design.currentVersion)
+        _ = transaction.create(deriving: currentVersion.id)
         try design.commit(transaction)
         
         #expect(design.canUndo)

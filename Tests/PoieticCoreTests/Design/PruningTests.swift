@@ -8,37 +8,48 @@
 import Testing
 @testable import PoieticCore
 
-private func commitMainVersion(_ design: Design) throws -> CompositeVersion {
-    let current = try #require(design.currentVersion)
-    let transaction = design.beginTransaction()
-    let draft = transaction.create(deriving: current.id)
-    try design.commit(transaction)
-    return try #require(design.compositeVersion(draft.id))
-}
-
-private func makeMainHistory(_ count: Int) throws -> (Design, [CompositeVersion]) {
-    precondition(count > 0)
-    let design = Design(metamodel: TestDomain.TestMetamodel)
-    var versions = [try TestSupport.commitNewEmptyComposite(in: design)]
-    for _ in 1..<count {
-        versions.append(try commitMainVersion(design))
-    }
-    return (design, versions)
-}
-
-private func commitComposite(_ design: Design,
-                             id compositeID: CompositeID,
-                             version versionID: CompositeVersionID) throws -> CompositeVersion {
-    let transaction = design.beginTransaction()
-    let draft = transaction.createComposite(requiredCompositeID: compositeID,
-                                           requiredVersionID: versionID)
-    try design.commit(transaction)
-    return try #require(design.compositeVersion(draft.id))
-}
 
 @Suite struct PruningTests {
+    
+    let design: Design
+    
+    init() throws {
+        self.design = Design(metamodel: TestDomain.TestMetamodel)
+    }
+    // MARK: - Utility
+    @discardableResult
+    func createAndCommitEmpty() throws -> CompositeVersion {
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+        try design.commit(transaction)
+        return try #require(design.compositeVersion(draft.id))
+    }
+
+    @discardableResult
+    func createAndCommitMain() throws -> CompositeVersion {
+        let transaction = design.beginTransaction()
+        let draft = transaction.deriveMainVersion()
+        try design.commit(transaction)
+        return try #require(design.compositeVersion(draft.id))
+    }
+
+    @discardableResult
+    func makeMainHistory(_ count: Int) throws -> [CompositeVersion] {
+        precondition(count > 0)
+        let first = try createAndCommitEmpty()
+        design.setMain(composite: first.compositeID)
+        
+        var versions = [first]
+        for _ in 1..<count {
+            versions.append(try createAndCommitMain())
+        }
+        return versions
+    }
+
+    // MARK: - Tests
+
     @Test func pruneRemovesOnlySelectedVersions() throws {
-        let (design, versions) = try makeMainHistory(3)
+        let versions = try makeMainHistory(3)
         let mainID = try #require(design.mainCompositeID)
         let pruned = versions[1]
 
@@ -57,7 +68,7 @@ private func commitComposite(_ design: Design,
     }
 
     @Test func pruneCurrentVersionRewritesHeadSelection() throws {
-        let (design, versions) = try makeMainHistory(3)
+        let versions = try makeMainHistory(3)
         let mainID = try #require(design.mainCompositeID)
 
         design.prune(mainID, versions: [versions[2].id])
@@ -71,7 +82,7 @@ private func commitComposite(_ design: Design,
     }
 
     @Test func pruneAllVersionsRemovesCompositeAndRoot() throws {
-        let (design, versions) = try makeMainHistory(2)
+        let versions = try makeMainHistory(2)
         let mainID = try #require(design.mainCompositeID)
 
         design.prune(mainID, versions: versions.map(\.id))
@@ -86,7 +97,7 @@ private func commitComposite(_ design: Design,
     }
 
     @Test func pruneKeepingRemovesOtherVersionsAndReportsThem() throws {
-        let (design, versions) = try makeMainHistory(3)
+        let versions = try makeMainHistory(3)
         let mainID = try #require(design.mainCompositeID)
 
         let removed = design.prune(mainID, keeping: versions[2].id)
@@ -103,7 +114,7 @@ private func commitComposite(_ design: Design,
     }
 
     @Test func pruneKeepingOldVersionMakesItCurrent() throws {
-        let (design, versions) = try makeMainHistory(3)
+        let versions = try makeMainHistory(3)
         let mainID = try #require(design.mainCompositeID)
 
         let removed = design.prune(mainID, keeping: versions[0].id)
@@ -114,9 +125,7 @@ private func commitComposite(_ design: Design,
     }
 
     @Test func pruneContentOnlyVersionLeavesHistoryUnchanged() throws {
-        let design = Design(metamodel: TestDomain.TestMetamodel)
-        let first = try TestSupport.commitNewEmptyComposite(in: design)
-        let mainID = try #require(design.mainCompositeID)
+        let first = try self.createAndCommitEmpty()
         let headID = design._history.headID
         let historyStates = design._history.points.map(\.state)
 
@@ -125,11 +134,10 @@ private func commitComposite(_ design: Design,
         try design.commit(transaction, appendHistory: false)
         let unselected = try #require(design.compositeVersion(draft.id))
 
-        #expect(design.currentVersionID == first.id)
         #expect(design._history.headID == headID)
         #expect(design._history.points.map(\.state) == historyStates)
 
-        design.prune(mainID, versions: [unselected.id])
+        design.prune(first.compositeID, versions: [unselected.id])
 
         #expect(!design.contains(compositeVersion: unselected.id))
         #expect(design.contains(compositeVersion: first.id))
@@ -138,32 +146,33 @@ private func commitComposite(_ design: Design,
     }
 
     @Test func pruneAffectsOnlySelectedComposite() throws {
-        let design = Design(metamodel: TestDomain.TestMetamodel)
-        let firstMain = try TestSupport.commitNewEmptyComposite(in: design)
-        let mainID = try #require(design.mainCompositeID)
+        let first = try self.createAndCommitEmpty()
 
         let otherID = CompositeID(500)
         let otherVersionID = CompositeVersionID(600)
-        let otherVersion = try commitComposite(design,
-                                               id: otherID,
-                                               version: otherVersionID)
-        let secondMain = try commitMainVersion(design)
 
-        design.prune(mainID, versions: [firstMain.id])
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite(requiredCompositeID: otherID,
+                                                requiredVersionID: otherVersionID)
+        try design.commit(transaction)
+        let other = try #require(design.compositeVersion(draft.id))
 
-        #expect(!design.contains(compositeVersion: firstMain.id))
-        #expect(design.contains(compositeVersion: secondMain.id))
-        #expect(design.contains(compositeVersion: otherVersion.id))
+        let second = try createAndCommitEmpty()
+
+        design.prune(first.compositeID, versions: [first.id])
+
+        #expect(!design.contains(compositeVersion: first.id))
+        #expect(design.contains(compositeVersion: second.id))
+        #expect(design.contains(compositeVersion: other.id))
         #expect(design.contains(composite: otherID))
-        #expect(design.currentVersionID == secondMain.id)
-        #expect(design._history.head?.state[otherID] == otherVersion.id)
+        #expect(design._history.head?.state[otherID] == other.id)
         #expect(design._history.points.allSatisfy {
-            $0.state[mainID] != firstMain.id
+            $0.state[first.compositeID] != first.id
         })
     }
 
     @Test func removeCompositeRemovesVersionsHistoryAndRoot() throws {
-        let (design, _) = try makeMainHistory(2)
+        try makeMainHistory(2)
         let mainID = try #require(design.mainCompositeID)
 
         design.removeComposite(mainID)
@@ -179,7 +188,7 @@ private func commitComposite(_ design: Design,
     }
 
     @Test func pruneWithEmptyVersionListIsNoOp() throws {
-        let (design, versions) = try makeMainHistory(2)
+        let versions = try makeMainHistory(2)
         let mainID = try #require(design.mainCompositeID)
         let headID = design._history.headID
 

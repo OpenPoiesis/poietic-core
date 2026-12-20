@@ -223,6 +223,7 @@ import Testing
         let initialDraft = initialTransaction.createComposite()
         try design.commit(initialTransaction)
         let initialVersionID = initialDraft.id
+        let originalVersionIDs = design.compositeVersions.map(\.id)
 
         let transaction = design.beginTransaction()
         let draft = transaction.create(deriving: initialVersionID)
@@ -232,8 +233,7 @@ import Testing
         )
 
         #expect(draft.objects.count == 1)
-        #expect(design.currentVersionID == initialVersionID)
-        #expect(design.currentVersion?.objects.isEmpty == true)
+        #expect(design.compositeVersions.map(\.id) == originalVersionIDs)
         #expect(design.compositeVersion(draft.id) == nil)
 
         design.abortTransaction(transaction)

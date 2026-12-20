@@ -86,7 +86,6 @@ public final class Transaction {
         precondition(state == .open)
 
         if design.identityManager.reserveIfNeeded(id, type: kind) {
-            
             self._reservations.insert(id)
             return true
         }
@@ -116,27 +115,30 @@ public final class Transaction {
     // MARK: - Composites
     
     @discardableResult
-    public func createComposite(requiredCompositeID: CompositeID? = nil,
-                                requiredVersionID: CompositeVersionID? = nil)
+    public func createComposite(requiredCompositeID compositeID: CompositeID? = nil,
+                                requiredVersionID versionID: CompositeVersionID? = nil)
     -> CompositeDraft
     {
         precondition(state == .open)
 
-        let compositeID: CompositeID
+        if let versionID {
+            let success = self.reserve(versionID, kind: .compositeVersion)
+            precondition(success, "Duplicate version ID: \(versionID)")
+        }
+        if let compositeID {
+            let success = self.reserve(compositeID, kind: .composite)
+            precondition(success, "Duplicate composite ID \(compositeID)")
+        }
 
-        if self.design.mainCompositeID == nil && requiredCompositeID == nil {
-            compositeID = design._initialiseMainComposite()
-        }
-        else {
-            compositeID = reserveIfRequiredOrCreate(requiredCompositeID, kind: .composite)
-        }
-        let versionID: CompositeID = reserveIfRequiredOrCreate(requiredVersionID, kind: .compositeVersion)
+        // Create new identities, if not requested explicitly.
+        let actualVersionID = versionID ?? self.reserveNew(kind: .compositeVersion)
+        let actualID = compositeID ?? self.reserveNew(kind: .composite)
 
         let draft = CompositeDraft(transaction: self,
-                                   compositeID: compositeID,
-                                   versionID: versionID)
-        _drafts[versionID] = draft
-        historyState[compositeID] = versionID
+                                   compositeID: actualID,
+                                   versionID: actualVersionID)
+        _drafts[actualVersionID] = draft
+        historyState[actualID] = actualVersionID
         return draft
     }
     
@@ -202,5 +204,15 @@ public final class Transaction {
         _drafts[versionID] = draft
         historyState[original.compositeID] = versionID
         return draft
+    }
+    
+    public func deriveMainVersion(requiredID: CompositeVersionID? = nil) -> CompositeDraft {
+        guard let mainID = design.mainCompositeID,
+              let current = design.currentCompositeVersion(of: mainID)
+        else {
+            preconditionFailure("Design has no current main composite version")
+        }
+
+        return create(deriving: current.id, requiredID: requiredID)
     }
 }

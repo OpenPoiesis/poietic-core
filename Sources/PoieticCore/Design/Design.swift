@@ -118,10 +118,6 @@ public class Design {
         return result
     }
 
-    /// ID of the main composite – a composite that contains the main model.
-    // TODO: Make this top-level, not a roots entry
-    public var mainCompositeID: CompositeID? { _roots[Self.MainCompositeName] }
-
     /// Pending transaction.
     ///
     /// Design can have only one pending transaction at a time.
@@ -129,11 +125,12 @@ public class Design {
     var _transaction: Transaction? = nil
     
     var _history: History
-    public var history: HistoryView { HistoryView(_history) }
+    public var history: HistoryView { HistoryView(history: _history, in: self) }
         
     /// ID of the current version from the history perspective.
     ///
     public var currentVersionID: CompositeVersionID? {
+        // TODO: Move this function to HistoryView?
         guard let head = _history.head,
               let main = mainCompositeID
         else { return nil }
@@ -147,6 +144,7 @@ public class Design {
     ///         history.
     ///
     public var currentVersion: CompositeVersion? {
+        // TODO: Move this function to HistoryView?
         guard let currentVersionID,
               let composite = _compositeVersions[currentVersionID] else { return nil }
         return composite
@@ -182,22 +180,28 @@ public class Design {
         self.identityManager = IdentityManager()
     }
     
-    // FIXME: Remove this function when multi-composite design is implemented.
-    /// A workaround function to allocate main composite ID before we get
-    /// multi-composite Designs.
-    ///
-    /// Should be called on first attempt to create composite version, regardless of success.
-    ///
-    /// - Important: Main composite must not be allocated at Design.init()
-    ///
-    func _initialiseMainComposite() -> CompositeID {
-        precondition(mainCompositeID == nil)
-        let id = identityManager.reserveNew(type: .composite)
-        identityManager.use(reserved: id)
-        self._roots[Self.MainCompositeName] = id
-        return id
+    // MARK: - Roots
+    
+    public func setRoot(name: String, composite compositeID: CompositeID) {
+        precondition(!transactionPending)
+        precondition(self._composites.contains(compositeID))
+        self._roots[name] = compositeID
     }
     
+    public func unsetRoot(name: String) {
+        precondition(!transactionPending)
+        self._roots[name] = nil
+    }
+    
+    public func setMain(composite compositeID: CompositeID) {
+        self.setRoot(name: Self.MainCompositeName, composite: compositeID)
+    }
+    
+    /// ID of the main composite – a composite that contains the main model.
+    // TODO: Make this top-level, not a roots entry?
+    public var mainCompositeID: CompositeID? { _roots[Self.MainCompositeName] }
+
+
     // MARK: - Query: Objects
     /// True if the design does not contain any composite versions nor object versions.
     ///
@@ -229,7 +233,7 @@ public class Design {
         return _objectVersions.referenceCount(objectVersionID)
     }
 
-    // MARK: - Query: Composites
+    // MARK: - Composites
     
     public var composites: some Collection<Composite>  { self._composites }
     public func composite(_ id: CompositeVersionID) -> Composite? {
@@ -240,6 +244,7 @@ public class Design {
     public func contains(composite id: CompositeID) -> Bool {
         return _composites.contains(id)
     }
+    
     // MARK: - Query: Composite Versions
 
     /// List of all composite versions in the design.
