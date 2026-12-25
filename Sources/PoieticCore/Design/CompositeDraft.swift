@@ -313,8 +313,8 @@ public final class CompositeDraft: CompositeContent {
     /// The method removes the object with given object ID. Then traverses
     /// and removes all the objects that depend on the removed object.
     ///
-    /// - Returns: A list of objects removed from the draft except the object
-    ///   asked to be removed.
+    /// - Returns: Returns all objects removed from the draft, including the requested object.
+    ///   Returns an empty set if the object is not present in the draft.
     /// - Complexity: Worst case O(n^2), typically O(n).
     ///
     @discardableResult
