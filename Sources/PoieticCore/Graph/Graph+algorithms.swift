@@ -8,13 +8,24 @@
 extension GraphProtocol {
     /// Sort nodes topologically.
     ///
+    /// When more than one node is available, the node that appears earliest in
+    /// ``nodeKeys`` is chosen. ``Graph`` preserves the order given to its
+    /// initialiser, so passing nodes in the desired order makes the result
+    /// deterministic.
+    ///
     /// - Returns: Sorted node IDs when there were no issues, or nil if there was a cycle.
     ///
     public func topologicalSort() -> [NodeKey]? {
-        // TODO: Use the global topologicalSort<T>(edges:) function
+        // TODO: Use the global topologicalSort<T>(edges:) function when it can
+        // preserve an explicit node order.
         var edges = self.edges
+        let nodeKeys = self.nodeKeys
+        var nodeOrder: [NodeKey: Int] = [:]
+        for (index, node) in nodeKeys.enumerated() where nodeOrder[node] == nil {
+            nodeOrder[node] = index
+        }
         let targets = Set(edges.map {$0.target})
-        var sources: [NodeKey] = self.nodeKeys.filter { !targets.contains($0) }
+        var sources: [NodeKey] = nodeKeys.filter { !targets.contains($0) }
         var sorted: [NodeKey] = []
 
         while !sources.isEmpty {
@@ -29,7 +40,12 @@ extension GraphProtocol {
                 edges.removeAll { $0.id == edge.id }
                 
                 if edges.allSatisfy({$0.target != m}) {
-                    sources.append(m)
+                    // Keep the available sources in node order.
+                    let order = nodeOrder[m] ?? Int.max
+                    let index = sources.firstIndex {
+                        (nodeOrder[$0] ?? Int.max) > order
+                    } ?? sources.endIndex
+                    sources.insert(m, at: index)
                 }
             }
         }

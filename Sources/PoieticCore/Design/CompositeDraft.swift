@@ -85,7 +85,9 @@ public final class CompositeDraft: CompositeContent {
 
     /// List of object versions in the draft.
     ///
-    /// - Note: The order of the object versions is arbitrary. Do not rely on it.
+    /// - Note: The order of the object versions the same as in the original composite (if derived),
+    ///   followed by the order of creation of new objects. Mutated versions stay at the same
+    ///   position.
     ///
     public var objects: [ObjectVersion] {
         // TODO: [DEPRECATE] Review necessity of this, seems like used in tests only.

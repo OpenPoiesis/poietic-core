@@ -8,6 +8,8 @@
 
 /// Immutable graph structure.
 ///
+/// Node keys preserve the order in which they were given to the initialiser.
+///
 /// - Note: Optimised for look-ups. Can be considered as graph-structure index.
 ///
 public class Graph<NK: Hashable, E: EdgeProtocol>: GraphProtocol
@@ -20,11 +22,14 @@ where E.NodeKey == NK {
     internal let outgoingEdges: [NodeKey:[Edge]]
     /// key: node, value: edge where target == node
     internal let incomingEdges: [NodeKey:[Edge]]
-    internal let _nodeKeys: Set<NodeKey>
+    /// Node keys in the order they were given to the initialiser.
+    internal let _nodeKeys: [NodeKey]
+    /// Node keys for membership checks.
+    internal let _nodeKeySet: Set<NodeKey>
     internal let _edgeKeys: Set<EdgeKey>
     internal let edgeMap: [EdgeKey:Edge]
 
-    public var nodeKeys: [NodeKey] { Array(_nodeKeys) }
+    public var nodeKeys: [NodeKey] { _nodeKeys }
     public var edgeKeys: [EdgeKey] { Array(_edgeKeys) }
     public let edges: [Edge]
 
@@ -37,8 +42,15 @@ where E.NodeKey == NK {
         var incomingEdges: [NodeKey:[Edge]] = [:]
         var edgeKeys: Set<EdgeKey> = []
         var edgeMap: [EdgeKey:Edge] = [:]
+        var nodeKeys: [NodeKey] = []
+        var nodeKeySet: Set<NodeKey> = []
 
-        self._nodeKeys = Set(nodes)
+        for node in nodes where nodeKeySet.insert(node).inserted {
+            nodeKeys.append(node)
+        }
+
+        self._nodeKeys = nodeKeys
+        self._nodeKeySet = nodeKeySet
 
         for edge in edges {
             edgeKeys.insert(edge.id)
@@ -55,7 +67,7 @@ where E.NodeKey == NK {
     }
     
     public func contains(node: NodeKey) -> Bool {
-        return _nodeKeys.contains(node)
+        return _nodeKeySet.contains(node)
     }
     public func contains(edge: EdgeKey) -> Bool {
         return _edgeKeys.contains(edge)

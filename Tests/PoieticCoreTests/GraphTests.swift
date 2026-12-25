@@ -32,3 +32,28 @@ struct DraftAsGraphTests {
 
     }
 }
+
+private struct GraphOrderTestEdge: EdgeProtocol {
+    typealias NodeKey = Int
+    typealias EdgeKey = Int
+
+    let id: Int
+    let origin: Int
+    let target: Int
+}
+
+@Suite struct GraphOrderingTests {
+    @Test func nodeKeysPreserveInputOrder() {
+        let graph = Graph<Int, GraphOrderTestEdge>(nodes: [3, 1, 2, 1], edges: [])
+        #expect(graph.nodeKeys == [3, 1, 2])
+    }
+
+    @Test func topologicalSortPrefersEarlierNode() {
+        let edges = [
+            GraphOrderTestEdge(id: 1, origin: 1, target: 3),
+            GraphOrderTestEdge(id: 2, origin: 2, target: 4),
+        ]
+        let graph = Graph<Int, GraphOrderTestEdge>(nodes: [1, 3, 2, 4], edges: edges)
+        #expect(graph.topologicalSort() == [1, 3, 2, 4])
+    }
+}

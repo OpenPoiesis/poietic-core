@@ -92,7 +92,7 @@ public protocol GraphProtocol {
     associatedtype EdgeKey: Hashable
     associatedtype Edge: EdgeProtocol where Edge.NodeKey == NodeKey, Edge.EdgeKey == EdgeKey
     
-    /// Get list of graph's node IDs.
+    /// Get list of graph's node IDs in the graph's node order.
     ///
     var nodeKeys: [NodeKey] { get }
     
