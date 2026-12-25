@@ -10,14 +10,14 @@
 ///
 /// - SeeAlso: ``SimulationDomain/Traits/SimulationTime``.
 ///
-public struct SimulationTimeSettings: Component {
+public struct SimulationTimeSettings: Component, Encodable {
     public static let StartTimeAttributeName = "start_time"
     public static let TimeStepAttributeName = "time_step"
     public static let FinalTimeAttributeName = "final_time"
-    
+
     /// Time of the initialisation step (step 0) of the simulation.
     public var startTime: Double
-    
+
     // NOTE: timeStep vs. timeDelta: Familiarity with the former in simulation domain.
     /// Advancement of time for each simulation step.
     public var timeStep: Double
@@ -39,7 +39,13 @@ public struct SimulationTimeSettings: Component {
             return 0
         }
     }
-        
+
+    enum CodingKeys: String, CodingKey {
+        case startTime = "start_time"
+        case timeStep = "time_step"
+        case finalTime = "final_time"
+    }
+
     /// Create new simulation settings.
     ///
     /// - Parameters:
