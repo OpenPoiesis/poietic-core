@@ -101,7 +101,10 @@ public final class Constraint: Sendable {
 
 /// Definition of a constraint satisfaction requirement.
 ///
-public protocol ConstraintRequirement: Sendable {
+public protocol ConstraintRequirement: Sendable, Encodable {
+    /// Tag used when the requirement is encoded for foreign consumers.
+    static var kind: String { get }
+
     /// - Returns: List of IDs of objects that do not satisfy the requirement.
     func check(composite: some CompositeContent, objects: [ObjectVersion]) -> [ObjectID]
 }
@@ -109,6 +112,8 @@ public protocol ConstraintRequirement: Sendable {
 // TODO: Remove this requirement. Requirements should be externally describable.
 /// Requirement that all matched objects satisfy a given predicate.
 public final class AllSatisfy: ConstraintRequirement {
+    public static var kind: String { "all_satisfy" }
+
     /// Predicate to be satisfied by the requirement.
     public let predicate: Predicate
     
@@ -130,6 +135,8 @@ public final class AllSatisfy: ConstraintRequirement {
 /// matches all objects defined by constraint predicate and rejects them all.
 ///
 public final class RejectAll: ConstraintRequirement {
+    public static var kind: String { "reject_all" }
+
     /// Creates an object constraint requirement that rejects all objects.
     ///
     public init() {
@@ -149,6 +156,8 @@ public final class RejectAll: ConstraintRequirement {
 /// matches all objects defined by constraint predicate and accepts them all.
 ///
 public final class AcceptAll: ConstraintRequirement {
+    public static var kind: String { "accept_all" }
+
     /// Creates an object constraint requirement that accepts all objects.
     ///
     public init() {
@@ -167,7 +176,8 @@ public final class AcceptAll: ConstraintRequirement {
 /// be unique within the checked group of checked objects.
 ///
 public final class UniqueProperty: ConstraintRequirement {
-    
+    public static var kind: String { "unique_property" }
+
     /// Property name to be checked for uniqueness.
     public let name: String
     
