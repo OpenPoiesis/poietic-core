@@ -50,7 +50,7 @@ extension DesignLoader {
             // Check for duplicate objects (same object with different object versions in one composite)
             // Get objectID using the object version index
             guard let objectID = identities.versionToObjectMap[objectVersionID] else {
-                assertionFailure("Identity resolution failed")
+                throw .unknownObjectVersionID(rawObjectVersionID)
             }
 
             if seenObjects.contains(objectID) {
