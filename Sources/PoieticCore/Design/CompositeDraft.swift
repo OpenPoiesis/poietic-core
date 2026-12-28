@@ -60,13 +60,14 @@ public final class CompositeDraft: CompositeContent {
     ///
     public unowned let transaction: Transaction
     
+    // TODO: Add tests for changes
+    public let original: CompositeVersion?
     /// ID of the draft.
     ///
     /// The ID is unique within the design.
     ///
     public let id: CompositeVersionID
     public let compositeID: CompositeID
-
     
     // validate also version IDs
     @usableFromInline
@@ -74,10 +75,57 @@ public final class CompositeDraft: CompositeContent {
     @usableFromInline
     var _versionIDs: Set<ObjectVersionID>
     
-    @usableFromInline
-    var _removedObjects: Set<ObjectID>
-    public var removedObjects: [ObjectID] { Array(_removedObjects) }
+    @available(*, deprecated, renamed: "changes.removed", message: "Use full changes")
+    public var removedObjects: [ObjectID] {
+        return changes.removed
+    }
     
+    public struct Changes {
+        public let removed: [ObjectID]
+        public let added: [ObjectID]
+        public let changed: [ObjectID]
+        
+        var isEmpty: Bool { removed.isEmpty && added.isEmpty && changed.isEmpty}
+    }
+
+    // TODO: Needs tests
+    public var changes: Changes {
+        let removed: [ObjectID]
+        var added: [ObjectID] = []
+        var changed: [ObjectID] = []
+
+        if let original {
+            removed = original.objectIDs.filter { !_objects.contains($0) }
+
+            for object in _objects {
+                if let other = original[object.objectID] {
+                    if !object.isContentEqual(to: other) {
+                        changed.append(object.objectID)
+                    }
+                }
+                else {
+                    added.append(object.objectID)
+                }
+            }
+        }
+        else {
+            removed = []
+            added = self.objectIDs
+            changed = []
+        }
+
+        return Changes(removed: removed, added: added, changed: changed)
+    }
+
+    /// Flag whether the draft has any changes.
+    ///
+    /// Empty draft without an original is new on its own, therefore is considered as having
+    /// changes.
+    ///
+    public var hasChanges: Bool {
+        return self.original == nil || !changes.isEmpty
+    }
+
     // MARK: - Properties and Inspection
     public var objectIDs: [ObjectID] {
         _objects.map { $0.objectID }
@@ -126,11 +174,6 @@ public final class CompositeDraft: CompositeContent {
         get { object(id) }
     }
     
-    /// Flag whether the draft has any changes.
-    public var hasChanges: Bool {
-        return !removedObjects.isEmpty || _objects.contains { $0.hasChanges }
-    }
-    
     // - MARK: - Initialisation
     /// Create a new composite draft bound to a transaction.
     ///
@@ -145,24 +188,54 @@ public final class CompositeDraft: CompositeContent {
     public init(transaction: Transaction,
                 compositeID: CompositeID,
                 versionID: CompositeVersionID,
-                objects: [ObjectVersion]? = nil) {
-        // TODO: Either validate after init or rename argument objects: to unsafeObjects:
+                objects: [ObjectVersion] = []) {
+        // TODO: We need to validate whether the design contains objects listed here
+        // TODO: Consider renaming `objects:` to `unsafeObjects:`
         self.transaction = transaction
+        self.original = nil
+
         self.compositeID = compositeID
         self.id = versionID
         self._objects = RCTable()
-        self._removedObjects = Set()
         self._versionIDs = Set()
         
-        if let objects {
-            for object in objects {
-                let box = _ObjectDraftBox(object, isOriginal: true)
-                _objects.insert(box)
-                _versionIDs.insert(object.versionID)
-            }
+        for object in objects {
+            let box = _ObjectDraftBox.version(object)
+            _objects.insert(box)
+            _versionIDs.insert(object.versionID)
         }
     }
    
+    /// Create a new composite draft bound to a transaction, deriving from another composite
+    /// version.
+    ///
+    /// - Parameters:
+    ///     - transaction: Transaction that owns the draft.
+    ///     - original: Composite version from which new one will be derived by referencing all
+    ///       original's object versions.
+    ///     - versionID: ID of the composite version being drafted.
+    ///
+    /// - Precondition: Object versions must have structural integrity and IDs must be unique.
+    ///
+    public init(transaction: Transaction,
+                deriving original: CompositeVersion,
+                versionID: CompositeVersionID)
+    {
+        self.transaction = transaction
+        self.original = original
+
+        self.compositeID = original.compositeID
+        self.id = versionID
+        self._objects = RCTable()
+        self._versionIDs = Set()
+        
+        for object in original.objects {
+            let box = _ObjectDraftBox.version(object)
+            _objects.insert(box)
+            _versionIDs.insert(object.versionID)
+        }
+    }
+
     // MARK: - Object Creation
     /// Create a new object within the draft.
     ///
@@ -227,10 +300,9 @@ public final class CompositeDraft: CompositeContent {
                                 objectID: actualID,
                                 topology: actualTopology,
                                 attributes: actualAttributes)
-        let box = _ObjectDraftBox(draft, isOriginal: false)
+        let box = _ObjectDraftBox.draft(draft)
         _objects.insert(box)
         _versionIDs.insert(draft.versionID)
-        self._removedObjects.remove(actualID)
         
         return draft
     }
@@ -293,7 +365,7 @@ public final class CompositeDraft: CompositeContent {
         precondition(_objects.allSatisfy { $0.versionID != version.versionID },
                      "Inserting duplicate object version ID \(version.objectID) to composite draft \(id)")
         
-        let box = _ObjectDraftBox(version, isOriginal: false)
+        let box = _ObjectDraftBox.version(version)
         _objects.insert(box)
         _versionIDs.insert(version.versionID)
     }
@@ -332,10 +404,6 @@ public final class CompositeDraft: CompositeContent {
 
             _objects.remove(garbage.objectID)
             _versionIDs.remove(garbage.versionID)
-            
-            if garbage.isOriginal {
-                _removedObjects.insert(garbage.objectID)
-            }
             
             removed.insert(garbageID)
             
@@ -378,13 +446,13 @@ public final class CompositeDraft: CompositeContent {
         guard let current = _objects[id] else {
             preconditionFailure("No object with ID \(id) in composite draft \(self.id)")
         }
-        switch current.content {
+        switch current {
         case .draft(let draft):
             return draft
         case .version(let original):
             let derivedVersionID: ObjectVersionID = transaction.reserveNew(kind: .objectVersion)
             let derived = ObjectDraft(original: original, versionID: derivedVersionID)
-            let box = _ObjectDraftBox(derived, isOriginal: current.isOriginal)
+            let box = _ObjectDraftBox.draft(derived)
             _objects.replace(box)
             _versionIDs.remove(original.versionID)
             _versionIDs.insert(derivedVersionID)

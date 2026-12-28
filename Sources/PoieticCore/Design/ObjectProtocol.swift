@@ -102,12 +102,20 @@ public protocol ObjectProtocol {
     ///
     var name: String? { get }
     
+    /// Object attributes.
+    ///
+    var attributes: [String:Variant] { get }
+
     /// Get an attribute value by their name.
     ///
     /// - Returns: attribute value or `nil` when no value is set for given
     ///   attribute.
     ///
     subscript(attributeKey: String) -> Variant? { get }
+    
+    /// Compare object content.
+    ///
+    func isContentEqual(to other: some ObjectProtocol) -> Bool
 }
 
 extension ObjectProtocol {

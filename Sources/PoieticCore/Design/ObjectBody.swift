@@ -28,4 +28,3 @@ public struct ObjectBody {
         self.attributes = attributes
     }
 }
-

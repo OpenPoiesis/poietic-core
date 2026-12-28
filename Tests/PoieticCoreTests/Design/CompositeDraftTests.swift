@@ -213,6 +213,58 @@ import Testing
         #expect(!derived.contains(versionID: originalSnap.versionID))
         #expect(derived.contains(versionID: derivedSnap.versionID))
     }
+    
+    // MARK: Change inspection
+    @Test func newEmptyHasChanges() throws {
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+        #expect(draft.hasChanges)
+        let changes = draft.changes
+        #expect(changes.added.isEmpty)
+        #expect(changes.changed.isEmpty)
+        #expect(changes.removed.isEmpty)
+    }
+
+    @Test func derivedNoChanges() throws {
+        let transaction = design.beginTransaction()
+        let draft = transaction.deriveMainVersion()
+        #expect(!draft.hasChanges)
+        let changes = draft.changes
+        #expect(changes.added.isEmpty)
+        #expect(changes.changed.isEmpty)
+        #expect(changes.removed.isEmpty)
+    }
+
+    @Test func changes() throws {
+        let trans1 = design.beginTransaction()
+        let original = trans1.deriveMainVersion()
+        let changingNode = original.create(TestDomain.Types.TestNode, topology: .node)
+        let removedNode = original.create(TestDomain.Types.TestNode, topology: .node)
+
+        let changes1 = original.changes
+        #expect(changes1.added == [changingNode.objectID, removedNode.objectID])
+        #expect(changes1.changed.isEmpty)
+        #expect(changes1.removed.isEmpty)
+
+        try design.commit(trans1)
+        
+        let trans2 = design.beginTransaction()
+        let draft = trans2.deriveMainVersion()
+        
+        #expect(!draft.hasChanges)
+
+        let node1mut = draft.mutate(changingNode.objectID)
+        #expect(!draft.hasChanges)
+        node1mut["text"] = "new"
+
+        let newNode = draft.create(TestDomain.Types.TestNode, topology: .node)
+        draft.removeCascading(removedNode.objectID)
+
+        let changes2 = draft.changes
+        #expect(changes2.added == [newNode.objectID])
+        #expect(changes2.changed == [changingNode.objectID])
+        #expect(changes2.removed == [removedNode.objectID])
+    }
 
     // MARK: References and Referential Integrity
     

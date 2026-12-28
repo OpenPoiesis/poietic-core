@@ -197,9 +197,8 @@ public final class Transaction {
         let versionID: CompositeID = reserveIfRequiredOrCreate(requiredID, kind: .compositeVersion)
         
         let draft = CompositeDraft(transaction: self,
-                                   compositeID: original.compositeID,
-                                   versionID: versionID,
-                                   objects: original.objects)
+                                   deriving: original,
+                                   versionID: versionID)
 
         _drafts[versionID] = draft
         historyState[original.compositeID] = versionID

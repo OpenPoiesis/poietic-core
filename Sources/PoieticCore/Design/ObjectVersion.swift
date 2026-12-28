@@ -129,4 +129,10 @@ public final class ObjectVersion: CustomStringConvertible, ObjectProtocol, RCTab
     public subscript(attributeName: String) -> (Variant)? {
         _body.attributes[attributeName]
     }
+    
+    public func isContentEqual(to other: some ObjectProtocol) -> Bool {
+        return self.type.matches(other.type)
+               && self.topology == other.topology
+               && self.attributes == other.attributes
+    }
 }

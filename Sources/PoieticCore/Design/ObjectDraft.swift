@@ -6,72 +6,57 @@
 //
 
 @usableFromInline
-class _ObjectDraftBox: RCTableElement {
-    var isOriginal: Bool
-
-    enum Content {
-        case version(ObjectVersion)
-        case draft(ObjectDraft)
-    }
-    
-    var content: Content
+enum _ObjectDraftBox: RCTableElement {
+    case version(ObjectVersion)
+    case draft(ObjectDraft)
     
     public var storageKey: ObjectID {
-        switch content {
+        switch self {
         case .version(let obj): obj.objectID
         case .draft(let obj): obj.objectID
         }
     }
 
-    init(_ object: ObjectVersion, isOriginal: Bool) {
-        self.isOriginal = isOriginal
-        self.content = .version(object)
-    }
-    init(_ draft: ObjectDraft, isOriginal: Bool) {
-        self.isOriginal = isOriginal
-        self.content = .draft(draft)
-    }
-    
     var isDraft: Bool {
-        switch content {
+        switch self {
         case .version(_): false
         case .draft(_): true
         }
     }
-    var hasChanges: Bool {
-        guard isOriginal else { return true }
-        switch content {
-        case .draft(let object): return object.hasChanges
-        case .version(_): return false
-        }
-    }
-    
+
     var objectID: ObjectID {
-        switch content {
+        switch self {
         case let .version(object): object.objectID
         case let .draft(object): object.objectID
         }
     }
 
     var versionID: ObjectVersionID {
-        switch content {
+        switch self {
         case let .version(object): object.versionID
         case let .draft(object): object.versionID
         }
     }
     
     var topology: Topology {
-        switch content {
+        switch self {
         case let .version(object): object.topology
         case let .draft(object): object.topology
         }
     }
     // TODO: Verify usage and usefulness of this
     func asVersion() -> ObjectVersion {
-        switch content {
+        switch self {
         case let .version(object): object
         case let .draft(draft):
             ObjectVersion(versionID: draft.versionID, body: draft._body)
+        }
+    }
+    
+    public func isContentEqual(to other: some ObjectProtocol) -> Bool {
+        switch self {
+        case let .version(object): object.isContentEqual(to: other)
+        case let .draft(draft): draft.isContentEqual(to: other)
         }
     }
 }
@@ -90,20 +75,48 @@ class _ObjectDraftBox: RCTableElement {
 public class ObjectDraft: ObjectProtocol {
     // TODO: Allow object type change. Precondition: same topology
     
+    /// Version this object draft was derived from.
+    /// `nil` when the object is created in a composite draft.
+    let original: ObjectVersion?
+
     @usableFromInline
     package var versionID: ObjectVersionID
+    
+    
     @usableFromInline
     package var _body: ObjectBody
     
     /// Set of changed attributes.
     ///
-    /// Any attempt to set an attribute is considered a change, despite the new value might be the
-    /// same as the original value.
+    /// Attribute that is not in the original, removed attribute or attribute with a different
+    /// value than in the original is a changed attribute.
     ///
-    public private(set) var changedAttributes: Set<String>
+    public var changedAttributes: Set<String> {
+        // No need for set operations here, we are usually dealing with small lists of attributes
+        guard let original else {
+            return Set(self._body.attributes.keys)
+        }
+        
+        var changed = Set(_body.attributes.keys)
+        changed.formSymmetricDifference(original.attributes.keys)
 
-    var hasChanges: Bool { !changedAttributes.isEmpty }
-    
+        for (key, value) in self._body.attributes {
+            guard let other = original.attributes[key] else {
+                continue
+            }
+            if value != other {
+                changed.insert(key)
+            }
+        }
+        return changed
+    }
+
+    var hasChanges: Bool {
+        guard let original else { return true }
+        return _body.topology != original.topology
+            || _body.attributes != original.attributes
+    }
+
     public init(type: ObjectType,
                 versionID: ObjectVersionID,
                 objectID: ObjectID,
@@ -111,17 +124,17 @@ public class ObjectDraft: ObjectProtocol {
                 attributes: [String:Variant] = [:])
     {
         self.versionID = versionID
+        self.original = nil
         self._body = ObjectBody(id: objectID,
                                 type: type,
                                 topology: topology,
                                 attributes: attributes)
-        self.changedAttributes = Set()
     }
 
     init(original: ObjectVersion, versionID: ObjectVersionID) {
         self.versionID = versionID
+        self.original = original
         self._body = original._body
-        self.changedAttributes = Set()
     }
    
     @inlinable public var objectID: ObjectID { _body.id }
@@ -145,6 +158,12 @@ public class ObjectDraft: ObjectProtocol {
         return Array(attributes.keys)
     }
 
+    public func isContentEqual(to other: some ObjectProtocol) -> Bool {
+        return self._body.type.matches(other.type)
+                && self._body.topology == other.topology
+                && self._body.attributes == other.attributes
+    }
+
     public subscript(key: String) -> Variant? {
         get {
             attribute(forKey: key)
@@ -164,7 +183,6 @@ public class ObjectDraft: ObjectProtocol {
     ///
     public func setAttribute(value: Variant, forKey key: String) {
         _body.attributes[key] = value
-        changedAttributes.insert(key)
     }
     
     /// Try to set an attribute that is defined by object's type as numeric (int or float) from
