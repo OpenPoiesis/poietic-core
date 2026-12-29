@@ -105,6 +105,9 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
     case propertyNotFound(String, [String])
     case unknownDecodingError(String)
 
+    /// A variant value is malformed.
+    case invalidVariant(String, [String])
+
     
     public var description: String {
         switch self {
@@ -121,6 +124,13 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
         case let .unknownDecodingError(error): "Unknown decoding error: \(error)"
         case let .unknownFormatVersion(version): "Unknown format version '\(version)'"
         case let .valueNotFound(property, path): "Value for property '\(property)' not found at \(path)"
+        case let .invalidVariant(message, path):
+            if path.isEmpty {
+                message
+            }
+            else {
+                "\(message) at \(path.joined(separator: "."))"
+            }
         }
     }
     
@@ -132,6 +142,8 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
             "Use a JSON validation tool"
         case .propertyNotFound(_,_), .typeMismatch(_,_), .valueNotFound(_,_):
             "Check the source of the foreign design or foreign design entity"
+        case .invalidVariant(_, _):
+            "Check the variant type and value encoding"
         case .unknownFormatVersion(_):
             "Convert the format to a known version"
         }
@@ -146,6 +158,8 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
         case let .unknownDecodingError(error): "Unknown decoding error: \(error)"
         case let .unknownFormatVersion(version): "Unknown format version '\(version)'"
         case let .valueNotFound(property, path): "Value for property '\(property)' not found at \(path)"
+        case let .invalidVariant(message, path):
+            path.isEmpty ? message : "\(message) at \(path.joined(separator: "."))"
         }
     }
 
@@ -174,7 +188,13 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
             self = .propertyNotFound(key, path)
 
         case let .dataCorrupted(context):
-            self = .dataCorrupted(RawDesignReaderError.Context(context))
+            if let variantError = context.underlyingError as? VariantCodingError {
+                let path = context.codingPath.map { $0.stringValue }
+                self = .invalidVariant(variantError.description, path)
+            }
+            else {
+                self = .dataCorrupted(RawDesignReaderError.Context(context))
+            }
 
         @unknown default:
             self = .unknownDecodingError(String(describing: error))

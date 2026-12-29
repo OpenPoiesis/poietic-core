@@ -28,6 +28,19 @@ public enum VariantCodingError: Error {
     case invalidVariantValue
 }
 
+extension VariantCodingError: CustomStringConvertible {
+    public var description: String {
+        switch self {
+        case let .invalidValueTypeCode(code):
+            "Invalid variant type '\(code)'"
+        case .invalidPointValue:
+            "Invalid point variant value: expected an array of two numbers"
+        case .invalidVariantValue:
+            "Invalid variant value"
+        }
+    }
+}
+
 extension ValueType: Codable {
 
     /// Code used for encoding of a variant value of the type.
@@ -145,18 +158,27 @@ extension Variant: Codable {
     public init(from decoder: any Decoder) throws {
         let type = decoder.userInfo[Self.DecodingTypeKey] as? DecodingType
 
-        switch type {
-        case .none, .dictionary:
-            try self.init(asDictionaryFrom: decoder)
-        case .tuple:
-            try self.init(asTupleFrom: decoder)
-        case .dictionaryWithFallback:
-            do {
+        do {
+            switch type {
+            case .none, .dictionary:
                 try self.init(asDictionaryFrom: decoder)
+            case .tuple:
+                try self.init(asTupleFrom: decoder)
+            case .dictionaryWithFallback:
+                do {
+                    try self.init(asDictionaryFrom: decoder)
+                }
+                catch {
+                    try self.init(guessingValueFrom: decoder)
+                }
             }
-            catch {
-                try self.init(guessingValueFrom: decoder)
-            }
+        }
+        catch let error as VariantCodingError {
+            throw DecodingError.dataCorrupted(DecodingError.Context(
+                codingPath: decoder.codingPath,
+                debugDescription: error.description,
+                underlyingError: error
+            ))
         }
     }
     

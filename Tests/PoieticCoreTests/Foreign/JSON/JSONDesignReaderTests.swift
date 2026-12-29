@@ -82,6 +82,37 @@ import Testing
         }
     }
 
+    @Test func rejectsInvalidVariantType() throws {
+        let data = Data("""
+        {
+            "format_version": "0.3.0",
+            "objects": [
+                {
+                    "type": "Auxiliary",
+                    "version_id": 5,
+                    "object_id": 6,
+                    "topology": "node",
+                    "attributes": {
+                        "formula": {
+                            "type": "lightyear",
+                            "value": "1"
+                        }
+                    }
+                }
+            ]
+        }
+        """.utf8)
+
+        do {
+            _ = try reader.read(data: data)
+            Issue.record("Expected reader to reject invalid variant type")
+        }
+        catch {
+            #expect(error.description.contains("Invalid variant type 'lightyear'"))
+            #expect(!error.description.contains("invalidValueTypeCode"))
+        }
+    }
+
     @Test func dispatchesToCurrentFormat() throws {
         // The reader tries the current format before legacy formats.
         let raw = try reader.read(data: Data("""
