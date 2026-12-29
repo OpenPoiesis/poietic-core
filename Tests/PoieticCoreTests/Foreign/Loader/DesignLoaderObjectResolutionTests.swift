@@ -105,7 +105,7 @@ import Testing
         }
     }
 
-    @Test func rejectsInvalidTopologyType() throws {
+    @Test func rejectsUnknownTopologyType() throws {
         let objects = [
             RawObject(typeName: "TestNode",
                       versionID: .id(100),
@@ -113,7 +113,7 @@ import Testing
                       topology: RawTopology("carrot"))
         ]
 
-        #expect(throws: DesignLoaderError.item(.objects, 0, .invalidTopologyType)) {
+        #expect(throws: DesignLoaderError.item(.objects, 0, .unknownTopologyType("carrot"))) {
             _ = try resolveObjects(objects)
         }
     }

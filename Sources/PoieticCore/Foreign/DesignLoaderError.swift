@@ -80,6 +80,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         // Object version-specific
         case missingObjectType
         case unknownObjectType(String)
+        case unknownTopologyType(String)
         case invalidTopologyType
         case topologyTypeMismatch(TopologyType)
         
@@ -107,6 +108,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             // Object version-specific
             case .missingObjectType: "Missing object type name"
             case let .unknownObjectType(type): "Unknown object type '\(type)'"
+            case let .unknownTopologyType(type): "Unknown topology type '\(type)'"
             case .invalidTopologyType: "Invalid topology type"
             case let .topologyTypeMismatch(type): "Topology type mismatch for type '\(type)'"
 
@@ -136,6 +138,8 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             // Object version-specific
             case .missingObjectType: "Provide a correct object type name according to the metamodel the design conforms to"
             case .unknownObjectType(_): "Check design metamodel for available object types"
+            case .unknownTopologyType(_):
+                "Check foreign/raw design format documentation for valid topology types"
             case .invalidTopologyType,
                  .topologyTypeMismatch(_):  "Check foreign/raw design format documentation"
 

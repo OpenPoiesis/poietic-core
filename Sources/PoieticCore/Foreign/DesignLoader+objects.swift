@@ -63,7 +63,7 @@ extension DesignLoader { // Object snapshots
         case "node": topologyType = .node
         case "edge": topologyType = .edge
         default:
-            throw .invalidTopologyType
+            throw .unknownTopologyType(rawObject.topology.type ?? "(none)")
         }
         
         var attributes: [String:Variant] = rawObject.attributes
