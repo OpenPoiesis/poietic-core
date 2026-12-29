@@ -100,6 +100,7 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
     ///
     case unknownFormatVersion(String)
 
+    case invalidDocumentRoot
     case typeMismatch(String, [String])
     case valueNotFound(String, [String])
     case propertyNotFound(String, [String])
@@ -120,6 +121,7 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
                 "Data corrupted at key path: " + context.path.map { $0.description }.joined(separator: ".")
             }
         case let .propertyNotFound(name, path): "Required property '\(name)' not found at \(path)"
+        case .invalidDocumentRoot: "Design document must be a JSON object"
         case let .typeMismatch(type, path): "Type mismatch. Expected \(type) at \(path)"
         case let .unknownDecodingError(error): "Unknown decoding error: \(error)"
         case let .unknownFormatVersion(version): "Unknown format version '\(version)'"
@@ -140,6 +142,8 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
             "Report this error to the project developers"
         case .dataCorrupted(_):
             "Use a JSON validation tool"
+        case .invalidDocumentRoot:
+            "Check that the file contains a design document as a JSON object"
         case .propertyNotFound(_,_), .typeMismatch(_,_), .valueNotFound(_,_):
             "Check the source of the foreign design or foreign design entity"
         case .invalidVariant(_, _):
@@ -154,6 +158,7 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
         case .canNotReadData: "Can not read data"
         case let .dataCorrupted(error): "Data corrupted. Underlying error: \(error)"
         case let .propertyNotFound(name, path): "Required property '\(name)' not found at \(path)"
+        case .invalidDocumentRoot: "Design document must be a JSON object"
         case let .typeMismatch(type, path): "Type mismatch. Expected \(type) at \(path)"
         case let .unknownDecodingError(error): "Unknown decoding error: \(error)"
         case let .unknownFormatVersion(version): "Unknown format version '\(version)'"
@@ -168,7 +173,10 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
             
         case let .typeMismatch(type, context):
             let path = context.codingPath.map { $0.stringValue }
-            if type.self is Dictionary<String, Any>.Type {
+            if path.isEmpty && type.self is Dictionary<String, Any>.Type {
+                self = .invalidDocumentRoot
+            }
+            else if type.self is Dictionary<String, Any>.Type {
                 self = .typeMismatch("dictionary", path)
             }
             else if type.self is Array<Any>.Type {

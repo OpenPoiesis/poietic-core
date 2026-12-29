@@ -28,7 +28,7 @@ import Testing
     @Test func notADict() throws {
         let data = "[]".data(using:.utf8)!
         
-        #expect(throws: RawDesignReaderError.typeMismatch("dictionary", [])) {
+        #expect(throws: RawDesignReaderError.invalidDocumentRoot) {
             try reader.read(data: data)
         }
     }

@@ -82,6 +82,14 @@ import Testing
         }
     }
 
+    @Test func rejectsNonObjectDocument() throws {
+        let data = Data("[]".utf8)
+
+        #expect(throws: RawDesignReaderError.invalidDocumentRoot) {
+            try reader.read(data: data)
+        }
+    }
+
     @Test func rejectsInvalidVariantType() throws {
         let data = Data("""
         {
