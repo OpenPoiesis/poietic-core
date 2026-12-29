@@ -13,6 +13,23 @@ import Testing
         self.loader = DesignLoader(metamodel: TestDomain.TestMetamodel)
     }
 
+    @Test func rejectsUnknownMetamodel() throws {
+        let metamodel = Metamodel(name: "TestMetamodel", merging: TestDomain.TestMetamodel)
+        let loader = DesignLoader(metamodel: metamodel)
+
+        #expect(throws: DesignLoaderError.design(.unknownMetamodel("NoSuchMetamodel", expected: "TestMetamodel"))) {
+            try loader.load(RawDesign(metamodelName: "NoSuchMetamodel"))
+        }
+    }
+
+    @Test func acceptsDefaultMetamodelName() throws {
+        let metamodel = Metamodel(name: "TestMetamodel", merging: TestDomain.TestMetamodel)
+        let loader = DesignLoader(metamodel: metamodel)
+
+        let design = try loader.load(RawDesign(metamodelName: "default"))
+        #expect(design.isEmpty)
+    }
+
     @Test func loadsEmptyDesign() throws {
         let design = try loader.load(RawDesign())
 

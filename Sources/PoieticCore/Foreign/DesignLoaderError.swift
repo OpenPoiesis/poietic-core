@@ -166,6 +166,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         case unknownRedoPoint(RawEntityID)
         case unknownRoot(String, RawEntityID)
         case contentOnlyWithRootsOrHistory
+        case unknownMetamodel(String, expected: String)
 
         public var description: String {
             switch self {
@@ -173,6 +174,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
             case .unknownCompositeVersion(let id): "Unknown composite version '\(id)'"
             case .unknownRoot(let name, let id): "Unknown composite '\(id)' for root '\(name)'"
             case .contentOnlyWithRootsOrHistory: "Content-only raw design has roots or history without composite versions"
+            case .unknownMetamodel(let name, let expected): "Unknown metamodel '\(name)' (expected '\(expected)')"
             case .unknownHistoryHead(let id): "Unknown history head \(id)"
             case .missingHistoryHead: "Missing history head"
             case .missingHistory: "Missing history"

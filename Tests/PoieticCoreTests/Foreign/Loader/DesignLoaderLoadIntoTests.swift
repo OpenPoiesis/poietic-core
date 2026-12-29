@@ -13,6 +13,18 @@ import Testing
         self.loader = DesignLoader(metamodel: TestDomain.TestMetamodel)
     }
 
+    @Test func rejectsUnknownMetamodelInDraft() throws {
+        let metamodel = Metamodel(name: "TestMetamodel", merging: TestDomain.TestMetamodel)
+        let loader = DesignLoader(metamodel: metamodel)
+        let design = Design(metamodel: metamodel)
+        let transaction = design.beginTransaction()
+        let draft = transaction.createComposite()
+
+        #expect(throws: DesignLoaderError.design(.unknownMetamodel("NoSuchMetamodel", expected: "TestMetamodel"))) {
+            try loader.load(RawDesign(metamodelName: "NoSuchMetamodel"), into: draft)
+        }
+    }
+
     @Test func loadsObjectsIntoDraft() throws {
         let design = Design(metamodel: TestDomain.TestMetamodel)
         let transaction = design.beginTransaction()

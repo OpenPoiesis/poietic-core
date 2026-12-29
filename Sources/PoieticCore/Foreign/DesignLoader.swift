@@ -144,6 +144,7 @@ public class DesignLoader {
 
         // 1. Validate
         // -----------
+        try validateMetamodel(rawDesign: rawDesign)
         try validate(rawDesign: rawDesign)
 
         // Content-only raw designs become an implicit main composite.
@@ -217,6 +218,8 @@ public class DesignLoader {
                      identityStrategy: IdentityStrategy = .preserveOrCreate)
     throws (DesignLoaderError) -> [ObjectID]
     {
+        try validateMetamodel(rawDesign: raw)
+
         var snapshots: [RawObject] = []
        
         if let mainID = raw.roots["main"],

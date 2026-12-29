@@ -6,6 +6,21 @@
 //
 
 extension DesignLoader {
+    /// Validate that the raw design declares the loader's metamodel.
+    ///
+    /// A missing name or the special name `default` matches any metamodel.
+    ///
+    internal func validateMetamodel(rawDesign: RawDesign)
+        throws (DesignLoaderError)
+    {
+        guard let expectedName = metamodel.name else { return }
+        guard let name = rawDesign.metamodelName, name != "default" else { return }
+
+        guard name == expectedName else {
+            throw .design(.unknownMetamodel(name, expected: expectedName))
+        }
+    }
+
     /// Initial validation of the raw design.
     ///
     /// The method validates:
