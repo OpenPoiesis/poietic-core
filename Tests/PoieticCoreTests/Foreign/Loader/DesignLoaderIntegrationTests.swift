@@ -208,7 +208,7 @@ import Testing
             roots: ["main": .id(30)]
         )
 
-        #expect(throws: DesignLoaderError.item(.composites, 0, .duplicateObject(1))) {
+        #expect(throws: DesignLoaderError.item(.composites, 0, .duplicateObject(10, index: 1))) {
             _ = try loader.load(raw)
         }
     }
@@ -353,7 +353,7 @@ import Testing
             ]
         )
 
-        #expect(throws: DesignLoaderError.item(.composites, 0, .duplicateObject(1))) {
+        #expect(throws: DesignLoaderError.item(.composites, 0, .duplicateObject(10, index: 1))) {
             _ = try loader.load(raw)
         }
     }

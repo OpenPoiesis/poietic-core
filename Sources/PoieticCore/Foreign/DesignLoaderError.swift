@@ -86,7 +86,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
         
         // Composite-specific
         case unknownObjectVersionID(RawEntityID)
-        case duplicateObject(Int) // Index of object within composite/batch
+        case duplicateObject(ObjectID, index: Int)
         case brokenStructuralIntegrity(StructuralIntegrityError)
 
         // Other
@@ -114,7 +114,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
 
             // Composite-specific
             case let .unknownObjectVersionID(id): "Unknown object version ID '\(id)'"
-            case let .duplicateObject(id): "Duplicate object at index \(id)"
+            case let .duplicateObject(id, index): "Duplicate object identity '\(id)' at index \(index)"
             case let .brokenStructuralIntegrity(error): "Broken structural integrity: \(error)"
 
             case let .duplicateName(name): "Duplicate name '\(name)'"
@@ -145,7 +145,7 @@ public enum DesignLoaderError: Error, Equatable, Sendable, CustomStringConvertib
 
             // Composite-specific
             case .unknownObjectVersionID(_): "Make sure all references are valid within the loaded raw design/object versions"
-            case .duplicateObject(_): "Object ID must be unique in a composite or a loading batch"
+            case .duplicateObject(_, _): "Object ID must be unique in a composite or a loading batch"
             case .brokenStructuralIntegrity(_): "The loaded batch is either of a different version, different metamodel or it is corrupted"
 
             case .duplicateName(_): nil

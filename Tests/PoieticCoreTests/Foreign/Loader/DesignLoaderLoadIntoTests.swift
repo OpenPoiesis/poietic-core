@@ -224,7 +224,7 @@ import Testing
             ]
         )
 
-        #expect(throws: DesignLoaderError.item(.objects, 1, .duplicateObject(1))) {
+        #expect(throws: DesignLoaderError.item(.objects, 1, .duplicateObject(10, index: 1))) {
             _ = try loader.load(raw, into: draft)
         }
     }

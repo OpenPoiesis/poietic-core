@@ -30,7 +30,7 @@ extension DesignLoader {
         var seenObjects: Set<ObjectID> = []
         for (index, identity) in identities.objectIdentities.enumerated() {
             guard seenObjects.insert(identity.objectID).inserted else {
-                throw .item(.composites, 0, .duplicateObject(index))
+                throw .item(.composites, 0, .duplicateObject(identity.objectID, index: index))
             }
         }
 

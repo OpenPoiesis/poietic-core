@@ -54,7 +54,7 @@ extension DesignLoader {
             }
 
             if seenObjects.contains(objectID) {
-                throw .duplicateObject(objectIndex)
+                throw .duplicateObject(objectID, index: objectIndex)
             }
             seenObjects.insert(objectID)
 

@@ -339,7 +339,7 @@ public class DesignLoader {
         var seen: Set<ObjectID> = Set()
         for (i, object) in resolvedObjects.objects.enumerated() {
             guard !seen.contains(object.objectID) else {
-                throw .item(.objects, i, .duplicateObject(i))
+                throw .item(.objects, i, .duplicateObject(object.objectID, index: i))
             }
             seen.insert(object.objectID)
         }
