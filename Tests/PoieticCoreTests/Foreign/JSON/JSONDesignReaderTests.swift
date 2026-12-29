@@ -15,15 +15,14 @@ import Testing
     }
 
     @Test func rejectsInvalidJSON() {
-        do {
-            _ = try reader.read(data: Data("not json".utf8))
-            Issue.record("Expected reader to reject invalid JSON")
+        #expect(throws: RawDesignReaderError.malformedJSON) {
+            try reader.read(data: Data("not json".utf8))
         }
-        catch {
-            guard case .dataCorrupted = error else {
-                Issue.record("Expected dataCorrupted, got \(error)")
-                return
-            }
+    }
+
+    @Test func rejectsEmptyData() {
+        #expect(throws: RawDesignReaderError.emptyData) {
+            try reader.read(data: Data())
         }
     }
 

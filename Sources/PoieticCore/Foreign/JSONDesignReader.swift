@@ -93,6 +93,12 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
     case dataCorrupted(Context)
     case canNotReadData
 
+    /// The design data is empty.
+    case emptyData
+
+    /// The design data is not valid JSON.
+    case malformedJSON
+
     /// Error thrown when the reader can not read given version.
     ///
     /// Caller should catch this error and dispatch accordingly to other kinds of readers,
@@ -113,6 +119,8 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .canNotReadData: "Can not read data"
+        case .emptyData: "Design data is empty"
+        case .malformedJSON: "Malformed JSON"
         case let .dataCorrupted(context):
             if context.path.isEmpty {
                 "Data corrupted"
@@ -140,6 +148,10 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .canNotReadData, .unknownDecodingError(_):
             "Report this error to the project developers"
+        case .emptyData:
+            "Check that the design file is not empty"
+        case .malformedJSON:
+            "Check the JSON syntax of the design file"
         case .dataCorrupted(_):
             "Use a JSON validation tool"
         case .invalidDocumentRoot:
@@ -156,6 +168,8 @@ public enum RawDesignReaderError: Error, Equatable, CustomStringConvertible {
     public var debugDescription: String {
         switch self {
         case .canNotReadData: "Can not read data"
+        case .emptyData: "Design data is empty"
+        case .malformedJSON: "Malformed JSON"
         case let .dataCorrupted(error): "Data corrupted. Underlying error: \(error)"
         case let .propertyNotFound(name, path): "Required property '\(name)' not found at \(path)"
         case .invalidDocumentRoot: "Design document must be a JSON object"
@@ -344,6 +358,10 @@ public final class JSONDesignReader {
     public func read(data: Data) throws (RawDesignReaderError) -> RawDesign {
         // TODO: [IMPORTANT] Add diagnostics diagnose(data, version:) -> full error
 
+        guard !data.isEmpty else {
+            throw .emptyData
+        }
+
         // Decoding version dispatch
 
         let versionString = try readFormatVersion(from: data)
@@ -378,6 +396,9 @@ public final class JSONDesignReader {
             return try decoder.decode(FormatVersionProbe.self, from: data).formatVersion
         }
         catch let error as DecodingError {
+            if case .dataCorrupted = error {
+                throw .malformedJSON
+            }
             throw RawDesignReaderError(error)
         }
         catch {
