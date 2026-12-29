@@ -42,9 +42,42 @@ import Testing
         }
         """.utf8)
 
-        // The versioned decoders reject their version and the makeshift fallback
-        // cannot decode the minimal document.
-        #expect(throws: RawDesignReaderError.propertyNotFound("metamodel", [])) {
+        #expect(throws: RawDesignReaderError.unknownFormatVersion("99.0.0")) {
+            try reader.read(data: data)
+        }
+    }
+
+    @Test func rejectsUnknownFormatVersionBeforeOlderReaders() throws {
+        let data = Data("""
+        {
+            "format_version": "0.9.9",
+            "metamodel": "StockFlow",
+            "composites": [],
+            "history": {"head": 3, "points": []},
+            "roots": {}
+        }
+        """.utf8)
+
+        #expect(throws: RawDesignReaderError.unknownFormatVersion("0.9.9")) {
+            try reader.read(data: data)
+        }
+    }
+
+    @Test func doesNotReadUnknownVersionAsMakeshiftStore() throws {
+        let data = Data("""
+        {
+            "format_version": "0.9.9",
+            "metamodel": "StockFlow",
+            "snapshots": [],
+            "frames": [],
+            "state": {
+                "undoable_frames": [],
+                "redoable_frames": []
+            }
+        }
+        """.utf8)
+
+        #expect(throws: RawDesignReaderError.unknownFormatVersion("0.9.9")) {
             try reader.read(data: data)
         }
     }

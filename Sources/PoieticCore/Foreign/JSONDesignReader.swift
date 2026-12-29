@@ -309,21 +309,51 @@ public final class JSONDesignReader {
     ///
     /// - Note: See the class documentation for more information about the format.
     ///
-    /// The reader tries to read data with multiple internal readers starting from the latest
-    /// version going down to oldest known/supported version.
+    /// The reader selects the decoder from the top-level `format_version` field
+    /// before decoding the document. A document that declares an unknown
+    /// version is rejected; it is not tried with older readers.
     ///
     public func read(data: Data) throws (RawDesignReaderError) -> RawDesign {
         // TODO: [IMPORTANT] Add diagnostics diagnose(data, version:) -> full error
 
         // Decoding version dispatch
 
-        if let raw = try read_V0_3(data) {return raw }
-        else if let raw = try read_V0_2(data) { return raw }
-        else if let raw = try read_V0_1(data) { return raw }
-        else if let raw = try read_MakeshiftStore(data) { return raw }
-        else {
-            let context = RawDesignReaderError.Context(path: [], underlyingError: nil)
-            throw .dataCorrupted(context)
+        let versionString = try readFormatVersion(from: data)
+
+        if let version = SemanticVersion(versionString) {
+            if version == SemanticVersion(0, 3, 0) {
+                if let raw = try read_V0_3(data) { return raw }
+            }
+            else if version == SemanticVersion(0, 2, 0) {
+                if let raw = try read_V0_2(data) { return raw }
+            }
+            else if version == SemanticVersion(0, 1, 0) {
+                if let raw = try read_V0_1(data) { return raw }
+            }
+        }
+
+        throw RawDesignReaderError.unknownFormatVersion(versionString)
+    }
+
+    private struct FormatVersionProbe: Decodable {
+        let formatVersion: String
+
+        enum CodingKeys: String, CodingKey {
+            case formatVersion = "format_version"
+        }
+    }
+
+    /// Read the declared format version from the top-level document.
+    private func readFormatVersion(from data: Data) throws (RawDesignReaderError) -> String {
+        let decoder = JSONDecoder()
+        do {
+            return try decoder.decode(FormatVersionProbe.self, from: data).formatVersion
+        }
+        catch let error as DecodingError {
+            throw RawDesignReaderError(error)
+        }
+        catch {
+            throw .unknownDecodingError(String(describing: error))
         }
     }
     
@@ -344,11 +374,6 @@ public final class JSONDesignReader {
         let decoder = JSONDecoder()
         decoder.userInfo[Variant.DecodingTypeKey] = Variant.DecodingType.dictionaryWithFallback
         return try decodeJSON(RawDesignV0_1.self, from: data, using: decoder)
-    }
-    func read_MakeshiftStore(_ data: Data) throws (RawDesignReaderError) -> RawDesign? {
-        let decoder = JSONDecoder()
-        decoder.userInfo[Variant.DecodingTypeKey] = Variant.DecodingType.tuple
-        return try decodeJSON(_MakeshiftPersistentDesign.self, from: data, using: decoder)
     }
 
     /// Tries to decode data for given raw design.
