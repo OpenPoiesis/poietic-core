@@ -218,10 +218,6 @@ struct RawNamedReferenceV0_2: Equatable, Decodable {
     let name: String
     let type: String
     let id: RawEntityID
-
-    func asRaw() -> RawNamedReference {
-        return RawNamedReference(name, type: type, id: id)
-    }
 }
 
 struct RawNamedListV0_2: Equatable, Decodable {
@@ -233,14 +229,5 @@ struct RawNamedListV0_2: Equatable, Decodable {
         case name
         case itemType = "item_type"
         case ids
-    }
-
-    init(fromRaw list: RawNamedList) {
-        self.name = list.name
-        self.itemType = list.itemType
-        self.ids = list.ids
-    }
-    func asRaw() -> RawNamedList {
-        return RawNamedList(name, itemType: itemType, ids: ids)
     }
 }

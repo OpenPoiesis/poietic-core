@@ -307,32 +307,6 @@ struct RawNamedReferenceV0_1: Equatable, Codable {
     /// Known types: `frame` -> plane, `object`
     let type: String
     let id: RawEntityID
-
-    init(fromRaw ref: RawNamedReference) {
-        self.name = switch ref.name {
-        case "current_plane": "current_frame"
-        default: ref.name
-        }
-        
-        self.type = switch ref.type {
-        case "plane": "frame"
-        default: ref.type
-        }
-        self.id = ref.id
-    }
-    func asRaw() -> RawNamedReference {
-        let name = switch self.name {
-        case "current_frame": "current_plane"
-        default: self.name
-        }
-
-        let type = switch self.type {
-        case "frame": "plane"
-        default: self.type
-        }
-        
-        return RawNamedReference(name, type: type, id: id)
-    }
 }
 
 struct RawNamedListV0_1: Equatable, Codable {
@@ -345,24 +319,5 @@ struct RawNamedListV0_1: Equatable, Codable {
         case name
         case itemType = "item_type"
         case ids
-    }
-
-    init(fromRaw list: RawNamedList) {
-        self.name = list.name
-
-        self.itemType = switch list.itemType {
-        case "plane": "frame"
-        default: list.itemType
-        }
-
-        self.ids = list.ids
-    }
-    func asRaw() -> RawNamedList {
-        let type = switch self.itemType {
-        case "frame": "plane"
-        default: self.itemType
-        }
-        
-        return RawNamedList(name, itemType: type, ids: ids)
     }
 }
